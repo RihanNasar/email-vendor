@@ -1,3 +1,7 @@
+import os
+import smtplib
+import imaplib
+import json
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Body, Query
 from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional, Dict, Any
@@ -5,6 +9,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.models.database import get_db
+from app.config import settings  # Import global settings for runtime updates
 from app.models.schemas import (
     EmailResponse,
     ShipmentSessionResponse,
@@ -12,12 +17,20 @@ from app.models.schemas import (
     ShipmentStatusEnum,
     VendorResponse,
     VendorCreate,
-    VendorUpdate
+    VendorUpdate,
+    EmailConfigSchema  # Imported from schemas.py
 )
-from app.models.models import ShipmentStatus, Email, ShipmentSession, Vendor, EmailCategory
+from app.models.models import (
+    ShipmentStatus, 
+    Email, 
+    ShipmentSession, 
+    Vendor, 
+    EmailCategory,
+    SystemConfig, # Imported from models.py
+    EmailResponse as DbEmailResponse
+)
 from app.services.smtp_service import smtp_service
 from app.services.email_service import EmailService
-
 
 router = APIRouter()
 
@@ -38,6 +51,39 @@ class SessionStatusUpdate(BaseModel):
 def get_email_service(db: Session = Depends(get_db)) -> EmailService:
     """Dependency for Email service"""
     return EmailService(db)
+
+def _update_env_file(config: Dict[str, str]):
+    """Helper to update .env file for local development persistence"""
+    env_path = ".env"
+    if not os.path.exists(env_path):
+        return
+
+    # Read current lines
+    with open(env_path, "r") as f:
+        lines = f.readlines()
+
+    new_lines = []
+    updated_keys = set()
+
+    for line in lines:
+        key_match = False
+        for key, value in config.items():
+            if line.strip().startswith(f"{key}="):
+                new_lines.append(f"{key}={value}\n")
+                updated_keys.add(key)
+                key_match = True
+                break
+        if not key_match:
+            new_lines.append(line)
+
+    # Add missing keys
+    for key, value in config.items():
+        if key not in updated_keys:
+            new_lines.append(f"{key}={value}\n")
+
+    # Write back
+    with open(env_path, "w") as f:
+        f.writelines(new_lines)
 
 def _generate_vendor_notification(session: ShipmentSession, vendor: Vendor) -> str:
     """Generate a casual, human-like notification email for vendor"""
@@ -149,19 +195,6 @@ async def get_emails(
         limit=limit
     )
     
-    # --- SERVER SIDE DEBUGGING LOGS ---
-    # These logs verify that the backend is correctly fetching nested data before sending it.
-    try:
-        count = 0
-        for e in emails[:10]: # Check first 10 for efficiency
-            if e.responses and len(e.responses) > 0:
-                count += 1
-                print(f"[DEBUG] Email {e.id} has {len(e.responses)} nested responses", flush=True)
-        if count > 0:
-            print(f"[DEBUG] Found {count} emails with replies in this batch", flush=True)
-    except Exception as e:
-        print(f"[DEBUG ERROR] {e}", flush=True)
-    
     return emails
 
 
@@ -187,7 +220,6 @@ async def reply_to_email(
 ):
     """
     Manually reply to a specific email.
-    Used for handling Queries/Inquiries directly from the dashboard.
     """
     email = email_service.get_email_by_id(email_id)
     if not email:
@@ -214,15 +246,13 @@ async def reply_to_email(
         # 4. Refresh to load relationships
         email_service.db.refresh(email)
         
-        # 5. IMPORTANT: Return the full updated email with responses
-        from app.models.schemas import EmailResponse
-        
+        # 5. Return full updated email
         print(f"[DEBUG] Reply created. Email now has {len(email.responses)} responses", flush=True)
         
         return {
             "success": True,
             "messageId": response.response_message_id,
-            "email": EmailResponse.model_validate(email)  # Return full email
+            "email": EmailResponse.model_validate(email)
         }
     except Exception as e:
         email_service.db.rollback()
@@ -284,7 +314,7 @@ async def create_session_manual(
             # Use the service helper to update fields intelligently
             email_service._update_existing_shipment(existing_session, {"extracted_info": extracted_data})
             
-            # Explicitly update status if complete, as the helper focuses on fields
+            # Explicitly update status if complete
             if is_complete:
                 existing_session.status = ShipmentStatus.COMPLETE
                 existing_session.completed_at = datetime.utcnow()
@@ -350,7 +380,7 @@ async def assign_vendor(
         session.vendor_id = vendor_id
         session.vendor_notified_at = datetime.utcnow()
         
-        # Update status to indicate waiting for vendor if it was just incomplete
+        # Update status to indicate waiting for vendor
         if session.status == ShipmentStatus.INCOMPLETE:
              session.status = ShipmentStatus.PENDING_INFO 
              
@@ -410,13 +440,9 @@ async def list_shipments(
     limit: int = 100,
     email_service: EmailService = Depends(get_email_service)
 ):
-    """
-    List shipment sessions with optional status filter.
-    Legacy alias for /sessions/
-    """
+    """Legacy alias for /sessions/"""
     status_filter = ShipmentStatus(status.value) if status else None
     shipments = email_service.get_shipment_sessions(status=status_filter, limit=limit)
-    
     return shipments
 
 
@@ -427,10 +453,8 @@ async def get_shipment_legacy(
 ):
     """Get shipment session by ID (Legacy alias)"""
     shipment = email_service.get_shipment_by_id(shipment_id)
-    
     if not shipment:
         raise HTTPException(status_code=404, detail="Shipment not found")
-    
     return shipment
 
 
@@ -554,7 +578,7 @@ async def delete_vendor(vendor_id: int, db: Session = Depends(get_db)):
 
 @router.get("/outlook/authenticate")
 async def authenticate_email():
-    """Authenticate with email service"""
+    """Authenticate with email service (Legacy)"""
     try:
         success = smtp_service.authenticate()
         if success:
@@ -595,3 +619,117 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
 async def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "service": "Email Vendor Agent"}
+
+
+# ==========================================
+# 8. CONFIGURATION ENDPOINTS (UPDATED)
+# ==========================================
+
+@router.get("/config/email", response_model=EmailConfigSchema)
+async def get_email_config(db: Session = Depends(get_db)):
+    """Get current email configuration from Database or Fallback to Env"""
+    
+    # 1. Try DB
+    db_config = db.query(SystemConfig).filter(SystemConfig.key == "email_config").first()
+    
+    if db_config and db_config.value:
+        try:
+            return EmailConfigSchema(**db_config.value)
+        except:
+            pass # Invalid JSON, fallback
+
+    # 2. Fallback to Env
+    return EmailConfigSchema(
+        smtp_server=os.getenv("SMTP_SERVER", "smtp.gmail.com"),
+        smtp_port=int(os.getenv("SMTP_PORT", 587)),
+        imap_server=os.getenv("IMAP_SERVER", "imap.gmail.com"),
+        imap_port=int(os.getenv("IMAP_PORT", 993)),
+        email_address=os.getenv("EMAIL_ADDRESS", ""),
+        email_password=os.getenv("EMAIL_PASSWORD", "")
+    )
+
+@router.post("/config/email/test")
+async def test_email_connection(config: EmailConfigSchema):
+    """Test both IMAP and SMTP connections with the provided credentials"""
+    try:
+        # 1. Test IMAP (Incoming)
+        print(f"[CONFIG TEST] Testing IMAP connection to {config.imap_server}...")
+        imap = imaplib.IMAP4_SSL(config.imap_server, config.imap_port)
+        imap.login(config.email_address, config.email_password)
+        imap.logout()
+        print(f"[CONFIG TEST] IMAP Success.")
+
+        # 2. Test SMTP (Outgoing)
+        print(f"[CONFIG TEST] Testing SMTP connection to {config.smtp_server}...")
+        
+        # Handle Hostinger/SSL vs StartTLS ports
+        if config.smtp_port == 465:
+             server = smtplib.SMTP_SSL(config.smtp_server, config.smtp_port)
+        else:
+            server = smtplib.SMTP(config.smtp_server, config.smtp_port)
+            server.starttls()
+            
+        server.login(config.email_address, config.email_password)
+        server.quit()
+        print(f"[CONFIG TEST] SMTP Success.")
+
+        return {"success": True, "message": "Connection successful"}
+        
+    except Exception as e:
+        print(f"[CONFIG TEST] Failed: {str(e)}")
+        # Return friendly error
+        return {
+            "success": False, 
+            "message": f"Connection failed: {str(e)}"
+        }
+
+@router.post("/config/email", response_model=EmailConfigSchema)
+async def save_email_config(config: EmailConfigSchema, db: Session = Depends(get_db)):
+    """Save email configuration to Database AND Env for redundancy, AND update runtime settings"""
+    try:
+        # 1. Save to Database (Primary Persistence)
+        db_config = db.query(SystemConfig).filter(SystemConfig.key == "email_config").first()
+        
+        # Prepare JSON dict
+        config_dict = config.model_dump()
+        
+        if db_config:
+            db_config.value = config_dict
+        else:
+            db_config = SystemConfig(key="email_config", value=config_dict)
+            db.add(db_config)
+            
+        db.commit()
+        
+        # 2. Update Env File (Secondary Persistence for simple restarts)
+        env_updates = {
+            "SMTP_SERVER": config.smtp_server,
+            "SMTP_PORT": str(config.smtp_port),
+            "IMAP_SERVER": config.imap_server,
+            "IMAP_PORT": str(config.imap_port),
+            "EMAIL_ADDRESS": config.email_address,
+            "EMAIL_PASSWORD": config.email_password
+        }
+        _update_env_file(env_updates)
+        
+        # 3. Update Running System Env Vars (Immediate Effect)
+        for k, v in env_updates.items():
+            os.environ[k] = v
+            
+        # 4. CRITICAL: Update Runtime Memory Settings (Hot Reload)
+        settings.smtp_server = config.smtp_server
+        settings.smtp_port = config.smtp_port
+        settings.imap_server = config.imap_server
+        settings.imap_port = config.imap_port
+        settings.email_address = config.email_address
+        settings.email_password = config.email_password
+        
+        # 5. Re-initialize SMTP Service (Hot Reload for Service)
+        if hasattr(smtp_service, 'sender_email'):
+            smtp_service.sender_email = config.email_address
+            smtp_service.password = config.email_password
+            
+        return config
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save config: {str(e)}")

@@ -6,14 +6,21 @@ import {
   Link,
   useLocation,
 } from "react-router-dom";
-import { LayoutDashboard, Package, Users, Mail, BarChart3 } from "lucide-react";
+import {
+  LayoutDashboard,
+  Package,
+  Users,
+  Mail,
+  BarChart3,
+  Settings,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import Dashboard from "./pages/Dashboard";
 import Vendors from "./pages/Vendors";
 import Emails from "./pages/Emails";
 import Sessions from "./pages/Sessions";
 import Analytics from "./pages/Analytics";
-
+import Config from "./pages/Config";
 const App: React.FC = () => {
   return (
     <Router>
@@ -29,6 +36,7 @@ const App: React.FC = () => {
               <Route path="/vendors" element={<Vendors />} />
               <Route path="/emails" element={<Emails />} />
               <Route path="/analytics" element={<Analytics />} />
+              <Route path="/config" element={<Config />} />
             </Routes>
           </div>
         </main>
@@ -45,6 +53,7 @@ const Sidebar: React.FC = () => {
     { path: "/vendors", label: "Vendors", icon: Users },
     { path: "/emails", label: "Emails", icon: Mail },
     { path: "/analytics", label: "Analytics", icon: BarChart3 },
+    { path: "/config", label: "Config", icon: Settings },
   ];
 
   return (

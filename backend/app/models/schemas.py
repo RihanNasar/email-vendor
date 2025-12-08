@@ -311,3 +311,16 @@ class VendorResponse(VendorBase):
     
     class Config:
         from_attributes = True
+
+
+# ==========================================
+# 5. CONFIG SCHEMA
+# ==========================================
+
+class EmailConfigSchema(BaseModel):
+    smtp_server: str
+    smtp_port: int
+    imap_server: str
+    imap_port: int
+    email_address: str
+    email_password: str

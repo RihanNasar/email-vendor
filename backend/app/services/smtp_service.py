@@ -15,25 +15,25 @@ class SMTPService:
     """Service for interacting with email via SMTP/IMAP"""
     
     def __init__(self):
-        self.imap_server = settings.imap_server
-        self.imap_port = settings.imap_port
-        self.smtp_server = settings.smtp_server
-        self.smtp_port = settings.smtp_port
-        self.email_address = settings.email_address
-        self.email_password = settings.email_password
-        self.use_ssl = settings.email_use_ssl
+        # We DO NOT store credentials here. 
+        # We read them dynamically from 'settings' to support hot-reloading.
         self.imap_connection = None
         self.smtp_connection = None
     
     def connect_imap(self) -> bool:
         """Connect to IMAP server to read emails"""
-        try:
-            if self.use_ssl:
-                self.imap_connection = imaplib.IMAP4_SSL(self.imap_server, self.imap_port)
-            else:
-                self.imap_connection = imaplib.IMAP4(self.imap_server, self.imap_port)
+        # --- Safety Check ---
+        if not settings.email_address or not settings.email_password:
+            print("[SMTP SERVICE] Connect failed: Missing email credentials in settings.", flush=True)
+            return False
             
-            self.imap_connection.login(self.email_address, self.email_password)
+        try:
+            if settings.email_use_ssl:
+                self.imap_connection = imaplib.IMAP4_SSL(settings.imap_server, settings.imap_port)
+            else:
+                self.imap_connection = imaplib.IMAP4(settings.imap_server, settings.imap_port)
+            
+            self.imap_connection.login(settings.email_address, settings.email_password)
             return True
             
         except Exception as e:
@@ -42,14 +42,19 @@ class SMTPService:
     
     def connect_smtp(self) -> bool:
         """Connect to SMTP server to send emails"""
+        # --- Safety Check ---
+        if not settings.email_address or not settings.email_password:
+            print("[SMTP SERVICE] Connect failed: Missing email credentials in settings.", flush=True)
+            return False
+
         try:
-            if self.smtp_port == 465:
-                self.smtp_connection = smtplib.SMTP_SSL(self.smtp_server, self.smtp_port)
+            if settings.smtp_port == 465:
+                self.smtp_connection = smtplib.SMTP_SSL(settings.smtp_server, settings.smtp_port)
             else:
-                self.smtp_connection = smtplib.SMTP(self.smtp_server, self.smtp_port)
+                self.smtp_connection = smtplib.SMTP(settings.smtp_server, settings.smtp_port)
                 self.smtp_connection.starttls()
             
-            self.smtp_connection.login(self.email_address, self.email_password)
+            self.smtp_connection.login(settings.email_address, settings.email_password)
             return True
             
         except Exception as e:
@@ -98,6 +103,8 @@ class SMTPService:
                 return []
             
             message_ids = messages[0].split()
+            # Fetch oldest first or newest first? Usually newest is better for processing.
+            # Here we take the last 'max_results'
             message_ids = message_ids[-max_results:] if len(message_ids) > max_results else message_ids
             
             result = []
@@ -109,6 +116,7 @@ class SMTPService:
                     continue
                 
                 email_message = email.message_from_bytes(msg_data[0][1])
+                # We decode msg_id for the parser, but keep raw bytes for IMAP operations if needed
                 message_dict = self._parse_email_message(email_message, msg_id.decode())
                 result.append(message_dict)
             
@@ -312,7 +320,7 @@ class SMTPService:
         
         try:
             message = MIMEMultipart('alternative')
-            message['From'] = self.email_address
+            message['From'] = settings.email_address  # Use dynamic setting
             message['To'] = to_email
             message['Subject'] = subject
             
@@ -334,7 +342,7 @@ class SMTPService:
             if bcc:
                 recipients.extend(bcc)
             
-            self.smtp_connection.sendmail(self.email_address, recipients, message.as_string())
+            self.smtp_connection.sendmail(settings.email_address, recipients, message.as_string())
             
             return True
             
@@ -363,11 +371,13 @@ class SMTPService:
                 subject = f'Re: {subject}'
             
             message = MIMEMultipart('alternative')
-            message['From'] = self.email_address
+            message['From'] = settings.email_address # Use dynamic setting
             message['To'] = to_email
             message['Subject'] = subject
             
-            message_id = make_msgid(domain=self.email_address.split('@')[1])
+            # Ensure domain exists for message ID
+            domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
+            message_id = make_msgid(domain=domain)
             message['Message-ID'] = message_id
             
             if in_reply_to:
@@ -384,7 +394,7 @@ class SMTPService:
             
             message.attach(part)
             
-            self.smtp_connection.sendmail(self.email_address, [to_email], message.as_string())
+            self.smtp_connection.sendmail(settings.email_address, [to_email], message.as_string())
             
             return message_id
             

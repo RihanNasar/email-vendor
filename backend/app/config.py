@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings
-from typing import List
+from typing import List, Optional
 import os
 
 
@@ -30,19 +30,27 @@ class Settings(BaseSettings):
     outlook_scopes: str = "https://graph.microsoft.com/Mail.Read,https://graph.microsoft.com/Mail.Send,https://graph.microsoft.com/Mail.ReadWrite"
     
     # SMTP/IMAP Configuration
+    # We default these to Gmail, but they can be overwritten
     smtp_server: str = "smtp.gmail.com"
     smtp_port: int = 587
     imap_server: str = "imap.gmail.com"
     imap_port: int = 993
-    email_address: str
-    email_password: str
+    
+    # -----------------------------------------------------------------
+    # CRITICAL CHANGE HERE:
+    # Changed from 'str' to 'Optional[str] = None'
+    # This allows the app to start even if the user hasn't configured email yet.
+    # -----------------------------------------------------------------
+    email_address: Optional[str] = None
+    email_password: Optional[str] = None
+    
     email_use_ssl: bool = True
     
     # OpenAI
     openai_api_key: str
     
     # Email Monitoring
-    email_check_interval: int = 30  # seconds
+    email_check_interval: int = 10  # seconds
     max_emails_per_check: int = 50
     
     @property
@@ -52,6 +60,8 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = False
+        # 'ignore' prevents crashing if there are old/unused variables in your .env file
+        extra = "ignore"
 
 
 settings = Settings()

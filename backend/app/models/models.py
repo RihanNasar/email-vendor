@@ -178,6 +178,7 @@ class AgentLog(Base):
     id = Column(Integer, primary_key=True, index=True)
     email_id = Column(Integer, ForeignKey("emails.id"), nullable=True)
     
+    # Agent details
     agent_step = Column(String(100))
     input_data = Column(JSON)
     output_data = Column(JSON)
@@ -205,4 +206,21 @@ class Vendor(Base):
     active = Column(Boolean, default=True, index=True)
     
     created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ==========================================
+# NEW: SYSTEM CONFIGURATION TABLE
+# ==========================================
+class SystemConfig(Base):
+    """
+    Model for storing system-wide configuration (SMTP, IMAP, etc.)
+    Designed as a key-value store where 'value' holds the JSON config object.
+    """
+    __tablename__ = "system_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(50), unique=True, index=True, nullable=False) # e.g., "email_config"
+    value = Column(JSON, nullable=False) # Stores the full config JSON object
+    
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

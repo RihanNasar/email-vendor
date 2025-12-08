@@ -7,7 +7,8 @@ from langchain.prompts import ChatPromptTemplate
 from sqlalchemy.orm import selectinload
 from app.models.models import (
     Email, ShipmentSession, EmailResponse, AgentLog, Vendor,
-    EmailStatus, EmailCategory, ShipmentStatus
+    EmailStatus, EmailCategory, ShipmentStatus,
+    SystemConfig # <--- CRITICAL IMPORT
 )
 from app.models.schemas import EmailCreate, EmailCategoryEnum
 from app.services.smtp_service import smtp_service
@@ -65,6 +66,7 @@ class EmailService:
             .limit(limit)
             .all()
         )
+
     def find_related_emails_by_thread(self, thread_id: str) -> List[Email]:
         """Find all emails in the same thread"""
         return self.db.query(Email).filter(Email.thread_id == thread_id).all()
@@ -77,9 +79,46 @@ class EmailService:
     
     def process_new_emails(self, max_emails: int = 50) -> List[Email]:
         """
-        Fetch and process new unread emails
+        Fetch and process new unread emails.
+        ALWAYS syncs configuration from DB first to ensure Hot Reloading works.
         """
-        messages = self.email_service.get_unread_messages(max_results=max_emails)
+        # -------------------------------------------------------------
+        # 1. DATABASE SYNC (The Fix)
+        # Always check the DB for the latest config before connecting
+        # -------------------------------------------------------------
+        try:
+            db_config = self.db.query(SystemConfig).filter(SystemConfig.key == "email_config").first()
+            if db_config and db_config.value:
+                config_data = db_config.value
+                
+                # Only log if the account effectively changed to reduce noise
+                if settings.email_address != config_data.get('email_address'):
+                    print(f"[EMAIL SERVICE] Switching account to: {config_data.get('email_address')}", flush=True)
+
+                # Force update global settings
+                settings.smtp_server = config_data.get('smtp_server', settings.smtp_server)
+                settings.smtp_port = config_data.get('smtp_port', settings.smtp_port)
+                settings.imap_server = config_data.get('imap_server', settings.imap_server)
+                settings.imap_port = config_data.get('imap_port', settings.imap_port)
+                settings.email_address = config_data.get('email_address')
+                settings.email_password = config_data.get('email_password')
+        except Exception as e:
+            print(f"[EMAIL SERVICE] Config Sync Warning: {str(e)}", flush=True)
+
+        # 2. Safety Check (Post-Sync)
+        if not settings.email_address or not settings.email_password:
+            print("[EMAIL SERVICE] Skipping check: No credentials configured.", flush=True)
+            return []
+
+        # 3. Log Active Account
+        print(f"[EMAIL SERVICE] Using account: {settings.email_address}", flush=True)
+
+        # 4. Proceed with IMAP check
+        try:
+            messages = self.email_service.get_unread_messages(max_results=max_emails)
+        except Exception as e:
+            print(f"[EMAIL SERVICE ERROR] Failed to fetch messages: {str(e)}", flush=True)
+            return []
         
         processed_emails = []
         
@@ -419,7 +458,7 @@ class EmailService:
                         print(f"[SHIPMENT UPDATE] Refined {field}: {refined_desc}", flush=True)
                 
                 elif field in ['sender_city', 'sender_address', 'sender_country', 'sender_name',
-                                'recipient_city', 'recipient_address', 'recipient_country', 'recipient_name'] and current_value:
+                               'recipient_city', 'recipient_address', 'recipient_country', 'recipient_name'] and current_value:
                          # Protect existing location info from being overwritten by subject line parsing
                          print(f"[SESSION PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
                          pass
@@ -501,6 +540,12 @@ class EmailService:
     ) -> Optional[EmailResponse]:
         """Send a response email"""
         
+        # --- SAFETY CHECK FOR CONFIGURATION ---
+        if not settings.email_address or not settings.email_password:
+            print("[EMAIL SERVICE] Cannot send response: Email credentials not configured.", flush=True)
+            return None
+        # --------------------------------------
+
         subject = f"Re: {email.subject}"
         
         sent_message_id = self.email_service.send_reply(

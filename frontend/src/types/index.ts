@@ -124,7 +124,6 @@ export interface Email {
   body?: string;
 
   // Classification
-  // Updated to include 'query' and 'spam'
   category:
     | "shipping_request"
     | "logistics_inquiry"
@@ -135,8 +134,7 @@ export interface Email {
   is_shipping_request: boolean;
 
   // Processing Status
-  // Updated to include 'ignored'
-  status: "unprocessed" | "processing" | "completed" | "failed" | "ignored"; // used for spam
+  status: "unprocessed" | "processing" | "completed" | "failed" | "ignored";
 
   processed_at?: string;
   error_message?: string;
@@ -160,6 +158,19 @@ export interface EmailResponse {
   responseContent: string;
   sentAt: string;
   status: "sent" | "failed";
+}
+
+// ==========================================
+// CONFIG TYPES
+// ==========================================
+
+export interface EmailConfig {
+  smtp_server: string;
+  smtp_port: number;
+  imap_server: string;
+  imap_port: number;
+  email_address: string;
+  email_password: string;
 }
 
 // ==========================================

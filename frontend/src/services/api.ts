@@ -5,6 +5,7 @@ import type {
   Email,
   DashboardStats,
   ShipmentSessionCreate,
+  EmailConfig,
 } from "../types";
 
 const API_BASE_URL = "http://localhost:8000/api/v1";
@@ -72,19 +73,14 @@ export const sessionsApi = {
 // EMAILS API
 // ==========================================
 export const emailsApi = {
-  // FIXED: Changed to use 'category' parameter instead of 'is_shipping_request'
-  getAll: (
-    category?: string, // Changed parameter name
-    limit: number = 20,
-    offset: number = 0
-  ) =>
+  // Updated to use 'category' parameter instead of 'is_shipping_request'
+  getAll: (category?: string, limit: number = 20, offset: number = 0) =>
     api.get<Email[]>("/emails/", {
-      params: { category, limit, offset }, // Changed to 'category'
+      params: { category, limit, offset },
     }),
 
   getById: (id: number) => api.get<Email>(`/emails/${id}`),
 
-  // UPDATED: Now includes `email?: Email` in the response type definition
   reply: (emailId: number, content: string) =>
     api.post<{ success: boolean; messageId?: string; email?: Email }>(
       `/emails/${emailId}/reply`,
@@ -100,6 +96,24 @@ export const emailsApi = {
 // ==========================================
 export const dashboardApi = {
   getStats: () => api.get<DashboardStats>("/dashboard/stats"),
+};
+
+// ==========================================
+// CONFIG API
+// ==========================================
+export const configApi = {
+  // Get current email settings
+  get: () => api.get<EmailConfig>("/config/email"),
+
+  // Save new settings
+  save: (config: EmailConfig) => api.post<EmailConfig>("/config/email", config),
+
+  // Test connection before saving
+  testConnection: (config: EmailConfig) =>
+    api.post<{ success: boolean; message: string }>(
+      "/config/email/test",
+      config
+    ),
 };
 
 export default api;

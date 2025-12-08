@@ -11,14 +11,14 @@ import {
   BarChart3,
   MoreHorizontal,
   LayoutDashboard,
-  AlertCircle,
+  Settings,
   ChevronRight,
 } from "lucide-react";
 import { dashboardApi, emailsApi, sessionsApi } from "../services/api";
 import type { DashboardStats, Email, ShipmentSession } from "../types";
 
 // ==========================================
-// 1. SUB-COMPONENTS (For Clean Architecture)
+// 1. SUB-COMPONENTS (Clean Architecture)
 // ==========================================
 
 const MetricCard = ({ title, value, icon: Icon, colorClass, trend }: any) => (
@@ -192,21 +192,21 @@ const Dashboard: React.FC = () => {
             title="Valid Requests"
             value={stats.shipping_requests.toLocaleString()}
             icon={Package}
-            colorClass="bg-indigo-600 text-indigo-600"
+            colorClass="bg-blue-900 text-blue-900"
             trend="Filtered"
           />
           <MetricCard
             title="Active Sessions"
             value={stats.total_shipments.toLocaleString()}
             icon={Activity}
-            colorClass="bg-violet-500 text-violet-500"
+            colorClass="bg-gray-800 text-gray-800"
             trend="Processing"
           />
           <MetricCard
             title="Completed"
             value={stats.complete_shipments.toLocaleString()}
             icon={CheckCircle}
-            colorClass="bg-emerald-500 text-emerald-500"
+            colorClass="bg-blue-500 text-blue-500"
             trend="Success"
           />
         </div>
@@ -253,8 +253,8 @@ const Dashboard: React.FC = () => {
                         icon={Package}
                         colorClass={
                           session.status === "complete"
-                            ? "bg-emerald-500"
-                            : "bg-violet-500"
+                            ? "bg-blue-500"
+                            : "bg-gray-900"
                         }
                       />
                     ))}
@@ -293,44 +293,44 @@ const Dashboard: React.FC = () => {
 
           {/* Right: Control Panel (4 cols) */}
           <div className="lg:col-span-4 flex flex-col gap-6">
-            {/* 1. Focus Card (Subtle & Elegant Replacement for Blue Card) */}
-            <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-amber-50 rounded-bl-[100px] -mr-4 -mt-4 z-0"></div>
+            {/* 1. Pending Tasks card */}
+            <div className="bg-[#1A1C21] p-8 rounded-3xl relative overflow-hidden text-white shadow-xl shadow-gray-300">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-600 rounded-bl-[100px] -mr-4 -mt-4 opacity-50 z-0"></div>
 
               <div className="relative z-10">
                 <div className="flex items-center gap-2 mb-4">
-                  <div className="p-2 bg-amber-50 rounded-lg text-amber-600">
+                  <div className="p-2 bg-blue-600/20 rounded-lg text-blue-400">
                     <Clock className="w-5 h-5" />
                   </div>
                   <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                    Pending Tasks
+                    Queue Status
                   </span>
                 </div>
 
                 <div className="mb-6">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-5xl font-bold text-[#1A1C21]">
+                    <span className="text-5xl font-bold">
                       {stats.incomplete_shipments}
                     </span>
                     <span className="text-sm font-medium text-gray-400 mb-1">
-                      items
+                      pending
                     </span>
                   </div>
-                  <p className="text-sm text-gray-500 mt-2">
-                    Shipments awaiting processing or vendor assignment.
+                  <p className="text-sm text-gray-400 mt-2">
+                    Shipments requiring vendor assignment or data cleanup.
                   </p>
                 </div>
 
                 {stats.incomplete_shipments > 0 ? (
                   <button
                     onClick={() => navigate("/sessions")}
-                    className="w-full py-3.5 bg-[#1A1C21] text-white rounded-xl text-sm font-bold hover:bg-gray-800 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-gray-200"
+                    className="w-full py-3.5 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-500 transition-colors flex items-center justify-center gap-2"
                   >
                     Process Queue <ArrowRight className="w-4 h-4" />
                   </button>
                 ) : (
-                  <div className="w-full py-3.5 bg-gray-50 text-gray-400 rounded-xl font-medium text-sm text-center border border-gray-100">
-                    You're all caught up
+                  <div className="w-full py-3.5 bg-white/5 text-gray-500 rounded-xl font-medium text-sm text-center border border-white/10">
+                    Queue Empty
                   </div>
                 )}
               </div>
@@ -357,11 +357,27 @@ const Dashboard: React.FC = () => {
                 onClick={() => navigate("/vendors")}
               />
               <ActionTile
-                title="Analytics"
-                subtitle="Reports"
-                icon={BarChart3}
-                onClick={() => navigate("/analytics")}
+                title="Settings"
+                subtitle="Config SMTP"
+                icon={Settings}
+                onClick={() => navigate("/config")}
               />
+            </div>
+
+            {/* Sub-Card: System Health */}
+            <div className="bg-white p-5 rounded-3xl border border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                  Server Online
+                </span>
+              </div>
+              <button
+                onClick={() => loadDashboardData()}
+                className="text-xs font-bold text-blue-600 hover:text-blue-700"
+              >
+                Sync Now
+              </button>
             </div>
           </div>
         </div>
