@@ -1,14 +1,18 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.exc import IntegrityError
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 import re
+
+# LangChain / AI
 from langchain_openai import ChatOpenAI
 from langchain.prompts import ChatPromptTemplate
-from sqlalchemy.orm import selectinload
+
+# App Models & Config
 from app.models.models import (
     Email, ShipmentSession, EmailResponse, AgentLog, Vendor,
     EmailStatus, EmailCategory, ShipmentStatus,
-    SystemConfig # <--- CRITICAL IMPORT
+    SystemConfig 
 )
 from app.models.schemas import EmailCreate, EmailCategoryEnum
 from app.services.smtp_service import smtp_service
@@ -24,32 +28,36 @@ class EmailService:
         self.db = db
         self.email_service = smtp_service
         self.query_service = QueryService(db)
-        # Initialize LLM here for smart field merging operations
-        self.llm = ChatOpenAI(
-            model="gpt-4o-mini",
-            temperature=0.0, # Keep it strict and factual for data merging
-            api_key=settings.openai_api_key
-        )
+        
+        # --- CRITICAL FIX: LAZY LOAD LLM ---
+        # Don't crash if API key is missing. Initialize as None.
+        self.llm = None
+        if settings.openai_api_key:
+            try:
+                self.llm = ChatOpenAI(
+                    model="gpt-4o-mini",
+                    temperature=0.0,
+                    api_key=settings.openai_api_key
+                )
+            except Exception as e:
+                print(f"[WARNING] OpenAI Init failed: {e}. AI features will be disabled.", flush=True)
     
     def get_all_emails(self, category: Optional[str] = None, skip: int = 0, limit: int = 100) -> List[Email]:
         """
         Get all emails sorted by NEWEST first.
         Optionally filter by category.
         """
-        
+        # Efficient loading of relationships
         query = self.db.query(Email).options(selectinload(Email.responses))
         
         # Apply category filter if provided
         if category:
-            # FIX: Ensure we only compare against valid Enum values, not raw strings
-            
             if category == "shipping":
                 query = query.filter(
                     (Email.category == EmailCategory.SHIPPING_REQUEST) | 
                     (Email.is_shipping_request == True)
                 )
             elif category == "query":
-                # FIXED HERE: Removed 'OR Email.category == "query"' to prevent DataError
                 query = query.filter(Email.category == EmailCategory.LOGISTICS_INQUIRY)
                 
             elif category == "spam":
@@ -69,6 +77,8 @@ class EmailService:
 
     def find_related_emails_by_thread(self, thread_id: str) -> List[Email]:
         """Find all emails in the same thread"""
+        if not thread_id: 
+            return []
         return self.db.query(Email).filter(Email.thread_id == thread_id).all()
     
     def find_related_emails_by_message_ids(self, message_ids: List[str]) -> List[Email]:
@@ -77,43 +87,50 @@ class EmailService:
             return []
         return self.db.query(Email).filter(Email.message_id.in_(message_ids)).all()
     
+    def _parse_email_date(self, date_val: Any) -> datetime:
+        """Helper to ensure we always return a valid datetime object for Postgres"""
+        if isinstance(date_val, datetime):
+            return date_val
+        if isinstance(date_val, (int, float)):
+            return datetime.fromtimestamp(date_val)
+        # Fallback for strings (basic parsing, extend if needed)
+        return datetime.utcnow()
+
     def process_new_emails(self, max_emails: int = 50) -> List[Email]:
         """
         Fetch and process new unread emails.
         ALWAYS syncs configuration from DB first to ensure Hot Reloading works.
         """
-        # -------------------------------------------------------------
-        # 1. DATABASE SYNC (The Fix)
-        # Always check the DB for the latest config before connecting
-        # -------------------------------------------------------------
+        # 1. DATABASE SYNC (Hot Reload)
         try:
             db_config = self.db.query(SystemConfig).filter(SystemConfig.key == "email_config").first()
             if db_config and db_config.value:
                 config_data = db_config.value
                 
-                # Only log if the account effectively changed to reduce noise
-                if settings.email_address != config_data.get('email_address'):
-                    print(f"[EMAIL SERVICE] Switching account to: {config_data.get('email_address')}", flush=True)
-
-                # Force update global settings
+                # Update global settings (Note: In Gunicorn, this only affects the current worker)
                 settings.smtp_server = config_data.get('smtp_server', settings.smtp_server)
                 settings.smtp_port = config_data.get('smtp_port', settings.smtp_port)
                 settings.imap_server = config_data.get('imap_server', settings.imap_server)
                 settings.imap_port = config_data.get('imap_port', settings.imap_port)
                 settings.email_address = config_data.get('email_address')
                 settings.email_password = config_data.get('email_password')
+                
+                # Update service instance credentials
+                if hasattr(self.email_service, 'sender_email'):
+                    self.email_service.sender_email = settings.email_address
+                    self.email_service.password = settings.email_password
+
         except Exception as e:
             print(f"[EMAIL SERVICE] Config Sync Warning: {str(e)}", flush=True)
 
-        # 2. Safety Check (Post-Sync)
+        # 2. Safety Check
         if not settings.email_address or not settings.email_password:
             print("[EMAIL SERVICE] Skipping check: No credentials configured.", flush=True)
             return []
 
-        # 3. Log Active Account
-        print(f"[EMAIL SERVICE] Using account: {settings.email_address}", flush=True)
+        print(f"[EMAIL SERVICE] Checking account: {settings.email_address}", flush=True)
 
-        # 4. Proceed with IMAP check
+        # 3. Fetch Messages
         try:
             messages = self.email_service.get_unread_messages(max_results=max_emails)
         except Exception as e:
@@ -123,58 +140,68 @@ class EmailService:
         processed_emails = []
         
         for msg_data in messages:
-            # Check if email already exists
-            existing = self.db.query(Email).filter(
-                Email.message_id == msg_data['id']
-            ).first()
+            # --- TRANSACTION SAFETY: Process each email in its own mini-block ---
+            try:
+                # Check duplicate
+                existing = self.db.query(Email).filter(
+                    Email.message_id == msg_data['id']
+                ).first()
+                
+                if existing:
+                    print(f"[PROCESS] Email {msg_data['id']} already processed, skipping", flush=True)
+                    continue
+                
+                # Clean date
+                cleaned_date = self._parse_email_date(msg_data.get('internal_date'))
+
+                # Check thread relationships
+                thread_emails = self.find_related_emails_by_thread(msg_data.get('thread_id'))
+                related_emails = self.find_related_emails_by_message_ids(msg_data.get('related_message_ids', []))
+                
+                print(f"[THREAD TRACKING] Found {len(thread_emails)} emails in same thread", flush=True)
+                
+                # Check if this is a vendor reply
+                vendor_reply = self.check_vendor_reply(msg_data)
+                if vendor_reply:
+                    processed_emails.append(vendor_reply)
+                    continue
+                
+                # Check if this is a sender replying with missing information
+                missing_info_reply = self.check_missing_info_reply(msg_data)
+                if missing_info_reply:
+                    processed_emails.append(missing_info_reply)
+                    continue
+                
+                # Create email record
+                email = self.create_email(
+                    message_id=msg_data['id'],
+                    thread_id=msg_data.get('thread_id'),
+                    sender_email=msg_data['sender_email'],
+                    sender_name=msg_data.get('sender_name'),
+                    subject=msg_data.get('subject', 'No Subject'),
+                    body=msg_data.get('body', ''),
+                    received_at=cleaned_date
+                )
+                
+                # Store additional metadata
+                email.is_forwarded = msg_data.get('is_forwarded', False)
+                email.is_reply = msg_data.get('is_reply', False)
+                
+                # Process with agent
+                self.process_email_with_agent(
+                    email, 
+                    thread_emails=thread_emails,
+                    related_emails=related_emails,
+                    is_shipping_related=msg_data.get('is_shipping_related', False)
+                )
+                
+                processed_emails.append(email)
             
-            if existing:
-                print(f"[PROCESS] Email {msg_data['id']} already processed, skipping", flush=True)
+            except Exception as inner_e:
+                # Catch errors for THIS email so the loop continues for others
+                print(f"[ERROR] Failed to process email {msg_data.get('id')}: {inner_e}", flush=True)
+                self.db.rollback()
                 continue
-            
-            # Check thread relationships
-            thread_emails = self.find_related_emails_by_thread(msg_data['thread_id'])
-            related_emails = self.find_related_emails_by_message_ids(msg_data.get('related_message_ids', []))
-            
-            print(f"[THREAD TRACKING] Found {len(thread_emails)} emails in same thread", flush=True)
-            print(f"[THREAD TRACKING] Found {len(related_emails)} related emails by message IDs", flush=True)
-            
-            # Check if this is a vendor reply
-            vendor_reply = self.check_vendor_reply(msg_data)
-            if vendor_reply:
-                processed_emails.append(vendor_reply)
-                continue
-            
-            # Check if this is a sender replying with missing information
-            missing_info_reply = self.check_missing_info_reply(msg_data)
-            if missing_info_reply:
-                processed_emails.append(missing_info_reply)
-                continue
-            
-            # Create email record
-            email = self.create_email(
-                message_id=msg_data['id'],
-                thread_id=msg_data['thread_id'],
-                sender_email=msg_data['sender_email'],
-                sender_name=msg_data['sender_name'],
-                subject=msg_data['subject'],
-                body=msg_data['body'],
-                received_at=msg_data['internal_date']
-            )
-            
-            # Store additional metadata
-            email.is_forwarded = msg_data.get('is_forwarded', False)
-            email.is_reply = msg_data.get('is_reply', False)
-            
-            # Process with agent, providing thread context
-            self.process_email_with_agent(
-                email, 
-                thread_emails=thread_emails,
-                related_emails=related_emails,
-                is_shipping_related=msg_data.get('is_shipping_related', False)
-            )
-            
-            processed_emails.append(email)
         
         return processed_emails
     
@@ -189,7 +216,6 @@ class EmailService:
         sender_name: Optional[str] = None
     ) -> Email:
         """Create a new email record in the database, or return existing if duplicate"""
-        from sqlalchemy.exc import IntegrityError
         
         email = Email(
             message_id=message_id,
@@ -235,7 +261,7 @@ class EmailService:
             r"fwd:", r"fw:" 
         ]
         
-        combined_text = (subject + " " + body).lower()
+        combined_text = (str(subject) + " " + str(body)).lower()
         
         for pattern in keywords:
             if re.search(pattern, combined_text):
@@ -302,7 +328,7 @@ class EmailService:
             
             # 1. SPAM
             if category_str == "spam":
-                email.category = EmailCategory.SPAM # Or dedicated SPAM enum if available
+                email.category = EmailCategory.SPAM 
                 email.status = EmailStatus.IGNORED
                 email.is_shipping_request = False
                 print(f"[ROUTER] Email #{email.id} classified as SPAM. Ignoring.", flush=True)
@@ -372,8 +398,11 @@ class EmailService:
     def _refine_package_description(self, current_desc: str, new_info: str) -> str:
         """
         Uses AI to intelligently merge package descriptions.
-        This fixes the 'Dumb Append' issue by understanding context.
         """
+        if not self.llm:
+             # Fallback if AI not available
+             return f"{current_desc} + {new_info}"
+
         try:
             prompt = ChatPromptTemplate.from_messages([
                 ("system", """You are a logistics data cleaning agent.
@@ -389,13 +418,10 @@ class EmailService:
                 ("human", f"Current Description: {current_desc}\nNew Information: {new_info}\n\nMerged Description:")
             ])
             
-            # Invoke LLM synchronously since we are in a sync context wrapper or async
-            # Since this method is called from synchronous flow mostly, we use invoke()
             response = self.llm.invoke(prompt.format())
             return response.content.strip()
         except Exception as e:
-            print(f"[AI REFINE ERROR] {e}")
-            # Fallback: simple append if AI fails
+            print(f"[AI REFINE ERROR] {e}", flush=True)
             return f"{current_desc} + {new_info}"
 
     def _handle_shipping_request(self, email: Email, result: Dict[str, Any]):
@@ -410,8 +436,8 @@ class EmailService:
         # 3. MERGE STRATEGY: AI TAKES PRIORITY
         merged_info = {**simple_extracted, **agent_extracted}
         
-        print(f"[MERGE] Regex found: {list(simple_extracted.keys())}")
-        print(f"[MERGE] AI found: {list(agent_extracted.keys())}")
+        print(f"[MERGE] Regex found: {list(simple_extracted.keys())}", flush=True)
+        print(f"[MERGE] AI found: {list(agent_extracted.keys())}", flush=True)
         
         # Check if there's already a shipment for this thread
         existing_shipment = self.db.query(ShipmentSession).filter(
@@ -423,7 +449,7 @@ class EmailService:
             self._update_existing_shipment(existing_shipment, {"extracted_info": merged_info})
         else:
             print(f"[SHIPMENT] Creating new shipment for thread {email.thread_id}", flush=True)
-            shipment_session = self.create_shipment_session(
+            self.create_shipment_session(
                 email=email,
                 extracted_info=merged_info,
                 missing_fields=result['missing_fields'],
@@ -451,7 +477,6 @@ class EmailService:
                 
                 if field == 'package_description' and current_value:
                     # --- SMART AI MERGE ---
-                    # Only call AI if the new value adds something new
                     if value.lower() not in current_value.lower():
                         refined_desc = self._refine_package_description(current_value, value)
                         setattr(shipment, field, refined_desc)
@@ -459,9 +484,9 @@ class EmailService:
                 
                 elif field in ['sender_city', 'sender_address', 'sender_country', 'sender_name',
                                'recipient_city', 'recipient_address', 'recipient_country', 'recipient_name'] and current_value:
-                         # Protect existing location info from being overwritten by subject line parsing
-                         print(f"[SESSION PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
-                         pass
+                     # Protect existing location info from being overwritten by subject line parsing
+                     print(f"[SESSION PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
+                     pass
                 
                 elif value != current_value:
                     # Default update behavior for other fields
@@ -548,32 +573,35 @@ class EmailService:
 
         subject = f"Re: {email.subject}"
         
-        sent_message_id = self.email_service.send_reply(
-            to_email=email.sender_email,
-            subject=subject,
-            body=message,
-            in_reply_to=email.message_id,
-            references=email.thread_id
-        )
-        
-        if sent_message_id:
-            response = EmailResponse(
-                email_id=email.id,
-                response_message_id=sent_message_id,
+        try:
+            sent_message_id = self.email_service.send_reply(
+                to_email=email.sender_email,
                 subject=subject,
                 body=message,
-                response_type=response_type,
-                missing_fields_requested=missing_fields or []
+                in_reply_to=email.message_id,
+                references=email.thread_id
             )
             
-            self.db.add(response)
-            self.db.commit()
-            self.db.refresh(response)
+            if sent_message_id:
+                response = EmailResponse(
+                    email_id=email.id,
+                    response_message_id=sent_message_id,
+                    subject=subject,
+                    body=message,
+                    response_type=response_type,
+                    missing_fields_requested=missing_fields or []
+                )
+                
+                self.db.add(response)
+                self.db.commit()
+                self.db.refresh(response)
+                
+                print(f"[RESPONSE SENT] To: {email.sender_email}, Type: {response_type}", flush=True)
+                
+                return response
+        except Exception as e:
+            print(f"[SMTP ERROR] Failed to send response: {e}", flush=True)
             
-            print(f"[RESPONSE SENT] To: {email.sender_email}, Type: {response_type}", flush=True)
-            
-            return response
-        
         return None
     
     def create_agent_log(
@@ -642,12 +670,12 @@ class EmailService:
         
         email = self.create_email(
             message_id=msg_data['id'],
-            thread_id=msg_data['thread_id'],
+            thread_id=msg_data.get('thread_id'),
             sender_email=sender_email,
-            sender_name=msg_data['sender_name'],
-            subject=msg_data['subject'],
-            body=msg_data['body'],
-            received_at=msg_data['internal_date']
+            sender_name=msg_data.get('sender_name'),
+            subject=msg_data.get('subject', 'Vendor Reply'),
+            body=msg_data.get('body', ''),
+            received_at=self._parse_email_date(msg_data.get('internal_date'))
         )
         
         email.category = EmailCategory.OTHER
@@ -666,8 +694,6 @@ class EmailService:
     
     def _extract_simple_fields(self, body: str) -> Dict[str, Any]:
         """Simple extraction of fields from reply body using pattern matching"""
-        import re
-        
         extracted = {}
         
         patterns = {
@@ -718,10 +744,7 @@ class EmailService:
             for pattern in pattern_list:
                 match = re.search(pattern, body_lower, re.IGNORECASE | re.MULTILINE)
                 if match:
-                    value = match.group(1).strip()
-                    start = match.start(1)
-                    end = match.end(1)
-                    original_value = body[start:end].strip()
+                    original_value = match.group(1).strip()
                     extracted[field] = original_value
                     print(f"[SIMPLE EXTRACT] Found {field}: {original_value}", flush=True)
                     break
@@ -739,7 +762,6 @@ class EmailService:
         # Try to match by thread_id first
         session = self.db.query(ShipmentSession).filter(
             ShipmentSession.thread_id == thread_id,
-            # Removed status check to allow appending info to completed sessions
         ).order_by(ShipmentSession.created_at.desc()).first()
         
         # If not found, try subject matching
@@ -769,12 +791,12 @@ class EmailService:
         else:
             email = self.create_email(
                 message_id=msg_data['id'],
-                thread_id=msg_data['thread_id'],
+                thread_id=msg_data.get('thread_id'),
                 sender_email=sender_email,
-                sender_name=msg_data['sender_name'],
-                subject=msg_data['subject'],
-                body=msg_data['body'],
-                received_at=msg_data['internal_date']
+                sender_name=msg_data.get('sender_name'),
+                subject=msg_data.get('subject'),
+                body=msg_data.get('body'),
+                received_at=self._parse_email_date(msg_data.get('internal_date'))
             )
         
         # Build email data with context

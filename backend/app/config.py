@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     debug: bool = True
     
     # Database Configuration
-    database_url: str
+    # We explicitly allow None here so we can construct it or fail gracefully later
+    database_url: Optional[str] = None
     database_host: str = "localhost"
     database_port: int = 5432
     database_name: str = "emailvendor"
@@ -36,21 +37,24 @@ class Settings(BaseSettings):
     imap_server: str = "imap.gmail.com"
     imap_port: int = 993
     
-    # -----------------------------------------------------------------
-    # CRITICAL CHANGE HERE:
-    # Changed from 'str' to 'Optional[str] = None'
-    # This allows the app to start even if the user hasn't configured email yet.
-    # -----------------------------------------------------------------
+    # Credentials (Optional for startup)
+    # This prevents the app from crashing if env vars aren't set immediately
     email_address: Optional[str] = None
     email_password: Optional[str] = None
     
     email_use_ssl: bool = True
     
-    # OpenAI
-    openai_api_key: str
+    # OpenAI (Optional for startup)
+    openai_api_key: Optional[str] = None
     
-    # Email Monitoring
-    email_check_interval: int = 10  # seconds
+    # -----------------------------------------------------------------
+    # EMAIL MONITORING CONFIGURATION
+    # -----------------------------------------------------------------
+    # CRITICAL: This flag is required by app/main.py to start the background loop
+    enable_email_monitoring: bool = True 
+    
+    # Set to 10 seconds as requested
+    email_check_interval: int = 10  
     max_emails_per_check: int = 50
     
     @property

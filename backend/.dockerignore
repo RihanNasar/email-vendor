@@ -1,0 +1,12 @@
+__pycache__
+*.pyc
+.env
+.git
+venv/
+.venv/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+start_system.py
+emailvendor/

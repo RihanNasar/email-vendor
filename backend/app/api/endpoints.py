@@ -7,7 +7,9 @@ from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from pydantic import BaseModel
-
+from sqlalchemy import text
+from app.models.database import engine # Import engine for DB test
+# Correct imports for your structure
 from app.models.database import get_db
 from app.config import settings  # Import global settings for runtime updates
 from app.models.schemas import (
@@ -54,6 +56,14 @@ def get_email_service(db: Session = Depends(get_db)) -> EmailService:
 
 def _update_env_file(config: Dict[str, str]):
     """Helper to update .env file for local development persistence"""
+    # --- SAFETY CHECK FOR DOCKER ---
+    # In production/Docker, we cannot rely on writing files. 
+    # We skip this step to prevent permission errors, relying on the DB instead.
+    if os.getenv("APP_ENV") == "production":
+        print("[CONFIG] Production detected. Skipping .env file update (Database used).")
+        return
+    # -------------------------------
+
     env_path = ".env"
     if not os.path.exists(env_path):
         return
@@ -733,3 +743,42 @@ async def save_email_config(config: EmailConfigSchema, db: Session = Depends(get
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to save config: {str(e)}")
+    
+
+# ==========================================
+# 9. UTILITY & HEALTH ENDPOINTS (MOVED HERE)
+# ==========================================
+
+@router.get("/db-test")
+def test_database():
+    """
+    Test database connectivity.
+    """
+    try:
+        with engine.connect() as conn:
+            # 1. Check Version
+            result = conn.execute(text("SELECT version()"))
+            version = result.fetchone()[0]
+            
+            # 2. Check Tables (Hybrid SQLite/Postgres support)
+            if "sqlite" in str(engine.url):
+                result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table';"))
+            else:
+                result = conn.execute(text("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"))
+                
+            tables = [row[0] for row in result.fetchall()]
+            
+            return {
+                "status": "connected",
+                "database_type": "sqlite" if "sqlite" in str(engine.url) else "postgres",
+                "version": version,
+                "table_count": len(tables),
+                "tables": tables
+            }
+    except Exception as e:
+        print(f"❌ DB Check Failed: {e}", flush=True)
+        return {
+            "status": "error",
+            "message": str(e),
+            "hint": "Check DATABASE_URL environment variable."
+        }
