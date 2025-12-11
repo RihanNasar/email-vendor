@@ -84,31 +84,22 @@ app = FastAPI(
     description="Intelligent Email Agent for Logistics and Shipping Requests",
     version="1.0.0",
     debug=settings.debug,
-    lifespan=lifespan  # <--- CRITICAL: Links the background task logic to the app
+    lifespan=lifespan
 )
 
-# --- 4. CORS CONFIGURATION (Explicit & Safe) ---
-# We explicitly list the allowed origins. This is safer than wildcard (*) 
-# and prevents "Access-Control-Allow-Origin" errors with credentials.
-origins = [
-    "http://localhost:5173",  # Local Vite/Vue
-    "http://localhost:3000",  # Local React
-    "http://127.0.0.1:5173",  # Localhost IP variant
-    "https://mango-plant-010a4750f.3.azurestaticapps.net", # YOUR AZURE FRONTEND
-]
-
+# --- 4. CORS CONFIGURATION (Safe Mode) ---
+# We are using ["*"] which allows ALL connections. 
+# This prevents 403 Forbidden errors from Vercel/Azure Static Apps.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # --- 5. REGISTER ROUTES ---
-# This pulls in everything from app/api/endpoints.py
 app.include_router(router, prefix="/api/v1", tags=["Email Agent"])
-
 
 @app.get("/")
 async def root():
@@ -122,9 +113,7 @@ async def root():
         "docs_url": "/docs"
     }
 
-
 if __name__ == "__main__":
-    # This block is used when running 'python app/main.py' directly locally
     uvicorn.run(
         "app.main:app",
         host=settings.app_host,
