@@ -938,7 +938,10 @@ async def get_email_config(db: Session = Depends(get_db)):
         imap_server=os.getenv("IMAP_SERVER", "imap.gmail.com"),
         imap_port=int(os.getenv("IMAP_PORT", 993)),
         email_address=os.getenv("EMAIL_ADDRESS", ""),
-        email_password=os.getenv("EMAIL_PASSWORD", "")
+        email_password=os.getenv("EMAIL_PASSWORD", ""),
+        user_name=os.getenv("USER_NAME", ""),
+        user_position=os.getenv("USER_POSITION", ""),
+        company_name=os.getenv("COMPANY_NAME", "")
     )
 
 @router.post("/config/email/test")
@@ -978,57 +981,82 @@ async def test_email_connection(config: EmailConfigSchema):
 
 @router.post("/config/email", response_model=EmailConfigSchema)
 async def save_email_config(config: EmailConfigSchema, db: Session = Depends(get_db)):
-    """Save email configuration to Database AND Env for redundancy, AND update runtime settings"""
+    """Save email configuration to Database AND Env for redundancy, AND update runtime settings. Supports partial updates."""
     try:
-        # 1. Save to Database (Primary Persistence)
+        # 1. Get existing config from database
         db_config = db.query(SystemConfig).filter(SystemConfig.key == "email_config").first()
         
-        # Prepare JSON dict
-        config_dict = config.model_dump()
+        # Start with existing config or empty dict
+        existing_config = db_config.value if db_config else {}
+        
+        # 2. Merge with new values (only update provided fields)
+        config_dict = config.model_dump(exclude_none=True)  # Only include non-None values
+        merged_config = {**existing_config, **config_dict}
         
         if db_config:
-            db_config.value = config_dict
+            db_config.value = merged_config
         else:
-            db_config = SystemConfig(key="email_config", value=config_dict)
+            db_config = SystemConfig(key="email_config", value=merged_config)
             db.add(db_config)
             
         db.commit()
         
-        # 2. Update Env File (Secondary Persistence for simple restarts)
-        env_updates = {
-            "SMTP_SERVER": config.smtp_server,
-            "SMTP_PORT": str(config.smtp_port),
-            "IMAP_SERVER": config.imap_server,
-            "IMAP_PORT": str(config.imap_port),
-            "EMAIL_ADDRESS": config.email_address,
-            "EMAIL_PASSWORD": config.email_password,
-            "USER_NAME": config.user_name or "",
-            "USER_POSITION": config.user_position or "",
-            "COMPANY_NAME": config.company_name or ""
-        }
-        _update_env_file(env_updates)
+        # 3. Update Env File (only provided fields)
+        env_updates = {}
+        if config.smtp_server is not None:
+            env_updates["SMTP_SERVER"] = config.smtp_server
+        if config.smtp_port is not None:
+            env_updates["SMTP_PORT"] = str(config.smtp_port)
+        if config.imap_server is not None:
+            env_updates["IMAP_SERVER"] = config.imap_server
+        if config.imap_port is not None:
+            env_updates["IMAP_PORT"] = str(config.imap_port)
+        if config.email_address is not None:
+            env_updates["EMAIL_ADDRESS"] = config.email_address
+        if config.email_password is not None:
+            env_updates["EMAIL_PASSWORD"] = config.email_password
+        if config.user_name is not None:
+            env_updates["USER_NAME"] = config.user_name
+        if config.user_position is not None:
+            env_updates["USER_POSITION"] = config.user_position
+        if config.company_name is not None:
+            env_updates["COMPANY_NAME"] = config.company_name
+            
+        if env_updates:
+            _update_env_file(env_updates)
         
-        # 3. Update Running System Env Vars (Immediate Effect)
+        # 4. Update Running System Env Vars (Immediate Effect)
         for k, v in env_updates.items():
             os.environ[k] = v
             
-        # 4. CRITICAL: Update Runtime Memory Settings (Hot Reload)
-        settings.smtp_server = config.smtp_server
-        settings.smtp_port = config.smtp_port
-        settings.imap_server = config.imap_server
-        settings.imap_port = config.imap_port
-        settings.email_address = config.email_address
-        settings.email_password = config.email_password
-        settings.user_name = config.user_name
-        settings.user_position = config.user_position
-        settings.company_name = config.company_name
+        # 5. CRITICAL: Update Runtime Memory Settings (Hot Reload - only provided fields)
+        if config.smtp_server is not None:
+            settings.smtp_server = config.smtp_server
+        if config.smtp_port is not None:
+            settings.smtp_port = config.smtp_port
+        if config.imap_server is not None:
+            settings.imap_server = config.imap_server
+        if config.imap_port is not None:
+            settings.imap_port = config.imap_port
+        if config.email_address is not None:
+            settings.email_address = config.email_address
+        if config.email_password is not None:
+            settings.email_password = config.email_password
+        if config.user_name is not None:
+            settings.user_name = config.user_name
+        if config.user_position is not None:
+            settings.user_position = config.user_position
+        if config.company_name is not None:
+            settings.company_name = config.company_name
         
-        # 5. Re-initialize SMTP Service (Hot Reload for Service)
-        if hasattr(smtp_service, 'sender_email'):
+        # 6. Re-initialize SMTP Service (Hot Reload for Service - only if credentials changed)
+        if hasattr(smtp_service, 'sender_email') and config.email_address is not None:
             smtp_service.sender_email = config.email_address
+        if hasattr(smtp_service, 'password') and config.email_password is not None:
             smtp_service.password = config.email_password
             
-        return config
+        # Return the merged config
+        return EmailConfigSchema(**merged_config)
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to save config: {str(e)}")

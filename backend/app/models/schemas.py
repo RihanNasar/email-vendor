@@ -320,12 +320,15 @@ class VendorResponse(VendorBase):
 # ==========================================
 
 class EmailConfigSchema(BaseModel):
-    smtp_server: str
-    smtp_port: int
-    imap_server: str
-    imap_port: int
-    email_address: str
-    email_password: str
+    smtp_server: Optional[str] = None
+    smtp_port: Optional[int] = None
+    imap_server: Optional[str] = None
+    imap_port: Optional[int] = None
+    email_address: Optional[str] = None
+    email_password: Optional[str] = None
+    user_name: Optional[str] = None
+    user_position: Optional[str] = None
+    company_name: Optional[str] = None
 
 
 # ==========================================
