@@ -1181,3 +1181,70 @@ def delete_category(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ==========================================
+# 11. DATA MANAGEMENT - CLEAR ALL DATA
+# ==========================================
+
+@router.delete("/system/clear-all-data")
+def clear_all_data(db: Session = Depends(get_db)):
+    """
+    ⚠️ DANGEROUS: Clear ALL data from the system.
+    This deletes:
+    - All emails
+    - All shipment sessions
+    - All vendors
+    - All AI usage logs
+    - All custom categories
+    - All email responses
+    
+    System configuration (SMTP/email settings) is preserved.
+    
+    Use this for testing or resetting the system to a clean state.
+    """
+    try:
+        from app.models.models import AIUsageLog
+        
+        deleted_counts = {}
+        
+        # Delete in order to respect foreign key constraints
+        # 1. AI Usage Logs (no dependencies)
+        ai_usage_count = db.query(AIUsageLog).delete()
+        deleted_counts['ai_usage_logs'] = ai_usage_count
+        
+        # 2. Email Responses (depends on emails)
+        email_response_count = db.query(DbEmailResponse).delete()
+        deleted_counts['email_responses'] = email_response_count
+        
+        # 3. Sessions (depends on emails)
+        session_count = db.query(ShipmentSession).delete()
+        deleted_counts['sessions'] = session_count
+        
+        # 4. Emails (depends on categories)
+        email_count = db.query(Email).delete()
+        deleted_counts['emails'] = email_count
+        
+        # 5. Vendors (no dependencies)
+        vendor_count = db.query(Vendor).delete()
+        deleted_counts['vendors'] = vendor_count
+        
+        # 6. Custom Categories (should be last if emails depend on them)
+        category_count = db.query(EmailCategory).delete()
+        deleted_counts['categories'] = category_count
+        
+        # Commit all deletions
+        db.commit()
+        
+        print(f"[SYSTEM] ✅ All data cleared successfully: {deleted_counts}", flush=True)
+        
+        return {
+            "message": "All data cleared successfully",
+            "deleted": deleted_counts,
+            "total_records_deleted": sum(deleted_counts.values())
+        }
+        
+    except Exception as e:
+        db.rollback()
+        print(f"[SYSTEM] ❌ Failed to clear data: {e}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Failed to clear data: {str(e)}")
