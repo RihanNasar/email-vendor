@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text, JSON, Enum as SQLEnum, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Text, JSON, Enum as SQLEnum, ForeignKey, Boolean, Float
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -52,10 +52,12 @@ class Email(Base):
     sender_email = Column(String(255), nullable=False, index=True)
     sender_name = Column(String(255))
     subject = Column(Text)
-    body = Column(Text)
+    body = Column(Text)  # Plain text version
+    body_html = Column(Text, nullable=True)  # HTML version
     
     # Classification
     category = Column(SQLEnum(EmailCategory), default=EmailCategory.OTHER)
+    custom_category = Column(String(100), nullable=True, index=True)  # For user-defined categories
     is_shipping_request = Column(Boolean, default=False)
     
     # Processing
@@ -223,4 +225,55 @@ class SystemConfig(Base):
     key = Column(String(50), unique=True, index=True, nullable=False) # e.g., "email_config"
     value = Column(JSON, nullable=False) # Stores the full config JSON object
     
+
+# ==========================================
+# CUSTOM CATEGORIES TABLE
+# ==========================================
+class CustomCategory(Base):
+    """
+    Model for user-defined custom email categories.
+    Users can create up to 5 custom categories with descriptions for AI classification.
+    """
+    __tablename__ = "custom_categories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, index=True, nullable=False)
+    description = Column(Text, nullable=False)
+    keywords = Column(JSON, nullable=True)  # Optional list of trigger words
+    color = Column(String(20), default="#6366f1")  # Hex color for UI display
+    active = Column(Boolean, default=True, index=True)
+    
+    created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ==========================================
+# AI USAGE TRACKING
+# ==========================================
+class AIUsageLog(Base):
+    """
+    Model for tracking AI API usage and costs.
+    Records every GPT API call for monitoring and billing.
+    """
+    __tablename__ = "ai_usage_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    operation_type = Column(String(100), nullable=False, index=True)  # e.g., "email_classification", "extraction"
+    model = Column(String(50), nullable=False, index=True)  # e.g., "gpt-4", "gpt-4o-mini"
+    input_tokens = Column(Integer, nullable=False)
+    output_tokens = Column(Integer, nullable=False)
+    total_tokens = Column(Integer, nullable=False)
+    cost = Column(Float, nullable=False)  # Calculated cost in USD
+    
+    # Optional references
+    email_id = Column(Integer, ForeignKey("emails.id"), nullable=True)
+    session_id = Column(Integer, ForeignKey("shipment_sessions.id"), nullable=True)
+    
+    # Additional metadata (JSON)
+    extra_metadata = Column(JSON, nullable=True)
+    
+    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    
+    # Relationships
+    email = relationship("Email", backref="ai_usage_logs", foreign_keys=[email_id])
+    session = relationship("ShipmentSession", backref="ai_usage_logs", foreign_keys=[session_id])

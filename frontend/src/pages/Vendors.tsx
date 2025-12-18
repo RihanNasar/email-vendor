@@ -10,11 +10,35 @@ import {
   X,
   Package,
   Eye,
+  CheckCircle2,
+  Truck,
+  Clock,
 } from "lucide-react";
 import { vendorsApi, sessionsApi } from "../services/api";
 import type { Vendor, ShipmentSession } from "../types";
 
+// Define the specific union type to fix the TypeScript error
+type VendorType =
+  | "shipping"
+  | "logistics"
+  | "freight"
+  | "courier"
+  | "warehouse";
+
+// Define the interface for the form state
+interface VendorFormData {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  vendor_type: VendorType;
+  active: boolean;
+}
+
 const Vendors: React.FC = () => {
+  // =========================
+  // 1. State Management
+  // =========================
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [sessions, setSessions] = useState<ShipmentSession[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,28 +47,28 @@ const Vendors: React.FC = () => {
   const [showSessionsModal, setShowSessionsModal] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
 
-  const [formData, setFormData] = useState({
+  // Explicitly type the state to allow all VendorType values
+  const [formData, setFormData] = useState<VendorFormData>({
     name: "",
     email: "",
     phone: "",
     address: "",
-    vendor_type: "shipping" as
-      | "shipping"
-      | "logistics"
-      | "freight"
-      | "courier"
-      | "warehouse",
+    vendor_type: "shipping",
     active: true,
   });
 
   const [saving, setSaving] = useState(false);
 
+  // =========================
+  // 2. Effects & Data Loading
+  // =========================
   useEffect(() => {
-    loadVendors();
+    loadData();
   }, []);
 
-  const loadVendors = async () => {
+  const loadData = async () => {
     try {
+      setLoading(true);
       const [vendorsRes, sessionsRes] = await Promise.all([
         vendorsApi.getAll(),
         sessionsApi.getAll(),
@@ -52,33 +76,37 @@ const Vendors: React.FC = () => {
       setVendors(vendorsRes.data);
       setSessions(sessionsRes.data);
     } catch (error) {
-      console.error("Failed to load vendors:", error);
+      console.error("Failed to load data:", error);
     } finally {
       setLoading(false);
     }
+  };
+
+  // =========================
+  // 3. Handlers (CRUD)
+  // =========================
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      email: "",
+      phone: "",
+      address: "",
+      vendor_type: "shipping",
+      active: true,
+    });
+    setSelectedVendor(null);
   };
 
   const handleAddVendor = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setSaving(true);
-      await vendorsApi.create({
-        ...formData,
-        // created_at and updated_at are handled by backend
-      } as any);
-      await loadVendors();
+      await vendorsApi.create({ ...formData } as any);
+      await loadData();
       setShowAddModal(false);
-      setFormData({
-        name: "",
-        email: "",
-        phone: "",
-        address: "",
-        vendor_type: "shipping",
-        active: true,
-      });
+      resetForm();
     } catch (error) {
-      console.error("Failed to add vendor:", error);
-      alert("Failed to add vendor. Please try again.");
+      alert("Failed to add vendor.");
     } finally {
       setSaving(false);
     }
@@ -89,39 +117,47 @@ const Vendors: React.FC = () => {
     if (!selectedVendor) return;
     try {
       setSaving(true);
-      // FIX: Pass selectedVendor.id directly as number (removed .toString())
-      await vendorsApi.update(selectedVendor.id, formData);
-      await loadVendors();
-      setShowEditModal(false);
-      setSelectedVendor(null);
-      setFormData({
-        name: "",
-        email: "",
-        phone: "",
-        address: "",
-        vendor_type: "shipping",
-        active: true,
+      // Preserve existing active status from the vendor object since it's not in the form
+      await vendorsApi.update(selectedVendor.id, {
+        ...formData,
+        active: selectedVendor.active,
       });
+      await loadData();
+      setShowEditModal(false);
+      resetForm();
     } catch (error) {
-      console.error("Failed to update vendor:", error);
-      alert("Failed to update vendor. Please try again.");
+      alert("Failed to update vendor.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteVendor = async (id: number) => {
-    if (!confirm("Are you sure you want to delete this vendor?")) return;
+    if (!confirm("Delete this vendor? This cannot be undone.")) return;
     try {
-      // FIX: Pass id directly as number (removed .toString())
       await vendorsApi.delete(id);
-      await loadVendors();
+      await loadData();
     } catch (error) {
-      console.error("Failed to delete vendor:", error);
-      alert("Failed to delete vendor. Please try again.");
+      alert("Failed to delete vendor.");
     }
   };
 
+  const openEditModal = (vendor: Vendor) => {
+    setSelectedVendor(vendor);
+    setFormData({
+      name: vendor.name,
+      email: vendor.email,
+      phone: vendor.phone || "",
+      address: vendor.address || "",
+      vendor_type: vendor.vendor_type as VendorType, // Ensure type safety here
+      active: vendor.active,
+    });
+    setShowEditModal(true);
+  };
+
+  // =========================
+  // 4. Helpers
+  // =========================
   const getVendorSessions = (vendorId: number) => {
     return sessions.filter((s) => s.vendor_id === vendorId);
   };
@@ -137,417 +173,340 @@ const Vendors: React.FC = () => {
     };
   };
 
-  const openEditModal = (vendor: Vendor) => {
-    setSelectedVendor(vendor);
-    setFormData({
-      name: vendor.name,
-      email: vendor.email,
-      phone: vendor.phone || "",
-      address: vendor.address || "",
-      vendor_type: vendor.vendor_type,
-      active: vendor.active,
-    });
-    setShowEditModal(true);
-  };
-
+  // =========================
+  // 5. Render
+  // =========================
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading vendors...</p>
+      <div className="flex items-center justify-center min-h-[80vh] bg-gray-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin" />
+          <p className="text-gray-500 font-medium">Loading Vendors...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-8 space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Vendors</h2>
-          <p className="text-sm text-gray-600 mt-1">
-            Manage your shipping vendor partners
-          </p>
-        </div>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Add Vendor
-        </button>
-      </div>
+    <div className="min-h-screen bg-gray-50/50 font-poppins text-[#1A1C21] pb-20">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap'); .font-poppins { font-family: 'Poppins', sans-serif; }`}</style>
 
-      {vendors.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 px-4">
-          <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-            <Users className="w-10 h-10 text-gray-400" />
+      {/* Container */}
+      <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+        {/* --- Header --- */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
+              Vendors
+            </h1>
+            <p className="text-sm text-gray-500 mt-2 font-medium max-w-md">
+              Manage logistics providers and track their performance history.
+            </p>
           </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">
-            No vendors found
-          </h3>
-          <p className="text-sm text-gray-600 text-center max-w-md mb-6">
-            No vendors have been added yet. Click the "Add Vendor" button above
-            to create your first vendor.
-          </p>
           <button
-            onClick={() => setShowAddModal(true)}
-            className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+            onClick={() => {
+              resetForm();
+              setShowAddModal(true);
+            }}
+            className="flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all font-semibold text-sm shadow-sm active:scale-[0.98] w-full sm:w-auto"
           >
-            Add Your First Vendor
+            <Plus className="w-5 h-5" />
+            <span>Add Vendor</span>
           </button>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {vendors.map((vendor) => {
-            const stats = getVendorSessionStats(vendor.id);
-            return (
-              <div
-                key={vendor.id}
-                className="bg-white rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
-                      <Users className="w-6 h-6 text-blue-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900">
-                        {vendor.name}
-                      </h3>
-                      <p className="text-xs text-gray-500">
-                        Vendor #{vendor.id}
-                      </p>
-                    </div>
-                  </div>
-                  {stats.total > 0 && (
-                    <span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
-                      {stats.total} {stats.total === 1 ? "session" : "sessions"}
-                    </span>
-                  )}
-                </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Mail className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-700 truncate">
-                      {vendor.email}
-                    </span>
-                  </div>
-                  {vendor.phone && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Phone className="w-4 h-4 text-gray-400" />
-                      <span className="text-gray-700">{vendor.phone}</span>
-                    </div>
-                  )}
-                  {vendor.address && (
-                    <div className="flex items-start gap-2 text-sm">
-                      <MapPin className="w-4 h-4 text-gray-400 mt-0.5" />
-                      <span className="text-gray-700">{vendor.address}</span>
-                    </div>
-                  )}
-                </div>
+        {/* --- Content Grid --- */}
+        {vendors.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-24 px-4 bg-white rounded-3xl border border-dashed border-gray-200 text-center shadow-sm">
+            <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mb-6">
+              <Users className="w-12 h-12 text-blue-200" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 mb-3">
+              No vendors yet
+            </h3>
+            <p className="text-sm text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed">
+              Add logistics providers to start assigning shipments and tracking
+              quotes.
+            </p>
+            <button
+              onClick={() => {
+                resetForm();
+                setShowAddModal(true);
+              }}
+              className="px-8 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-bold shadow-sm"
+            >
+              Add First Vendor
+            </button>
+          </div>
+        ) : (
+          // Grid: 1 col mobile, 2 col desktop (for wide cards)
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {vendors.map((vendor) => {
+              const stats = getVendorSessionStats(vendor.id);
 
-                {stats.total > 0 && (
-                  <div className="mt-4 pt-4 border-t border-gray-200">
-                    <div className="flex items-center justify-between text-sm mb-2">
-                      <span className="text-gray-600">Sessions Overview</span>
-                    </div>
-                    <div className="flex gap-2">
-                      <div className="flex-1 px-2 py-1.5 rounded-lg bg-blue-50 text-center">
-                        <div className="text-xs text-blue-600 font-medium">
-                          Total
+              return (
+                <div
+                  key={vendor.id}
+                  className="group flex flex-col bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden"
+                >
+                  <div className="p-6 flex-1">
+                    {/* Card Top Row */}
+                    <div className="flex items-start justify-between mb-6">
+                      <div className="flex items-center gap-5">
+                        {/* Avatar/Logo Placeholder */}
+                        <div className="w-16 h-16 rounded-2xl bg-blue-50 flex items-center justify-center border border-blue-100 flex-shrink-0">
+                          <span className="text-2xl font-black text-blue-600 uppercase">
+                            {vendor.name.substring(0, 2)}
+                          </span>
                         </div>
-                        <div className="text-lg font-bold text-blue-700">
-                          {stats.total}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <h3 className="font-bold text-xl text-gray-900 leading-tight">
+                              {vendor.name}
+                            </h3>
+                          </div>
+                          <p className="text-sm font-medium text-gray-500 capitalize">
+                            {vendor.vendor_type} • ID: {vendor.id}
+                          </p>
                         </div>
                       </div>
-                      <div className="flex-1 px-2 py-1.5 rounded-lg bg-amber-50 text-center">
-                        <div className="text-xs text-amber-600 font-medium">
-                          Pending
-                        </div>
-                        <div className="text-lg font-bold text-amber-700">
-                          {stats.pending}
-                        </div>
-                      </div>
-                      <div className="flex-1 px-2 py-1.5 rounded-lg bg-green-50 text-center">
-                        <div className="text-xs text-green-600 font-medium">
-                          Replied
-                        </div>
-                        <div className="text-lg font-bold text-green-700">
-                          {stats.replied}
-                        </div>
+
+                      {/* Context Menu */}
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => openEditModal(vendor)}
+                          className="p-2.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors border border-transparent hover:border-blue-100"
+                        >
+                          <Edit className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteVendor(vendor.id)}
+                          className="p-2.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors border border-transparent hover:border-gray-200"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      onClick={() => {
-                        setSelectedVendor(vendor);
-                        setShowSessionsModal(true);
-                      }}
-                      className="w-full mt-3 px-3 py-2 border border-blue-300 rounded-lg text-sm font-medium text-blue-700 hover:bg-blue-50 transition-colors flex items-center justify-center gap-2"
-                    >
-                      <Eye className="w-4 h-4" />
-                      View All Sessions
-                    </button>
-                  </div>
-                )}
 
-                <div className="flex gap-2 mt-4 pt-4 border-t border-gray-200">
+                    {/* Contact Info */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                      <div className="flex items-center gap-3 text-sm group/item p-3 rounded-xl bg-gray-50 border border-gray-100">
+                        <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-gray-400 border border-gray-200 group-hover/item:text-blue-600 group-hover/item:border-blue-200 transition-colors">
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <span className="text-gray-700 font-medium truncate">
+                          {vendor.email}
+                        </span>
+                      </div>
+
+                      {vendor.phone && (
+                        <div className="flex items-center gap-3 text-sm group/item p-3 rounded-xl bg-gray-50 border border-gray-100">
+                          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-gray-400 border border-gray-200 group-hover/item:text-blue-600 group-hover/item:border-blue-200 transition-colors">
+                            <Phone className="w-4 h-4" />
+                          </div>
+                          <span className="text-gray-700 font-medium">
+                            {vendor.phone}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Stats Section */}
+                    {stats.total > 0 ? (
+                      <div className="grid grid-cols-3 gap-4 py-5 border-t border-gray-100 px-2">
+                        <div className="text-center">
+                          <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">
+                            Total Jobs
+                          </p>
+                          <p className="text-2xl font-black text-gray-900">
+                            {stats.total}
+                          </p>
+                        </div>
+                        <div className="text-center relative after:absolute after:left-0 after:top-1/2 after:-translate-y-1/2 after:h-8 after:w-[1px] after:bg-gray-200">
+                          <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">
+                            Pending
+                          </p>
+                          <p className="text-2xl font-black text-gray-500">
+                            {stats.pending}
+                          </p>
+                        </div>
+                        <div className="text-center relative after:absolute after:left-0 after:top-1/2 after:-translate-y-1/2 after:h-8 after:w-[1px] after:bg-gray-200">
+                          <p className="text-[10px] uppercase tracking-wider text-blue-700 font-bold mb-1">
+                            Completed
+                          </p>
+                          <p className="text-2xl font-black text-blue-600">
+                            {stats.replied}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-6 border-t border-gray-100 text-center text-sm text-gray-400 italic font-medium">
+                        No shipment history detected.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer Action */}
                   <button
-                    onClick={() => openEditModal(vendor)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
+                    onClick={() => {
+                      setSelectedVendor(vendor);
+                      setShowSessionsModal(true);
+                    }}
+                    disabled={stats.total === 0}
+                    className="w-full py-4 bg-gray-50 hover:bg-gray-100 border-t border-gray-100 text-sm font-bold text-gray-600 hover:text-blue-600 transition-all flex items-center justify-center gap-2 group/btn disabled:opacity-50 disabled:hover:bg-white disabled:hover:text-gray-700 disabled:cursor-not-allowed"
                   >
-                    <Edit className="w-4 h-4" />
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDeleteVendor(vendor.id)}
-                    className="px-3 py-2 border border-red-300 rounded-lg text-sm font-medium text-red-700 hover:bg-red-50 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Delete
+                    <Eye className="w-4 h-4 group-hover/btn:text-blue-600 transition-colors" />
+                    View Activity Log
                   </button>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-      {/* Add Vendor Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex items-center justify-between mb-4">
+      {/* =========================
+          Modals
+      ========================= */}
+
+      {/* Add/Edit Vendor Modal */}
+      {(showAddModal || showEditModal) && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-[#1A1C21]/60 backdrop-blur-sm transition-opacity"
+            onClick={() => {
+              setShowAddModal(false);
+              setShowEditModal(false);
+            }}
+          />
+
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl overflow-hidden animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+            <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-white">
               <h3 className="text-xl font-bold text-gray-900">
-                Add New Vendor
+                {showAddModal ? "New Vendor" : "Edit Vendor Details"}
               </h3>
               <button
                 onClick={() => {
                   setShowAddModal(false);
-                  setFormData({
-                    name: "",
-                    email: "",
-                    phone: "",
-                    address: "",
-                    vendor_type: "shipping",
-                    active: true,
-                  });
+                  setShowEditModal(false);
                 }}
-                className="text-gray-400 hover:text-gray-600"
+                className="p-2 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-400 hover:text-gray-900 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddVendor} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Vendor name"
-                />
+            <form
+              onSubmit={showAddModal ? handleAddVendor : handleEditVendor}
+              className="p-8 space-y-6"
+            >
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                    Company Name <span className="text-blue-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none"
+                    placeholder="e.g. Acme Logistics"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                      Email <span className="text-blue-600">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={formData.email}
+                      onChange={(e) =>
+                        setFormData({ ...formData, email: e.target.value })
+                      }
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none"
+                      placeholder="contact@email.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                      Phone
+                    </label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) =>
+                        setFormData({ ...formData, phone: e.target.value })
+                      }
+                      className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none"
+                      placeholder="+1 (555) 000-0000"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                    Vendor Type
+                  </label>
+                  <select
+                    value={formData.vendor_type}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        vendor_type: e.target.value as VendorType,
+                      })
+                    }
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none appearance-none"
+                  >
+                    <option value="shipping">Shipping</option>
+                    <option value="logistics">Logistics</option>
+                    <option value="freight">Freight</option>
+                    <option value="courier">Courier</option>
+                    <option value="warehouse">Warehouse</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">
+                    Office Address
+                  </label>
+                  <textarea
+                    value={formData.address}
+                    onChange={(e) =>
+                      setFormData({ ...formData, address: e.target.value })
+                    }
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none min-h-[100px] resize-none"
+                    placeholder="Full street address, city, and zip..."
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="vendor@example.com"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="+1 234 567 8900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Address
-                </label>
-                <textarea
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Full address"
-                  rows={3}
-                />
-              </div>
-
-              <div className="flex gap-3 pt-4">
+              <div className="pt-6 border-t border-gray-100 flex gap-4">
                 <button
                   type="button"
                   onClick={() => {
                     setShowAddModal(false);
-                    setFormData({
-                      name: "",
-                      email: "",
-                      phone: "",
-                      address: "",
-                      vendor_type: "shipping",
-                      active: true,
-                    });
-                  }}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {saving ? "Adding..." : "Add Vendor"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Vendor Modal */}
-      {showEditModal && selectedVendor && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-gray-900">Edit Vendor</h3>
-              <button
-                onClick={() => {
-                  setShowEditModal(false);
-                  setSelectedVendor(null);
-                  setFormData({
-                    name: "",
-                    email: "",
-                    phone: "",
-                    address: "",
-                    vendor_type: "shipping",
-                    active: true,
-                  });
-                }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleEditVendor} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Vendor name"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="vendor@example.com"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="+1 234 567 8900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Address
-                </label>
-                <textarea
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Full address"
-                  rows={3}
-                />
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
                     setShowEditModal(false);
-                    setSelectedVendor(null);
-                    setFormData({
-                      name: "",
-                      email: "",
-                      phone: "",
-                      address: "",
-                      vendor_type: "shipping",
-                      active: true,
-                    });
                   }}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+                  className="flex-1 px-6 py-3.5 text-sm font-bold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 px-6 py-3.5 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition-all shadow-sm hover:shadow-md disabled:opacity-50 disabled:shadow-none"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving
+                    ? "Saving..."
+                    : showAddModal
+                    ? "Create Vendor"
+                    : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -557,132 +516,134 @@ const Vendors: React.FC = () => {
 
       {/* View Sessions Modal */}
       {showSessionsModal && selectedVendor && (
-        <div
-          onClick={() => {
-            setShowSessionsModal(false);
-            setSelectedVendor(null);
-          }}
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-        >
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto"
-          >
-            <div className="sticky top-0 bg-white border-b border-gray-200 p-6">
-              <div className="flex items-start justify-between">
+            className="absolute inset-0 bg-[#1A1C21]/60 backdrop-blur-sm transition-opacity"
+            onClick={() => {
+              setShowSessionsModal(false);
+              setSelectedVendor(null);
+            }}
+          />
+
+          <div className="relative w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
+            {/* Modal Header */}
+            <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-20 shadow-sm">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 font-black text-lg border border-blue-100">
+                  {selectedVendor.name.charAt(0)}
+                </div>
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-1">
-                    {selectedVendor.name} - Sessions
+                  <h3 className="text-lg font-bold text-gray-900 leading-tight">
+                    {selectedVendor.name}
                   </h3>
-                  <p className="text-sm text-gray-600">
-                    {getVendorSessions(selectedVendor.id).length} total sessions
+                  <p className="text-sm text-gray-500 font-medium">
+                    Activity Log &bull;{" "}
+                    {getVendorSessions(selectedVendor.id).length} records
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    setShowSessionsModal(false);
-                    setSelectedVendor(null);
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-5 h-5" />
-                </button>
               </div>
+              <button
+                onClick={() => {
+                  setShowSessionsModal(false);
+                  setSelectedVendor(null);
+                }}
+                className="p-2 rounded-full bg-gray-50 hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 overflow-y-auto bg-gray-50/50 min-h-[300px]">
               {getVendorSessions(selectedVendor.id).length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                  <p className="text-gray-600">
-                    No sessions assigned to this vendor yet.
+                <div className="text-center py-16">
+                  <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm border border-gray-200">
+                    <Package className="w-10 h-10 text-gray-300" />
+                  </div>
+                  <h4 className="text-gray-900 font-bold mb-2 text-lg">
+                    No History
+                  </h4>
+                  <p className="text-sm text-gray-500 max-w-xs mx-auto">
+                    This vendor has not been assigned any shipments yet.
                   </p>
                 </div>
               ) : (
-                getVendorSessions(selectedVendor.id).map((session) => (
-                  <div
-                    key={session.id}
-                    className="bg-white rounded-lg border border-gray-200 p-5 hover:shadow-sm transition-shadow"
-                  >
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                          <Package className="w-5 h-5 text-blue-600" />
-                        </div>
-                        <div>
-                          <div className="text-sm text-gray-500">
-                            Session #{session.id}
+                <div className="space-y-4">
+                  {getVendorSessions(selectedVendor.id).map((session) => (
+                    <div
+                      key={session.id}
+                      className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-all"
+                    >
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center">
+                            <Package className="w-5 h-5 text-blue-600" />
                           </div>
-                          <div className="font-semibold text-gray-900">
-                            {session.sender_name || "Unknown Sender"}
+                          <div>
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="text-xs font-mono font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
+                                #{session.id}
+                              </span>
+                              <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {new Date(
+                                  session.created_at
+                                ).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-gray-900 text-sm sm:text-base">
+                              {session.sender_name || "Unknown Sender"}
+                            </h4>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <span
-                          className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                            session.status === "complete"
-                              ? "bg-green-100 text-green-700"
-                              : session.status === "pending_info"
-                              ? "bg-amber-100 text-amber-700"
-                              : "bg-blue-100 text-blue-700"
-                          }`}
-                        >
-                          {session.status}
-                        </span>
+
+                        {/* Status Badge - STRICT Blue/Gray palette */}
                         {session.vendor_replied_at ? (
-                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
-                            Replied
+                          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Done
                           </span>
                         ) : session.vendor_notified_at ? (
-                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
-                            Pending Reply
+                          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200">
+                            <Truck className="w-3.5 h-3.5" /> Pending
                           </span>
                         ) : (
-                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-50 text-gray-500 border border-gray-200">
                             Assigned
                           </span>
                         )}
                       </div>
+
+                      <div className="grid grid-cols-2 gap-4 text-sm bg-gray-50 rounded-xl p-4 border border-gray-100/50 relative">
+                        {/* Connecting line */}
+                        <div className="absolute left-1/2 top-4 bottom-4 w-[1px] bg-gray-200 hidden sm:block"></div>
+                        <div>
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center gap-1">
+                            <MapPin className="w-3 h-3" /> From
+                          </p>
+                          <p className="font-bold text-gray-900 text-base">
+                            {session.sender_city || "N/A"}
+                          </p>
+                        </div>
+                        <div className="sm:text-right">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center gap-1 sm:justify-end">
+                            <MapPin className="w-3 h-3" /> To
+                          </p>
+                          <p className="font-bold text-gray-900 text-base">
+                            {session.recipient_city || "N/A"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {session.package_description && (
+                        <div className="mt-4 pt-3 border-t border-gray-100 flex items-start gap-2 text-xs text-gray-500">
+                          <Package className="w-4 h-4 mt-0.5 shrink-0 text-gray-400" />
+                          <p className="line-clamp-2 font-medium leading-relaxed">
+                            {session.package_description}
+                          </p>
+                        </div>
+                      )}
                     </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <span className="text-gray-500">From:</span>{" "}
-                        <span className="text-gray-900">
-                          {session.sender_name || "N/A"}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">To:</span>{" "}
-                        <span className="text-gray-900">
-                          {session.recipient_name || "N/A"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {session.package_description && (
-                      <div className="mt-3 p-2 bg-gray-50 rounded text-sm text-gray-700">
-                        {session.package_description}
-                      </div>
-                    )}
-
-                    {session.vendor_notified_at && (
-                      <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-500">
-                        Notified:{" "}
-                        {new Date(session.vendor_notified_at).toLocaleString()}
-                        {session.vendor_replied_at && (
-                          <span className="ml-4">
-                            Replied:{" "}
-                            {new Date(
-                              session.vendor_replied_at
-                            ).toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
           </div>

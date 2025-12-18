@@ -7,7 +7,7 @@ from email.utils import parsedate_to_datetime, make_msgid
 from typing import List, Dict, Optional, Set
 from datetime import datetime
 import re
-
+import html2text
 from app.config import settings
 
 
@@ -247,17 +247,19 @@ class SMTPService:
         # Get subject
         subject = email_message.get('Subject', '')
         
-        # Get body
-        body = self._get_email_body(email_message)
+        # Get body (both plain and HTML)
+        body_data = self._get_email_body(email_message)
+        body_plain = body_data['plain']
+        body_html = body_data['html']
         
         # Extract thread ID with body content analysis for forwarded emails
-        thread_id = self._extract_thread_id(email_message, body)
+        thread_id = self._extract_thread_id(email_message, body_plain)
         
         # Extract all related message IDs for tracking
-        related_message_ids = self._extract_forwarded_message_ids(body)
+        related_message_ids = self._extract_forwarded_message_ids(body_plain)
         
         # Determine if this is shipping-related based on content
-        is_shipping_related = self._is_shipping_related(subject, body)
+        is_shipping_related = self._is_shipping_related(subject, body_plain)
         
         print(f"[EMAIL PARSE] Subject: {subject}", flush=True)
         print(f"[EMAIL PARSE] Message-ID: {email_message.get('Message-ID', '')}", flush=True)
@@ -273,7 +275,8 @@ class SMTPService:
             'sender_email': sender_email,
             'sender_name': sender_name,
             'subject': subject,
-            'body': body,
+            'body': body_plain,
+            'body_html': body_html,
             'internal_date': received_at,
             'raw': None,
             'related_message_ids': list(related_message_ids),  # All message IDs found in content
@@ -282,9 +285,12 @@ class SMTPService:
             'is_reply': subject.lower().startswith('re:')
         }
     
-    def _get_email_body(self, email_message) -> str:
-        """Extract email body from message"""
-        body = ''
+    def _get_email_body(self, email_message) -> Dict[str, str]:
+        """Extract email body from message - returns both plain text and HTML"""
+        
+        
+        body_plain = ''
+        body_html = ''
         
         if email_message.is_multipart():
             for part in email_message.walk():
@@ -294,15 +300,34 @@ class SMTPService:
                 if 'attachment' in content_disposition:
                     continue
                 
-                if content_type == 'text/plain':
-                    body = part.get_payload(decode=True).decode('utf-8', errors='ignore')
-                    break
-                elif content_type == 'text/html' and not body:
-                    body = part.get_payload(decode=True).decode('utf-8', errors='ignore')
+                if content_type == 'text/plain' and not body_plain:
+                    body_plain = part.get_payload(decode=True).decode('utf-8', errors='ignore')
+                elif content_type == 'text/html' and not body_html:
+                    body_html = part.get_payload(decode=True).decode('utf-8', errors='ignore')
         else:
-            body = email_message.get_payload(decode=True).decode('utf-8', errors='ignore')
+            content = email_message.get_payload(decode=True).decode('utf-8', errors='ignore')
+            # Check if it looks like HTML
+            if '<html' in content.lower() or '<body' in content.lower():
+                body_html = content
+            else:
+                body_plain = content
         
-        return body
+        # If we only have HTML, convert it to plain text as fallback
+        if body_html and not body_plain:
+            h = html2text.HTML2Text()
+            h.ignore_links = False
+            h.ignore_images = False
+            body_plain = h.handle(body_html)
+        
+        # If we only have plain text, use it for both
+        if body_plain and not body_html:
+            # Don't convert plain text to HTML, just return what we have
+            pass
+            
+        return {
+            'plain': body_plain,
+            'html': body_html
+        }
     
     def send_email(
         self,

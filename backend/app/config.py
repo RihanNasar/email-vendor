@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     
     email_use_ssl: bool = True
     
+    # Personal/Company Information
+    user_name: Optional[str] = None
+    user_position: Optional[str] = None
+    company_name: Optional[str] = None
+    
     # OpenAI (Optional for startup)
     openai_api_key: Optional[str] = None
     

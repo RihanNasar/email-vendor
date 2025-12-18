@@ -56,7 +56,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"❌ Database initialization failed: {e}", flush=True)
     
-    # 2. Start the background email monitor task (if enabled)
+    # 2. Load configuration from database (DB takes priority over .env in production)
+    try:
+        from app.models.database import load_config_from_db
+        load_config_from_db()
+    except Exception as e:
+        print(f"⚠️ Failed to load config from DB: {e}. Using .env values.", flush=True)
+    
+    # 3. Start the background email monitor task (if enabled)
     monitor_task = None
     if settings.enable_email_monitoring:
         monitor_task = asyncio.create_task(run_email_monitor())

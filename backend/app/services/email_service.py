@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import func
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 import re
@@ -12,12 +13,12 @@ from langchain.prompts import ChatPromptTemplate
 from app.models.models import (
     Email, ShipmentSession, EmailResponse, AgentLog, Vendor,
     EmailStatus, EmailCategory, ShipmentStatus,
-    SystemConfig 
+    SystemConfig, CustomCategory
 )
 from app.models.schemas import EmailCreate, EmailCategoryEnum
 from app.services.smtp_service import smtp_service
 from app.services.query_service import QueryService
-from app.agents.graph import email_agent
+from app.agents.graph import email_agent, create_email_agent
 from app.config import settings
 
 
@@ -65,7 +66,16 @@ class EmailService:
                     (Email.category == EmailCategory.SPAM) |
                     (Email.status == EmailStatus.IGNORED)
                 )
-            # "all" or any other value = no filter
+            else:
+                # Check if it's a custom category (normalize spaces/underscores/hyphens)
+                # Frontend may send: "household_materials" or "Household_materials"
+                # Database has: "Household materials" or "Electronics"
+                # Normalize both to match: replace _, -, extra spaces
+                category_normalized = category.lower().replace("_", " ").replace("-", " ").strip()
+                query = query.filter(
+                    func.lower(func.replace(func.replace(Email.custom_category, '_', ' '), '-', ' ')) == category_normalized
+                )
+            # "all" or no category = no filter
     
         return (
             query
@@ -180,6 +190,7 @@ class EmailService:
                     sender_name=msg_data.get('sender_name'),
                     subject=msg_data.get('subject', 'No Subject'),
                     body=msg_data.get('body', ''),
+                    body_html=msg_data.get('body_html'),
                     received_at=cleaned_date
                 )
                 
@@ -213,7 +224,8 @@ class EmailService:
         body: str,
         received_at: datetime,
         thread_id: Optional[str] = None,
-        sender_name: Optional[str] = None
+        sender_name: Optional[str] = None,
+        body_html: Optional[str] = None
     ) -> Email:
         """Create a new email record in the database, or return existing if duplicate"""
         
@@ -224,6 +236,7 @@ class EmailService:
             sender_name=sender_name,
             subject=subject,
             body=body,
+            body_html=body_html,
             received_at=received_at,
             status=EmailStatus.UNPROCESSED
         )
@@ -283,6 +296,22 @@ class EmailService:
             email.status = EmailStatus.PROCESSING
             self.db.commit()
             
+            # Fetch custom categories for classification
+            custom_categories = self.db.query(CustomCategory).filter(
+                CustomCategory.active == True
+            ).all()
+            
+            custom_category_data = []
+            for cat in custom_categories:
+                custom_category_data.append({
+                    'name': cat.name,
+                    'description': cat.description,
+                    'keywords': cat.keywords or []
+                })
+            
+            # Create agent with custom categories
+            agent = create_email_agent(custom_categories=custom_category_data)
+            
             # Prepare thread context for agent
             thread_context = []
             if thread_emails:
@@ -313,46 +342,97 @@ class EmailService:
                 "thread_context": thread_context,
                 "is_shipping_related": final_is_shipping_related,
                 "is_forwarded": getattr(email, 'is_forwarded', False),
-                "is_reply": getattr(email, 'is_reply', False)
+                "is_reply": getattr(email, 'is_reply', False),
+                "user_name": settings.user_name,
+                "user_position": settings.user_position,
+                "company_name": settings.company_name,
+                "db_session": self.db  # Pass DB session for AI usage tracking
             }
             
             print(f"[AGENT PROCESSING] Email ID: {email.id}", flush=True)
+            print(f"[CUSTOM CATEGORIES] Using {len(custom_category_data)} custom categories", flush=True)
             
-            # Process with agent
-            result = email_agent.process_email(email_data)
+            # Process with agent (now includes custom categories)
+            result = agent.process_email(email_data)
             
             # Determine Category
             category_str = result['category']
             
-            # --- ROUTING LOGIC ---
+            # Check if it's a custom category by name (normalize spaces and underscores for comparison)
+            matched_custom_category = None
+            category_str_normalized = category_str.lower().replace("_", " ").replace("-", " ").strip()
             
-            # 1. SPAM
+            for cat_data in custom_category_data:
+                cat_name_normalized = cat_data['name'].lower().replace("_", " ").replace("-", " ").strip()
+                if cat_name_normalized == category_str_normalized:
+                    matched_custom_category = cat_data['name']  # Use actual name from DB (proper case)
+                    print(f"[ROUTER] MATCH FOUND! AI returned: '{category_str}', DB has: '{cat_data['name']}'", flush=True)
+                    break
+            
+            is_custom_category = matched_custom_category is not None
+            
+            # --- ROUTING LOGIC ---
+            # Custom categories describe WHAT is being shipped/discussed
+            # Category enum describes the TYPE of request (shipping/query/spam/other)
+            # These are NOT mutually exclusive!
+            
+            # 1. SET CUSTOM CATEGORY (if matched)
+            if is_custom_category:
+                email.custom_category = matched_custom_category
+                print(f"[ROUTER] Email #{email.id} CUSTOM CATEGORY: {matched_custom_category}", flush=True)
+            else:
+                email.custom_category = None
+            
+            # 2. DETERMINE REQUEST TYPE (independent of custom category)
+            
+            # Helper function to detect if email is a question/query
+            def is_query_email(subject: str, body: str) -> bool:
+                combined = (str(subject) + " " + str(body)).lower()
+                query_patterns = [
+                    r'\?',  # Question mark
+                    r'\b(do you|are you|can you|could you|would you|will you)\b',
+                    r'\b(what|where|when|who|why|how)\b',
+                    r'\bquery\b',
+                    r'\binquiry\b',
+                    r'\bquestion\b',
+                    r'\b(please )?(?:tell|let|inform)',
+                    r'\b(selling|sell|available|have|offer|provide)\b.*\?'
+                ]
+                return any(re.search(pattern, combined) for pattern in query_patterns)
+            
+            # SPAM (overrides everything)
             if category_str == "spam":
-                email.category = EmailCategory.SPAM 
+                email.category = EmailCategory.SPAM
                 email.status = EmailStatus.IGNORED
                 email.is_shipping_request = False
-                print(f"[ROUTER] Email #{email.id} classified as SPAM. Ignoring.", flush=True)
-                
-            # 2. QUERY (General Question)
-            elif category_str == "query":
-                email.category = EmailCategory.LOGISTICS_INQUIRY
-                email.is_shipping_request = False
-                print(f"[ROUTER] Email #{email.id} classified as QUERY. Sending to QueryService.", flush=True)
-                self.query_service.process_query(email)
-                
-            # 3. SHIPPING REQUEST
+                print(f"[ROUTER] Email #{email.id} TYPE: SPAM. Ignoring.", flush=True)
+            
+            # SHIPPING REQUEST (can have custom category)
             elif result['is_shipping_request'] or category_str == "shipping_request" or (heuristic_shipping and category_str == "other"):
-                print(f"[ROUTER] Email #{email.id} classified as SHIPPING REQUEST.", flush=True)
                 email.category = EmailCategory.SHIPPING_REQUEST
                 email.is_shipping_request = True
+                print(f"[ROUTER] Email #{email.id} TYPE: SHIPPING REQUEST.", flush=True)
                 self._handle_shipping_request(email, result)
             
-            # 4. OTHER
+            # QUERY (general question - can have custom category)
+            # Detect both explicit "query" category and question patterns in content
+            elif category_str == "query" or is_query_email(email.subject, email.body):
+                email.category = EmailCategory.LOGISTICS_INQUIRY
+                email.is_shipping_request = False
+                email.status = EmailStatus.COMPLETED
+                detection_method = "explicit" if category_str == "query" else "pattern-detected"
+                print(f"[ROUTER] Email #{email.id} TYPE: QUERY ({detection_method}). Sending to QueryService.", flush=True)
+                self.query_service.process_query(email)
+            
+            # OTHER (default fallback)
             else:
                 email.category = EmailCategory.OTHER
                 email.is_shipping_request = False
                 email.status = EmailStatus.COMPLETED
-                print(f"[ROUTER] Email #{email.id} classified as OTHER.", flush=True)
+                print(f"[ROUTER] Email #{email.id} TYPE: OTHER.", flush=True)
+            
+            # Log final classification
+            print(f"[ROUTER] Email #{email.id} FINAL: category={email.category.value}, custom={email.custom_category}, is_shipping={email.is_shipping_request}", flush=True)
 
             # Log agent actions
             for log in result.get('agent_logs', []):
@@ -831,7 +911,11 @@ class EmailService:
                 "package_dimensions": session.package_dimensions,
                 "package_value": session.package_value,
                 "service_type": session.service_type,
-            }
+            },
+            "user_name": settings.user_name,
+            "user_position": settings.user_position,
+            "company_name": settings.company_name,
+            "db_session": self.db  # Pass DB session for AI usage tracking
         }
         
         try:

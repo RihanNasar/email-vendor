@@ -42,13 +42,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import requests; requests.get('http://localhost:8000/api/v1/health', timeout=2) or exit(1)"
 
 # Run the application using Gunicorn (Production Process Manager)
-# -w 2: Uses 2 worker processes (Adjust based on CPU cores)
-# -k uvicorn.workers.UvicornWorker: Uses Uvicorn workers for high performance
-# --timeout 120: Gives workers 2 minutes to respond (good for slow emails)
-CMD ["gunicorn", "app.main:app", \
-     "--workers", "2", \
-     "--worker-class", "uvicorn.workers.UvicornWorker", \
-     "--bind", "0.0.0.0:8000", \
-     "--timeout", "120", \
-     "--access-logfile", "-", \
-     "--error-logfile", "-"]
+# --workers 2: Uses 2 worker processes (Adjust based on CPU cores)
+# --worker-class: Uses Uvicorn workers for high performance async support
+# --timeout 120: Gives workers 2 minutes to respond (good for slow email processing)
+# --bind 0.0.0.0:8000: Listen on all interfaces
+CMD ["gunicorn", "app.main:app", "--workers", "2", "--worker-class", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8000", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]

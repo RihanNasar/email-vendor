@@ -1,5 +1,5 @@
 from langgraph.graph import StateGraph, END
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 
 from app.agents.state import EmailAgentState
 from app.agents.nodes import (
@@ -8,6 +8,7 @@ from app.agents.nodes import (
     ValidationNode,
     ResponseGenerationNode
 )
+from app.models.models import AIUsageLog
 
 
 class EmailProcessingAgent:
@@ -21,9 +22,9 @@ class EmailProcessingAgent:
     4. Generate appropriate response
     """
     
-    def __init__(self):
-        # Initialize nodes
-        self.classify_node = EmailClassificationNode()
+    def __init__(self, custom_categories: Optional[List[Dict]] = None):
+        # Initialize nodes with custom categories
+        self.classify_node = EmailClassificationNode(custom_categories=custom_categories)
         self.extract_node = InformationExtractionNode()
         self.validate_node = ValidationNode()
         self.response_node = ResponseGenerationNode()
@@ -117,7 +118,64 @@ class EmailProcessingAgent:
         # This executes the nodes defined in _build_graph in order
         result = self.graph.invoke(initial_state)
         
+        # Extract and log AI usage from node attributes
+        self._extract_and_log_ai_usage(email_data.get('db_session'), email_data.get('email_id'))
+        
         return result
+    
+    def _extract_and_log_ai_usage(self, db_session=None, email_id=None):
+        """Extract AI usage from node attributes and log to database"""
+        if not db_session:
+            print(f"[AI USAGE DEBUG] No db_session provided, skipping logging", flush=True)
+            return
+        
+        try:
+            from app.services.ai_usage_service import AIUsageTracker
+            tracker = AIUsageTracker(db_session)
+            
+            # Check classification node
+            if hasattr(self.classify_node, '_last_usage_data') and self.classify_node._last_usage_data:
+                usage = self.classify_node._last_usage_data
+                print(f"[AI USAGE] Logging classification: {usage}", flush=True)
+                tracker.log_usage(
+                    operation_type=usage['operation_type'],
+                    model=usage['model'],
+                    input_tokens=usage['input_tokens'],
+                    output_tokens=usage['output_tokens'],
+                    email_id=usage.get('email_id', email_id)
+                )
+            
+            # Check extraction node
+            if hasattr(self.extract_node, '_last_usage_data') and self.extract_node._last_usage_data:
+                usage = self.extract_node._last_usage_data
+                print(f"[AI USAGE] Logging extraction: {usage}", flush=True)
+                tracker.log_usage(
+                    operation_type=usage['operation_type'],
+                    model=usage['model'],
+                    input_tokens=usage['input_tokens'],
+                    output_tokens=usage['output_tokens'],
+                    email_id=usage.get('email_id', email_id),
+                    session_id=usage.get('session_id')
+                )
+            
+            # Check response generation node
+            if hasattr(self.response_node, '_last_usage_data') and self.response_node._last_usage_data:
+                usage = self.response_node._last_usage_data
+                print(f"[AI USAGE] Logging response generation: {usage}", flush=True)
+                tracker.log_usage(
+                    operation_type=usage['operation_type'],
+                    model=usage['model'],
+                    input_tokens=usage['input_tokens'],
+                    output_tokens=usage['output_tokens'],
+                    email_id=usage.get('email_id', email_id),
+                    session_id=usage.get('session_id')
+                )
+            
+            print(f"[AI USAGE] All usage logs saved successfully", flush=True)
+        except Exception as e:
+            print(f"[ERROR] Failed to log AI usage: {e}", flush=True)
+            import traceback
+            traceback.print_exc()
     
     def get_workflow_visualization(self) -> str:
         """Get a text representation of the workflow"""
@@ -155,5 +213,18 @@ Email Processing Workflow:
 """
 
 
-# Create singleton instance to be imported by EmailService
+def create_email_agent(custom_categories: Optional[List[Dict]] = None) -> EmailProcessingAgent:
+    """
+    Factory function to create an email processing agent with custom categories.
+    
+    Args:
+        custom_categories: List of custom category dictionaries from the database
+        
+    Returns:
+        EmailProcessingAgent instance configured with custom categories
+    """
+    return EmailProcessingAgent(custom_categories=custom_categories)
+
+
+# Create default instance for backward compatibility
 email_agent = EmailProcessingAgent()

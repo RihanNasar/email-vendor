@@ -1,29 +1,24 @@
 import React, { useEffect, useState, useMemo } from "react";
 import {
   Package,
-  User,
-  MapPin,
   Box,
   Truck,
   CheckCircle,
   Clock,
   AlertCircle,
-  MessageSquare,
   ArrowRight,
   RefreshCw,
   X,
   ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  FileText,
-  Calendar,
+  User,
+  MoreHorizontal,
 } from "lucide-react";
 import { sessionsApi, vendorsApi } from "../services/api";
 import type { ShipmentSession, Vendor } from "../types";
 
 // ==========================================
-// 1. SUB-COMPONENT: SMART PAGINATION
+// 1. SUB-COMPONENT: CLEAN PAGINATION
 // ==========================================
 
 interface PaginationProps {
@@ -44,7 +39,6 @@ const Pagination: React.FC<PaginationProps> = ({
   const paginationRange = useMemo(() => {
     const delta = 1;
     const range = [];
-
     for (let i = 1; i <= totalPages; i++) {
       if (
         i === 1 ||
@@ -65,67 +59,60 @@ const Pagination: React.FC<PaginationProps> = ({
   const endItem = Math.min(currentPage * pageSize, totalItems);
 
   return (
-    <div className="flex flex-col md:flex-row items-center justify-between gap-4 border-t border-gray-200 pt-6 mt-2">
-      <div className="text-sm text-gray-500">
-        Showing <span className="font-medium text-gray-900">{startItem}</span>{" "}
-        to <span className="font-medium text-gray-900">{endItem}</span> of{" "}
-        <span className="font-medium text-gray-900">{totalItems}</span> results
-      </div>
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-gray-200 pt-6 mt-8 pb-8">
+      <p className="text-xs sm:text-sm text-gray-500 font-medium order-2 sm:order-1">
+        Viewing{" "}
+        <span className="text-gray-900 font-bold">
+          {startItem}-{endItem}
+        </span>{" "}
+        of <span className="text-gray-900 font-bold">{totalItems}</span>{" "}
+        shipments
+      </p>
 
-      <div className="flex items-center gap-1">
-        {/* First / Prev Buttons */}
-        <button
-          onClick={() => onPageChange(1)}
-          disabled={currentPage === 1}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition-colors"
-        >
-          <ChevronsLeft className="w-4 h-4" />
-        </button>
+      <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm order-1 sm:order-2 w-full sm:w-auto justify-between sm:justify-start">
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition-colors"
+          className="p-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-50 disabled:opacity-30 transition-colors flex items-center gap-1 disabled:cursor-not-allowed"
         >
           <ChevronLeft className="w-4 h-4" />
+          <span className="text-xs font-bold sm:hidden">Prev</span>
         </button>
 
-        {/* Numbered Buttons */}
-        <div className="flex items-center gap-1 mx-2">
+        <div className="hidden sm:flex items-center gap-1 px-2">
           {paginationRange.map((page, idx) =>
             typeof page === "number" ? (
               <button
                 key={idx}
                 onClick={() => onPageChange(page)}
-                className={`min-w-[32px] h-8 px-2 flex items-center justify-center text-sm font-medium rounded-lg transition-all ${
+                className={`w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-all ${
                   currentPage === page
-                    ? "bg-blue-600 text-white shadow-sm shadow-blue-200"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-blue-600 border border-transparent hover:border-gray-200"
+                    ? "bg-gray-900 text-white shadow-md"
+                    : "text-gray-500 hover:bg-gray-100"
                 }`}
               >
                 {page}
               </button>
             ) : (
-              <span key={idx} className="px-1 text-gray-400 text-sm">
+              <span key={idx} className="text-gray-300 text-xs px-1">
                 ...
               </span>
             )
           )}
         </div>
 
-        {/* Next / Last Buttons */}
+        {/* Mobile Page Indicator */}
+        <span className="text-xs font-bold text-gray-900 sm:hidden">
+          Page {currentPage} of {totalPages}
+        </span>
+
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition-colors"
+          className="p-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-50 disabled:opacity-30 transition-colors flex items-center gap-1 disabled:cursor-not-allowed"
         >
+          <span className="text-xs font-bold sm:hidden">Next</span>
           <ChevronRight className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => onPageChange(totalPages)}
-          disabled={currentPage === totalPages}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition-colors"
-        >
-          <ChevronsRight className="w-4 h-4" />
         </button>
       </div>
     </div>
@@ -151,14 +138,11 @@ const Sessions: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
   // --- Modal States ---
-  // 1. Assign Vendor Modal
   const [selectedSession, setSelectedSession] =
     useState<ShipmentSession | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState<string>("");
   const [assigning, setAssigning] = useState(false);
-
-  // 2. View Details Modal (For long text)
   const [viewSession, setViewSession] = useState<ShipmentSession | null>(null);
 
   // --- Data Loading ---
@@ -178,7 +162,6 @@ const Sessions: React.FC = () => {
       setSessions(sortedSessions);
       setVendors(vendorsRes.data);
 
-      // Estimate total items for pagination
       const calculatedTotal =
         sessionsRes.data.length < pageSize
           ? offset + sessionsRes.data.length
@@ -228,31 +211,32 @@ const Sessions: React.FC = () => {
     return vendors.find((v) => v.id === vendorId)?.name;
   };
 
+  // --- STATUS CONFIGURATION ---
   const getSessionDisplayStatus = (session: ShipmentSession) => {
     if (!session.vendor_id) {
       return {
-        label: "Action Required",
-        classes: "bg-gray-100 text-gray-700 ring-gray-600/20",
+        label: "Needs Action",
+        style: "bg-gray-900 text-white border-transparent",
         icon: AlertCircle,
       };
     }
     if (session.vendor_replied_at) {
       return {
         label: "Completed",
-        classes: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+        style: "bg-blue-50 text-blue-700 border-blue-200",
         icon: CheckCircle,
       };
     }
     if (session.vendor_notified_at) {
       return {
         label: "Pending Reply",
-        classes: "bg-blue-50 text-blue-700 ring-blue-700/10",
+        style: "bg-amber-50 text-amber-700 border-amber-200",
         icon: Clock,
       };
     }
     return {
       label: "Assigned",
-      classes: "bg-blue-50 text-blue-700 ring-blue-700/10",
+      style: "bg-white text-gray-900 border-gray-200 shadow-sm",
       icon: Truck,
     };
   };
@@ -274,13 +258,14 @@ const Sessions: React.FC = () => {
     replied: sessions.filter((s) => s.vendor_replied_at).length,
   };
 
+  // --- Loading State ---
   if (loading && sessions.length === 0) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
-          <p className="text-gray-500 font-medium font-poppins">
-            Loading Sessions...
+      <div className="flex items-center justify-center min-h-[80vh] font-poppins bg-gray-50/50">
+        <div className="flex flex-col items-center gap-4 animate-pulse">
+          <div className="w-12 h-12 border-4 border-gray-200 border-t-black rounded-full animate-spin" />
+          <p className="text-gray-500 font-medium tracking-tight">
+            Syncing Shipments...
           </p>
         </div>
       </div>
@@ -288,399 +273,376 @@ const Sessions: React.FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto p-8 space-y-8 font-poppins text-[#1A1C21]">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap'); .font-poppins { font-family: 'Poppins', sans-serif; }`}</style>
+    <div className="min-h-screen bg-[#F8F9FA] font-poppins text-gray-900 pb-20">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap'); .font-poppins { font-family: 'Poppins', sans-serif; } .scrollbar-hide::-webkit-scrollbar { display: none; } .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }`}</style>
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
-            Shipment Sessions
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage incoming quotes and vendor assignments
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* --- Header Section --- */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 flex items-center gap-3">
+              Shipments
+            </h1>
+            <p className="text-sm text-gray-500 mt-1 font-medium">
+              Manage assignments and track vendor status.
+            </p>
+          </div>
           <button
             onClick={handleManualRefresh}
-            className="p-2.5 text-gray-500 hover:text-blue-600 hover:bg-white bg-gray-50 border border-transparent hover:border-gray-200 rounded-xl transition-all shadow-sm"
-            title="Refresh Data"
+            className="flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 bg-white hover:bg-gray-50 border border-gray-200 rounded-xl transition-all font-semibold text-sm shadow-sm text-gray-700 active:scale-95"
           >
-            <RefreshCw className="w-5 h-5" />
+            <RefreshCw className="w-4 h-4" />
+            <span>Sync Data</span>
           </button>
         </div>
-      </div>
 
-      {/* Filter Tabs */}
-      <div className="border-b border-gray-200">
-        <div className="flex gap-8 overflow-x-auto pb-px">
-          {[
-            { key: "all", label: "All Sessions" },
-            { key: "unassigned", label: "Action Required" },
-            { key: "pending_reply", label: "Awaiting Vendor" },
-            { key: "replied", label: "Completed" },
-          ].map((filter) => {
-            const isActive = filterStatus === filter.key;
-            return (
-              <button
-                key={filter.key}
-                onClick={() => setFilterStatus(filter.key)}
-                className={`pb-4 text-sm font-medium border-b-2 transition-all whitespace-nowrap flex items-center gap-2 ${
-                  isActive
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
-              >
-                {filter.label}
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    isActive
-                      ? "bg-blue-100 text-blue-700"
-                      : "bg-gray-100 text-gray-500"
-                  }`}
-                >
-                  {counts[filter.key as keyof typeof counts]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Content Grid */}
-      {filteredSessions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 bg-white rounded-3xl border border-dashed border-gray-200 shadow-sm">
-          <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
-            <Package className="w-8 h-8 text-gray-300" />
-          </div>
-          <h3 className="text-lg font-bold text-gray-900">No sessions found</h3>
-          <p className="text-gray-500 text-sm mt-1">
-            There are no shipments matching this filter.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-6">
-          {filteredSessions.map((session) => {
-            const status = getSessionDisplayStatus(session);
-            const StatusIcon = status.icon;
-
-            return (
-              <div
-                key={session.id}
-                className="group bg-white rounded-2xl border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.04)] transition-all duration-300 overflow-hidden"
-              >
-                {/* Card Header */}
-                <div className="px-6 py-4 border-b border-gray-50 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gray-50/30">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center shadow-sm text-blue-600 font-bold text-xs">
-                      #{session.id}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-gray-900">
-                          {session.sender_name || "Unknown Shipper"}
-                        </span>
-                        <span className="text-gray-300">•</span>
-                        <span className="text-xs text-gray-500 font-medium">
-                          {new Date(session.created_at).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <div className="text-xs text-gray-400 font-mono mt-0.5">
-                        ID: {session.id}
-                      </div>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${status.classes}`}
+        {/* --- Sticky Tabs for Mobile --- */}
+        <div className="sticky top-0 z-20 bg-[#F8F9FA]/95 backdrop-blur-sm pt-2 pb-2 -mx-4 px-4 sm:static sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:bg-transparent">
+          <div className="flex overflow-x-auto scrollbar-hide snap-x">
+            <div className="inline-flex p-1 bg-gray-200/50 rounded-xl min-w-max">
+              {[
+                { key: "all", label: "All" },
+                { key: "unassigned", label: "Needs Action" },
+                { key: "pending_reply", label: "Pending" },
+                { key: "replied", label: "Completed" },
+              ].map((filter) => {
+                const isActive = filterStatus === filter.key;
+                return (
+                  <button
+                    key={filter.key}
+                    onClick={() => {
+                      setFilterStatus(filter.key);
+                      setPage(1); // Reset page on filter change
+                    }}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap snap-start ${
+                      isActive
+                        ? "bg-white text-gray-900 shadow-sm"
+                        : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
+                    }`}
                   >
-                    <StatusIcon className="w-3.5 h-3.5" />
-                    {status.label}
-                  </span>
-                </div>
+                    {filter.label}
+                    <span
+                      className={`min-w-[18px] h-5 flex items-center justify-center rounded-md text-[10px] font-bold ${
+                        isActive
+                          ? "bg-gray-100 text-gray-900"
+                          : "bg-gray-300/40 text-gray-600"
+                      }`}
+                    >
+                      {counts[filter.key as keyof typeof counts]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
 
-                {/* Card Body */}
-                <div className="p-6">
-                  {/* Route Info */}
-                  <div className="flex flex-col md:flex-row gap-8 mb-6">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                        <MapPin className="w-3.5 h-3.5" /> Origin
-                      </div>
-                      <p className="text-sm font-semibold text-gray-900 truncate">
-                        {session.sender_city || "N/A"}, {session.sender_country}
-                      </p>
-                      <p className="text-xs text-gray-500 truncate mt-0.5">
-                        {session.sender_address}
-                      </p>
+        {/* --- Content Grid --- */}
+        {filteredSessions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 px-4 bg-white rounded-3xl border border-dashed border-gray-300 text-center">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
+              <Package className="w-8 h-8 text-gray-300" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-900">
+              No shipments found
+            </h3>
+            <p className="text-sm text-gray-500 mt-1 max-w-[250px]">
+              Adjust your filters or sync data to check for new requests.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
+            {filteredSessions.map((session) => {
+              const status = getSessionDisplayStatus(session);
+              const StatusIcon = status.icon;
+
+              return (
+                <div
+                  key={session.id}
+                  className="group flex flex-col bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md hover:border-blue-200 transition-all duration-300 overflow-hidden"
+                >
+                  {/* Card Header */}
+                  <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] font-bold text-gray-500 bg-white border border-gray-200 px-1.5 py-0.5 rounded">
+                        ID: {session.id}
+                      </span>
+                      <span className="text-xs text-gray-400 font-medium">
+                        {new Date(session.created_at).toLocaleDateString()}
+                      </span>
                     </div>
-
-                    <div className="hidden md:flex items-center justify-center px-2">
-                      <ArrowRight className="w-5 h-5 text-gray-200" />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
-                        <MapPin className="w-3.5 h-3.5" /> Destination
-                      </div>
-                      <p className="text-sm font-semibold text-gray-900 truncate">
-                        {session.recipient_city || "N/A"},{" "}
-                        {session.recipient_country}
-                      </p>
-                      <p className="text-xs text-gray-500 truncate mt-0.5">
-                        {session.recipient_address}
-                      </p>
+                    <div
+                      className={`px-2.5 py-1 rounded-full border text-[10px] font-bold flex items-center gap-1 uppercase tracking-wide ${status.style}`}
+                    >
+                      <StatusIcon className="w-3 h-3" />
+                      {status.label}
                     </div>
                   </div>
 
-                  {/* Package Description (With Truncation Handling) */}
-                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 flex items-start gap-4 mb-6">
-                    <Box className="w-5 h-5 text-gray-400 mt-0.5 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <p className="text-xs font-bold text-gray-500 uppercase">
-                          Package Details
+                  {/* Body: Responsive Layout */}
+                  <div className="p-5 flex-1">
+                    {/* Visual Route Timeline - Responsive Switch */}
+                    <div className="relative mb-5">
+                      {/* --- Mobile: Vertical Layout --- */}
+                      <div className="flex flex-col gap-4 sm:hidden">
+                        {/* Connecting Line Vertical */}
+                        <div className="absolute top-4 bottom-4 left-[11px] w-[2px] border-l-2 border-dashed border-gray-300 z-0"></div>
+
+                        {/* From Node */}
+                        <div className="relative z-10 pl-8">
+                          <div className="absolute left-0 top-1 w-6 h-6 rounded-full bg-white border-[3px] border-blue-600 shadow-sm z-10"></div>
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
+                            Origin
+                          </p>
+                          <p className="text-base font-bold text-gray-900 leading-tight">
+                            {session.sender_city || "Unknown"}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {session.sender_country}
+                          </p>
+                        </div>
+
+                        {/* To Node */}
+                        <div className="relative z-10 pl-8">
+                          <div className="absolute left-0 top-1 w-6 h-6 rounded-full bg-gray-900 border-2 border-white ring-1 ring-gray-200 shadow-sm z-10 flex items-center justify-center">
+                            <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                          </div>
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
+                            Destination
+                          </p>
+                          <p className="text-base font-bold text-gray-900 leading-tight">
+                            {session.recipient_city || "Unknown"}
+                          </p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {session.recipient_country}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* --- Tablet/Desktop: Horizontal Layout --- */}
+                      <div className="hidden sm:flex items-center justify-between gap-4">
+                        {/* Origin */}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
+                            From
+                          </p>
+                          <p className="text-lg font-bold text-gray-900 truncate">
+                            {session.sender_city || "Unknown"}
+                          </p>
+                          <p className="text-xs text-gray-500 truncate">
+                            {session.sender_country}
+                          </p>
+                        </div>
+
+                        {/* Connector */}
+                        <div className="flex-shrink-0 flex flex-col items-center justify-center px-2">
+                          <div className="w-16 h-[1px] border-t-2 border-dashed border-gray-300 relative top-1/2"></div>
+                          <Truck className="w-4 h-4 text-gray-300 mt-[-9px] bg-white px-0.5" />
+                        </div>
+
+                        {/* Destination */}
+                        <div className="flex-1 min-w-0 text-right">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                            To
+                          </p>
+                          <p className="text-lg font-bold text-gray-900 truncate">
+                            {session.recipient_city || "Unknown"}
+                          </p>
+                          <p className="text-xs text-gray-500 truncate">
+                            {session.recipient_country}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Cargo Info Snippet */}
+                    <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100 flex justify-between items-center gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <Box className="w-3.5 h-3.5 text-gray-400" />
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                            Cargo
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm font-medium text-gray-700 line-clamp-1">
+                          {session.package_description ||
+                            "Standard cargo details..."}
                         </p>
-                        <button
-                          onClick={() => setViewSession(session)}
-                          className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-all"
-                        >
-                          View Full Details
-                        </button>
                       </div>
-                      <p className="text-sm font-medium text-gray-900 truncate">
-                        {session.package_description || "Standard Package"}
-                      </p>
+                      <button
+                        onClick={() => setViewSession(session)}
+                        className="p-2 bg-white border border-gray-200 rounded-lg hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-colors shadow-sm shrink-0"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 
-                  {/* Footer Actions */}
-                  <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between mt-4">
-                    <div className="flex-1 w-full">
-                      {session.missing_fields &&
-                      session.missing_fields.length > 0 ? (
-                        <div className="inline-flex items-center gap-2 bg-amber-50 text-amber-800 text-xs px-3 py-2 rounded-lg border border-amber-100 font-medium">
-                          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                          <span>
-                            Missing: {session.missing_fields.join(", ")}
-                          </span>
+                  {/* Card Footer: Actions */}
+                  <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 mt-auto">
+                    {session.vendor_id ? (
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-xs font-bold text-gray-700 shadow-sm">
+                            {getVendorName(session.vendor_id)?.charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                              Partner
+                            </p>
+                            <p className="text-xs sm:text-sm font-bold text-gray-900 truncate max-w-[120px] sm:max-w-none">
+                              {getVendorName(session.vendor_id)}
+                            </p>
+                          </div>
                         </div>
-                      ) : session.vendor_id ? (
-                        <div className="inline-flex items-center gap-2 text-sm text-gray-600 bg-gray-50 px-4 py-2 rounded-lg border border-gray-100">
-                          <Truck className="w-4 h-4 text-gray-400" />
-                          <span className="text-gray-500">Assigned to:</span>
-                          <span className="font-bold text-gray-900">
-                            {getVendorName(session.vendor_id)}
+                        {session.vendor_replied_at && (
+                          <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-md border border-blue-100">
+                            Quote Received
                           </span>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {!session.vendor_id && (
+                        )}
+                      </div>
+                    ) : (
                       <button
                         onClick={() => {
                           setSelectedSession(session);
                           setShowAssignModal(true);
                         }}
-                        className="w-full lg:w-auto px-6 py-2.5 bg-[#1A1C21] text-white rounded-xl text-sm font-bold hover:bg-gray-800 transition-all flex items-center justify-center gap-2 shadow-sm"
+                        className="w-full py-2.5 bg-gray-900 text-white rounded-lg text-sm font-bold hover:bg-gray-800 transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.98]"
                       >
                         <Truck className="w-4 h-4" />
                         Assign Vendor
                       </button>
                     )}
                   </div>
-
-                  {/* Vendor Reply Preview */}
-                  {session.vendor_replied_at &&
-                    session.vendor_reply_content && (
-                      <div className="mt-6 pt-4 border-t border-gray-100">
-                        <div className="flex items-start gap-3">
-                          <MessageSquare className="w-4 h-4 text-blue-500 mt-1" />
-                          <div className="flex-1">
-                            <p className="text-xs font-bold text-gray-900 mb-1">
-                              Latest Reply
-                            </p>
-                            <p className="text-sm text-gray-600 bg-blue-50/50 p-3 rounded-xl rounded-tl-none border border-blue-100 italic">
-                              "{session.vendor_reply_content.substring(0, 180)}
-                              {session.vendor_reply_content.length > 180 &&
-                                "..."}
-                              "
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
 
-      {/* Pagination Footer */}
-      <Pagination
-        currentPage={page}
-        totalItems={totalItems}
-        pageSize={pageSize}
-        onPageChange={(p) => setPage(p)}
-      />
+        <Pagination
+          currentPage={page}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          onPageChange={(p) => setPage(p)}
+        />
+      </div>
 
       {/* ========================================== */}
       {/* 3. MODALS */}
       {/* ========================================== */}
 
-      {/* --- View Details Modal (For Long Text) --- */}
+      {/* --- View Details Modal (Full Screen on Mobile / Center on Desktop) --- */}
       {viewSession && (
-        <div className="fixed inset-0 bg-gray-900/40 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] scale-100 transition-all">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          <div
+            className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setViewSession(null)}
+          />
+
+          <div className="relative w-full sm:max-w-xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-white">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-20">
               <div>
-                <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                  <Package className="w-6 h-6 text-blue-600" />
-                  Shipment Details
+                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                  Shipment Manifest
                 </h3>
-                <p className="text-xs text-gray-400 font-mono mt-1">
-                  Session ID: {viewSession.id}
+                <p className="text-xs text-gray-500 font-mono mt-0.5">
+                  #{viewSession.id}
                 </p>
               </div>
               <button
                 onClick={() => setViewSession(null)}
-                className="p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 rounded-full transition-colors"
+                className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors"
               >
-                <X className="w-6 h-6" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Scrollable Content */}
-            <div className="p-8 overflow-y-auto">
-              {/* Status Banner */}
-              <div
-                className={`p-5 rounded-2xl mb-8 flex items-start gap-4 border ${
-                  viewSession.status === "complete"
-                    ? "bg-emerald-50 border-emerald-100"
-                    : "bg-blue-50 border-blue-100"
-                }`}
-              >
-                <div
-                  className={`mt-0.5 p-1.5 rounded-full ${
-                    viewSession.status === "complete"
-                      ? "bg-emerald-200 text-emerald-700"
-                      : "bg-blue-200 text-blue-700"
-                  }`}
-                >
-                  {viewSession.status === "complete" ? (
-                    <CheckCircle className="w-5 h-5" />
-                  ) : (
-                    <Clock className="w-5 h-5" />
-                  )}
+            <div className="p-6 overflow-y-auto bg-white">
+              {/* Timeline Visual */}
+              <div className="relative pl-4 pb-6">
+                <div className="absolute top-3 bottom-3 left-[11px] w-[2px] bg-gray-100"></div>
+
+                {/* Origin Item */}
+                <div className="relative z-10 flex gap-5 mb-8">
+                  <div className="w-6 h-6 rounded-full bg-white border-[4px] border-blue-600 shadow-sm flex-shrink-0"></div>
+                  <div className="flex-1">
+                    <span className="text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded uppercase tracking-wider mb-1 inline-block">
+                      Origin
+                    </span>
+                    <h4 className="text-xl font-bold text-gray-900">
+                      {viewSession.sender_city}
+                    </h4>
+                    <p className="text-sm text-gray-500 mb-3">
+                      {viewSession.sender_country}
+                    </p>
+
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 flex gap-3">
+                      <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-gray-400 border border-gray-200 shrink-0">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-gray-900">
+                          {viewSession.sender_name}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5 break-all">
+                          {viewSession.sender_address}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h4
-                    className={`text-base font-bold ${
-                      viewSession.status === "complete"
-                        ? "text-emerald-900"
-                        : "text-blue-900"
-                    }`}
-                  >
-                    Status:{" "}
-                    {viewSession.status === "complete"
-                      ? "Completed"
-                      : "In Progress"}
-                  </h4>
-                  <p
-                    className={`text-sm mt-1 ${
-                      viewSession.status === "complete"
-                        ? "text-emerald-700"
-                        : "text-blue-700"
-                    }`}
-                  >
-                    Created on{" "}
-                    {new Date(viewSession.created_at).toLocaleString()}
-                  </p>
+
+                {/* Destination Item */}
+                <div className="relative z-10 flex gap-5">
+                  <div className="w-6 h-6 rounded-full bg-gray-900 border-2 border-white ring-1 ring-gray-100 shadow-sm flex-shrink-0 flex items-center justify-center">
+                    <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
+                  </div>
+                  <div className="flex-1">
+                    <span className="text-[10px] font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded uppercase tracking-wider mb-1 inline-block">
+                      Destination
+                    </span>
+                    <h4 className="text-xl font-bold text-gray-900">
+                      {viewSession.recipient_city}
+                    </h4>
+                    <p className="text-sm text-gray-500 mb-3">
+                      {viewSession.recipient_country}
+                    </p>
+
+                    <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 flex gap-3">
+                      <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-gray-400 border border-gray-200 shrink-0">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-gray-900">
+                          {viewSession.recipient_name}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5 break-all">
+                          {viewSession.recipient_address}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Package Description (Full View) */}
-              <div className="mb-8">
-                <div className="flex items-center gap-2 mb-3 text-gray-900 font-bold text-sm uppercase tracking-wide">
-                  <FileText className="w-4 h-4 text-gray-400" />
-                  Package Description
-                </div>
-                <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap font-medium">
+              {/* Package Details Box */}
+              <div className="border-t border-gray-100 pt-6 mt-2">
+                <h4 className="text-xs font-bold text-gray-900 mb-3 flex items-center gap-2 uppercase tracking-wide">
+                  <Box className="w-4 h-4 text-gray-400" /> Package Info
+                </h4>
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 text-sm text-gray-700 leading-relaxed">
                   {viewSession.package_description ||
-                    "No description provided."}
+                    "No specific details provided."}
                 </div>
               </div>
-
-              {/* Route Details */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <div className="p-5 rounded-2xl border border-gray-100 bg-white shadow-sm">
-                  <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> Origin
-                  </h5>
-                  <p className="font-bold text-gray-900 text-lg">
-                    {viewSession.sender_city}, {viewSession.sender_country}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {viewSession.sender_address}
-                  </p>
-                  <div className="mt-4 pt-4 border-t border-gray-50 text-xs font-medium text-gray-400 flex justify-between">
-                    <span>Sender:</span>
-                    <span className="text-gray-900">
-                      {viewSession.sender_name}
-                    </span>
-                  </div>
-                </div>
-                <div className="p-5 rounded-2xl border border-gray-100 bg-white shadow-sm">
-                  <h5 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" /> Destination
-                  </h5>
-                  <p className="font-bold text-gray-900 text-lg">
-                    {viewSession.recipient_city},{" "}
-                    {viewSession.recipient_country}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-1">
-                    {viewSession.recipient_address}
-                  </p>
-                  <div className="mt-4 pt-4 border-t border-gray-50 text-xs font-medium text-gray-400 flex justify-between">
-                    <span>Recipient:</span>
-                    <span className="text-gray-900">
-                      {viewSession.recipient_name}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Vendor Info (If Assigned) */}
-              {viewSession.vendor_id && (
-                <div className="border-t border-gray-100 pt-8">
-                  <div className="flex items-center gap-2 mb-4 text-gray-900 font-bold text-sm uppercase tracking-wide">
-                    <Truck className="w-4 h-4 text-gray-400" />
-                    Assigned Partner
-                  </div>
-                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-2xl border border-gray-100">
-                    <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center text-blue-600 border border-gray-200 font-bold text-lg shadow-sm">
-                      {getVendorName(viewSession.vendor_id)?.charAt(0)}
-                    </div>
-                    <div>
-                      <p className="text-base font-bold text-gray-900">
-                        {getVendorName(viewSession.vendor_id)}
-                      </p>
-                      <p className="text-xs text-gray-500 font-mono">
-                        ID: {viewSession.vendor_id}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
-            <div className="p-6 border-t border-gray-100 bg-gray-50/50 flex justify-end">
+            <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end">
               <button
                 onClick={() => setViewSession(null)}
-                className="px-8 py-3 bg-white border border-gray-200 text-gray-700 font-bold text-sm rounded-xl hover:bg-gray-50 hover:text-gray-900 transition-colors shadow-sm"
+                className="w-full sm:w-auto px-6 py-3 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-100 transition-all shadow-sm active:scale-[0.98]"
               >
                 Close
               </button>
@@ -691,76 +653,82 @@ const Sessions: React.FC = () => {
 
       {/* --- Assign Vendor Modal --- */}
       {showAssignModal && selectedSession && (
-        <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
-            <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-gray-900">Assign Vendor</h3>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+          <div
+            className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setShowAssignModal(false)}
+          />
+
+          <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+              <h3 className="text-lg font-bold text-gray-900">
+                Assign Partner
+              </h3>
               <button
                 onClick={() => setShowAssignModal(false)}
-                className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition-colors"
+                className="text-gray-400 hover:text-gray-900 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6">
-              <div className="bg-blue-50 rounded-2xl p-5 mb-6 border border-blue-100">
-                <p className="text-xs text-blue-600 uppercase font-bold mb-1">
-                  Target Shipment
-                </p>
-                <p className="text-sm font-bold text-blue-900">
-                  Session #{selectedSession.id}
-                </p>
-                <p className="text-sm text-blue-700 mt-1 line-clamp-2">
-                  {selectedSession.package_description || "No description"}
-                </p>
+            <div className="p-6 space-y-6">
+              <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex gap-3 items-start">
+                <Package className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-0.5">
+                    Shipment #{selectedSession.id}
+                  </p>
+                  <p className="text-sm text-gray-700 line-clamp-2">
+                    {selectedSession.package_description ||
+                      "Standard shipment details..."}
+                  </p>
+                </div>
               </div>
 
-              <label className="block text-sm font-bold text-gray-700 mb-2">
-                Select Partner
-              </label>
-              <div className="relative">
-                <select
-                  value={selectedVendor}
-                  onChange={(e) => setSelectedVendor(e.target.value)}
-                  className="w-full appearance-none bg-white border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 block p-3.5 pr-8 shadow-sm transition-shadow font-medium"
-                >
-                  <option value="">Choose a vendor...</option>
-                  {vendors.map((vendor) => (
-                    <option key={vendor.id} value={vendor.id}>
-                      {vendor.name} • {vendor.company || "Freelance"}
-                    </option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-gray-500">
-                  <Truck className="w-4 h-4" />
+              <div>
+                <label className="block text-sm font-bold text-gray-900 mb-2">
+                  Select Vendor
+                </label>
+                <div className="relative">
+                  <select
+                    value={selectedVendor}
+                    onChange={(e) => setSelectedVendor(e.target.value)}
+                    className="w-full appearance-none bg-white border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all text-gray-700"
+                  >
+                    <option value="">Choose a partner...</option>
+                    {vendors.map((vendor) => (
+                      <option key={vendor.id} value={vendor.id}>
+                        {vendor.name} • {vendor.company || "Freelance"}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500">
+                    <MoreHorizontal className="w-4 h-4" />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="px-6 py-5 bg-gray-50 flex gap-3 justify-end border-t border-gray-100">
+            <div className="p-6 border-t border-gray-100 flex flex-col sm:flex-row gap-3 bg-gray-50/50">
               <button
                 onClick={() => {
                   setShowAssignModal(false);
                   setSelectedVendor("");
-                  setSelectedSession(null);
                 }}
-                className="px-5 py-2.5 text-sm font-bold text-gray-600 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 focus:outline-none transition-all shadow-sm"
+                className="order-2 sm:order-1 w-full sm:w-auto px-5 py-3 text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors active:scale-[0.98]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleAssignVendor}
                 disabled={!selectedVendor || assigning}
-                className="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 rounded-xl hover:bg-blue-700 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-blue-200 transition-all flex items-center gap-2"
+                className="order-1 sm:order-2 w-full sm:w-auto px-5 py-3 text-sm font-bold text-white bg-gray-900 rounded-xl hover:bg-gray-800 disabled:opacity-50 transition-all shadow-sm active:scale-[0.98] flex justify-center items-center gap-2"
               >
                 {assigning ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Assigning...
-                  </>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                 ) : (
-                  <>Confirm Assignment</>
+                  "Confirm Assignment"
                 )}
               </button>
             </div>

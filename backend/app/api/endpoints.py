@@ -20,7 +20,11 @@ from app.models.schemas import (
     VendorResponse,
     VendorCreate,
     VendorUpdate,
-    EmailConfigSchema  # Imported from schemas.py
+    EmailConfigSchema,  # Imported from schemas.py
+    CustomCategoryResponse,
+    CustomCategoryCreate,
+    CustomCategoryUpdate,
+    CategorySimilarityCheck
 )
 from app.models.models import (
     ShipmentStatus, 
@@ -33,6 +37,7 @@ from app.models.models import (
 )
 from app.services.smtp_service import smtp_service
 from app.services.email_service import EmailService
+from app.services.category_service import CategoryService
 
 router = APIRouter()
 
@@ -53,6 +58,10 @@ class SessionStatusUpdate(BaseModel):
 def get_email_service(db: Session = Depends(get_db)) -> EmailService:
     """Dependency for Email service"""
     return EmailService(db)
+
+def get_category_service(db: Session = Depends(get_db)) -> CategoryService:
+    """Dependency for Category service"""
+    return CategoryService(db)
 
 def _update_env_file(config: Dict[str, str]):
     """Helper to update .env file for local development persistence"""
@@ -268,6 +277,95 @@ async def reply_to_email(
         email_service.db.rollback()
         print(f"[ERROR] Failed to reply: {str(e)}", flush=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/emails/{email_id}/extract-shipment-info")
+async def extract_shipment_info_from_thread(
+    email_id: int,
+    email_service: EmailService = Depends(get_email_service)
+):
+    """
+    Extract shipment information from an email thread using AI.
+    Reads the entire thread and extracts relevant shipment details.
+    """
+    from app.agents.nodes import InformationExtractionNode
+    
+    # Get the email with responses
+    email = email_service.get_email_by_id(email_id)
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+    
+    # Build the thread context (combine all messages)
+    thread_messages = []
+    
+    # Add original email
+    thread_messages.append({
+        "from": f"{email.sender_name or 'Unknown'} <{email.sender_email}>",
+        "date": email.received_at.isoformat() if email.received_at else "",
+        "body": email.body or ""
+    })
+    
+    # Add all responses
+    if email.responses:
+        for response in email.responses:
+            thread_messages.append({
+                "from": "Support Team",
+                "date": response.sent_at.isoformat() if response.sent_at else "",
+                "body": response.body or ""
+            })
+    
+    # Combine all messages into one context for AI
+    combined_body = "\n\n--- MESSAGE THREAD ---\n\n"
+    for i, msg in enumerate(thread_messages, 1):
+        combined_body += f"Message {i}:\n"
+        combined_body += f"From: {msg['from']}\n"
+        combined_body += f"Date: {msg['date']}\n"
+        combined_body += f"{msg['body']}\n"
+        combined_body += "\n" + "="*50 + "\n\n"
+    
+    # Use the AI extraction node
+    extractor = InformationExtractionNode()
+    
+    # Create state for extraction
+    state = {
+        'subject': email.subject or "No Subject",
+        'sender_email': email.sender_email,
+        'sender_name': email.sender_name or "Unknown",
+        'body': combined_body,
+        'received_at': email.received_at or datetime.utcnow(),
+        'is_shipping_request': True  # Force extraction
+    }
+    
+    try:
+        result = extractor(state)
+        extracted_info = result.get('extracted_info', {})
+        
+        # Identify missing critical fields
+        critical_fields = ['sender_name', 'package_description']
+        missing_fields = [field for field in critical_fields if not extracted_info.get(field)]
+        
+        # Add helpful suggestions for missing fields
+        suggestions = {}
+        if 'package_description' in missing_fields:
+            suggestions['package_description'] = "Please describe what is being shipped (commodity, quantity, special requirements)"
+        if 'sender_name' in missing_fields:
+            suggestions['sender_name'] = "Please provide the sender's full name"
+        if not extracted_info.get('sender_city'):
+            suggestions['sender_city'] = "Where is the package shipping from?"
+        if not extracted_info.get('recipient_city'):
+            suggestions['recipient_city'] = "Where is the package shipping to?"
+        
+        return {
+            "success": True,
+            "extracted_info": extracted_info,
+            "missing_fields": missing_fields,
+            "suggestions": suggestions,
+            "is_complete": len(missing_fields) == 0
+        }
+        
+    except Exception as e:
+        print(f"[ERROR] Failed to extract shipment info: {str(e)}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Failed to extract information: {str(e)}")
 
 # ==========================================
 # 4. SHIPMENT / SESSION ENDPOINTS
@@ -609,6 +707,13 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
         shipping_requests = db.query(Email).filter(Email.category == EmailCategory.SHIPPING_REQUEST).count()
     except:
         pass
+    
+    # Count queries (logistics inquiries) separately
+    queries = 0
+    try:
+        queries = db.query(Email).filter(Email.category == EmailCategory.LOGISTICS_INQUIRY).count()
+    except:
+        pass
         
     total_shipments = db.query(ShipmentSession).count()
     complete_shipments = db.query(ShipmentSession).filter(ShipmentSession.status == ShipmentStatus.COMPLETE).count()
@@ -618,6 +723,7 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
     return {
         "total_emails": total_emails,
         "shipping_requests": shipping_requests,
+        "queries": queries,
         "total_shipments": total_shipments,
         "complete_shipments": complete_shipments,
         "incomplete_shipments": incomplete_shipments,
@@ -629,6 +735,183 @@ async def get_dashboard_stats(db: Session = Depends(get_db)):
 async def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "service": "Email Vendor Agent"}
+
+
+# ==========================================
+# AI USAGE TRACKING ENDPOINTS
+# ==========================================
+
+@router.get("/usage/summary")
+async def get_usage_summary(
+    start_date: Optional[str] = Query(None, description="Start date (ISO format)"),
+    end_date: Optional[str] = Query(None, description="End date (ISO format)"),
+    db: Session = Depends(get_db)
+):
+    """
+    Get AI usage summary with total tokens, cost, and operations.
+    Optional date range filtering.
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    from datetime import datetime
+    
+    tracker = AIUsageTracker(db)
+    
+    # Parse dates if provided
+    start = datetime.fromisoformat(start_date) if start_date else None
+    end = datetime.fromisoformat(end_date) if end_date else None
+    
+    summary = tracker.get_total_usage(start_date=start, end_date=end)
+    
+    # Also get current month threshold status
+    threshold_status = tracker.get_usage_threshold_status()
+    
+    return {
+        **summary,
+        "threshold": threshold_status
+    }
+
+
+@router.get("/usage/breakdown")
+async def get_usage_breakdown(
+    start_date: Optional[str] = Query(None, description="Start date (ISO format)"),
+    end_date: Optional[str] = Query(None, description="End date (ISO format)"),
+    db: Session = Depends(get_db)
+):
+    """
+    Get AI usage breakdown by operation type.
+    Shows which features are consuming the most credits.
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    from datetime import datetime
+    
+    tracker = AIUsageTracker(db)
+    
+    # Parse dates if provided
+    start = datetime.fromisoformat(start_date) if start_date else None
+    end = datetime.fromisoformat(end_date) if end_date else None
+    
+    breakdown = tracker.get_usage_by_operation(start_date=start, end_date=end)
+    
+    # Calculate total for percentages
+    total_cost = sum(item['total_cost'] for item in breakdown)
+    
+    # Add percentage to each item
+    for item in breakdown:
+        item['percentage'] = round((item['total_cost'] / total_cost * 100), 1) if total_cost > 0 else 0
+    
+    return {
+        "breakdown": breakdown,
+        "total_cost": total_cost
+    }
+
+
+@router.get("/usage/daily")
+async def get_daily_usage(
+    days: int = Query(30, description="Number of days to retrieve", ge=1, le=365),
+    db: Session = Depends(get_db)
+):
+    """
+    Get daily usage statistics for the last N days.
+    Useful for charting trends.
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    
+    tracker = AIUsageTracker(db)
+    daily_usage = tracker.get_daily_usage(days=days)
+    
+    return {
+        "daily_usage": daily_usage,
+        "days": days
+    }
+
+
+@router.get("/usage/recent")
+async def get_recent_usage(
+    limit: int = Query(20, description="Number of recent logs to retrieve", ge=1, le=100),
+    db: Session = Depends(get_db)
+):
+    """
+    Get recent AI usage logs with details.
+    Shows the most recent API calls.
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    from app.models.models import AIUsageLog
+    
+    tracker = AIUsageTracker(db)
+    logs = tracker.get_recent_logs(limit=limit)
+    
+    return {
+        "logs": [
+            {
+                "id": log.id,
+                "operation_type": log.operation_type,
+                "model": log.model,
+                "input_tokens": log.input_tokens,
+                "output_tokens": log.output_tokens,
+                "total_tokens": log.total_tokens,
+                "cost": log.cost,
+                "email_id": log.email_id,
+                "session_id": log.session_id,
+                "timestamp": log.timestamp.isoformat()
+            }
+            for log in logs
+        ]
+    }
+
+
+@router.get("/usage/reconciliation")
+async def get_reconciliation_report(
+    days: int = Query(30, description="Number of days to include in report"),
+    db: Session = Depends(get_db)
+):
+    """
+    Generate reconciliation report for manual comparison with OpenAI billing dashboard.
+    Validates internal tracking consistency and provides detailed breakdown by model.
+    This endpoint is designed for periodic checks (not frequent polling).
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    from datetime import datetime, timedelta
+    
+    tracker = AIUsageTracker(db)
+    start_date = datetime.utcnow() - timedelta(days=days)
+    report = tracker.get_reconciliation_report(start_date=start_date)
+    
+    return report
+
+
+@router.post("/usage/log")
+async def log_ai_usage(
+    operation_type: str = Body(..., description="Type of AI operation"),
+    model: str = Body(..., description="AI model used"),
+    input_tokens: int = Body(..., description="Input tokens used"),
+    output_tokens: int = Body(..., description="Output tokens used"),
+    email_id: Optional[int] = Body(None, description="Related email ID"),
+    session_id: Optional[int] = Body(None, description="Related session ID"),
+    metadata: Optional[Dict] = Body(None, description="Additional metadata"),
+    db: Session = Depends(get_db)
+):
+    """
+    Manually log an AI usage event.
+    This endpoint can be called from frontend or other services.
+    """
+    from app.services.ai_usage_service import AIUsageTracker
+    
+    tracker = AIUsageTracker(db)
+    log = tracker.log_usage(
+        operation_type=operation_type,
+        model=model,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        email_id=email_id,
+        session_id=session_id,
+        metadata=metadata
+    )
+    
+    return {
+        "success": True,
+        "log_id": log.id,
+        "cost": log.cost
+    }
 
 
 # ==========================================
@@ -718,7 +1001,10 @@ async def save_email_config(config: EmailConfigSchema, db: Session = Depends(get
             "IMAP_SERVER": config.imap_server,
             "IMAP_PORT": str(config.imap_port),
             "EMAIL_ADDRESS": config.email_address,
-            "EMAIL_PASSWORD": config.email_password
+            "EMAIL_PASSWORD": config.email_password,
+            "USER_NAME": config.user_name or "",
+            "USER_POSITION": config.user_position or "",
+            "COMPANY_NAME": config.company_name or ""
         }
         _update_env_file(env_updates)
         
@@ -733,6 +1019,9 @@ async def save_email_config(config: EmailConfigSchema, db: Session = Depends(get
         settings.imap_port = config.imap_port
         settings.email_address = config.email_address
         settings.email_password = config.email_password
+        settings.user_name = config.user_name
+        settings.user_position = config.user_position
+        settings.company_name = config.company_name
         
         # 5. Re-initialize SMTP Service (Hot Reload for Service)
         if hasattr(smtp_service, 'sender_email'):
@@ -782,3 +1071,113 @@ def test_database():
             "message": str(e),
             "hint": "Check DATABASE_URL environment variable."
         }
+
+
+# ==========================================
+# 10. CUSTOM CATEGORY ENDPOINTS
+# ==========================================
+
+@router.get("/categories", response_model=List[CustomCategoryResponse])
+def get_categories(
+    active_only: bool = Query(True, description="Filter for active categories only"),
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Get all custom categories"""
+    try:
+        categories = category_service.get_all_categories(active_only=active_only)
+        return categories
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/categories/count")
+def get_category_count(
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Get count of active custom categories"""
+    try:
+        count = category_service.get_category_count()
+        return {
+            "count": count,
+            "max_categories": category_service.max_categories,
+            "remaining": category_service.max_categories - count
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/categories/check-similarity", response_model=CategorySimilarityCheck)
+def check_category_similarity(
+    name: str = Body(..., embed=True),
+    exclude_id: Optional[int] = Body(None, embed=True),
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Check if a category name is similar to existing categories"""
+    try:
+        result = category_service.check_duplicate(name, exclude_id=exclude_id)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/categories", response_model=CustomCategoryResponse, status_code=201)
+def create_category(
+    category: CustomCategoryCreate,
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Create a new custom category"""
+    try:
+        new_category = category_service.create_category(category)
+        return new_category
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/categories/{category_id}", response_model=CustomCategoryResponse)
+def get_category(
+    category_id: int,
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Get a specific category by ID"""
+    try:
+        category = category_service.get_category_by_id(category_id)
+        if not category:
+            raise HTTPException(status_code=404, detail="Category not found")
+        return category
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.put("/categories/{category_id}", response_model=CustomCategoryResponse)
+def update_category(
+    category_id: int,
+    category_update: CustomCategoryUpdate,
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Update an existing category"""
+    try:
+        updated_category = category_service.update_category(category_id, category_update)
+        return updated_category
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/categories/{category_id}")
+def delete_category(
+    category_id: int,
+    category_service: CategoryService = Depends(get_category_service)
+):
+    """Delete (deactivate) a category"""
+    try:
+        category_service.delete_category(category_id)
+        return {"message": "Category deleted successfully"}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

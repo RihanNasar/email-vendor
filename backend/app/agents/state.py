@@ -19,6 +19,11 @@ class EmailAgentState(TypedDict):
     is_forwarded: bool                    # Helps agent know to look for original sender
     is_reply: bool                        # Helps context understanding
     
+    # Personal/Company Information for signatures
+    user_name: Optional[str]              # Name of the person/company representative
+    user_position: Optional[str]          # Job title/position
+    company_name: Optional[str]           # Company name
+    
     # Classification results
     is_shipping_request: bool
     category: str

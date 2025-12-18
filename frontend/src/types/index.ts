@@ -122,6 +122,7 @@ export interface Email {
   sender_name?: string;
   subject?: string;
   body?: string;
+  body_html?: string;
 
   // Classification
   category:
@@ -131,6 +132,7 @@ export interface Email {
     | "spam"
     | "other";
 
+  custom_category?: string; // User-defined custom category
   is_shipping_request: boolean;
 
   // Processing Status
@@ -171,6 +173,9 @@ export interface EmailConfig {
   imap_port: number;
   email_address: string;
   email_password: string;
+  user_name?: string;
+  user_position?: string;
+  company_name?: string;
 }
 
 // ==========================================
@@ -180,6 +185,7 @@ export interface EmailConfig {
 export interface DashboardStats {
   total_emails: number;
   shipping_requests: number;
+  queries: number;
   total_shipments: number;
   complete_shipments: number;
   incomplete_shipments: number;

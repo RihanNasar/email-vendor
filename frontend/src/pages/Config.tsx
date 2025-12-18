@@ -9,6 +9,9 @@ import {
   AlertTriangle,
   RefreshCw,
   Globe,
+  User,
+  Briefcase,
+  Building2,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { configApi } from "../services/api";
@@ -20,6 +23,7 @@ const Config: React.FC = () => {
   // --- State ---
   const [loading, setLoading] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [usesAppPassword, setUsesAppPassword] = useState(true); // Track if provider uses app passwords
   const [status, setStatus] = useState<{
     type: "success" | "error" | "idle";
     message: string;
@@ -32,6 +36,9 @@ const Config: React.FC = () => {
     imap_port: 993,
     email_address: "",
     email_password: "",
+    user_name: "",
+    user_position: "",
+    company_name: "",
   });
 
   // --- Load Initial Data ---
@@ -50,6 +57,9 @@ const Config: React.FC = () => {
         imap_port: response.data.imap_port || 993,
         email_address: response.data.email_address || "",
         email_password: response.data.email_password || "",
+        user_name: response.data.user_name || "",
+        user_position: response.data.user_position || "",
+        company_name: response.data.company_name || "",
       });
     } catch (error) {
       console.error("Failed to load config", error);
@@ -81,6 +91,7 @@ const Config: React.FC = () => {
           imap_server: "imap.gmail.com",
           imap_port: 993,
         }));
+        setUsesAppPassword(true); // Gmail uses app passwords
         break;
       case "hostinger":
         setConfig((prev) => ({
@@ -90,6 +101,7 @@ const Config: React.FC = () => {
           imap_server: "imap.hostinger.com",
           imap_port: 993,
         }));
+        setUsesAppPassword(false); // Hostinger uses regular passwords
         break;
       case "outlook":
         setConfig((prev) => ({
@@ -99,6 +111,7 @@ const Config: React.FC = () => {
           imap_server: "outlook.office365.com",
           imap_port: 993,
         }));
+        setUsesAppPassword(true); // Outlook uses app passwords
         break;
     }
   };
@@ -242,6 +255,59 @@ const Config: React.FC = () => {
               className="bg-white p-8 rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] relative"
             >
               <div className="space-y-8">
+                {/* Section 0: Personal Information */}
+                <div>
+                  <h3 className="text-lg font-bold text-[#1A1C21] mb-6 flex items-center gap-2">
+                    <User className="w-5 h-5 text-gray-400" /> Personal Information
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-gray-500 uppercase tracking-wide ml-1 flex items-center gap-1.5">
+                        <User className="w-3 h-3" />
+                        Your Name
+                      </label>
+                      <input
+                        type="text"
+                        name="user_name"
+                        value={config.user_name || ""}
+                        onChange={handleChange}
+                        placeholder="John Doe"
+                        className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-gray-500 uppercase tracking-wide ml-1 flex items-center gap-1.5">
+                        <Briefcase className="w-3 h-3" />
+                        Position
+                      </label>
+                      <input
+                        type="text"
+                        name="user_position"
+                        value={config.user_position || ""}
+                        onChange={handleChange}
+                        placeholder="Logistics Manager"
+                        className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
+                      />
+                    </div>
+                    <div className="space-y-2 md:col-span-2">
+                      <label className="text-xs font-bold text-gray-500 uppercase tracking-wide ml-1 flex items-center gap-1.5">
+                        <Building2 className="w-3 h-3" />
+                        Company Name
+                      </label>
+                      <input
+                        type="text"
+                        name="company_name"
+                        value={config.company_name || ""}
+                        onChange={handleChange}
+                        placeholder="Acme Logistics Inc."
+                        className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="h-px bg-gray-50 w-full"></div>
+
                 {/* Section 1: Credentials */}
                 <div>
                   <h3 className="text-lg font-bold text-[#1A1C21] mb-6 flex items-center gap-2">
@@ -264,7 +330,7 @@ const Config: React.FC = () => {
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-gray-500 uppercase tracking-wide ml-1">
-                        App Password
+                        {usesAppPassword ? "App Password" : "Password"}
                       </label>
                       <input
                         type="password"
@@ -275,10 +341,12 @@ const Config: React.FC = () => {
                         required
                         className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
                       />
-                      <p className="text-[11px] text-gray-400 ml-1 font-medium">
-                        <span className="text-blue-600">Tip:</span> Use an App
-                        Password if 2FA is enabled on your account.
-                      </p>
+                      {usesAppPassword && (
+                        <p className="text-[11px] text-gray-400 ml-1 font-medium">
+                          <span className="text-blue-600">Tip:</span> Use an App
+                          Password if 2FA is enabled on your account.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

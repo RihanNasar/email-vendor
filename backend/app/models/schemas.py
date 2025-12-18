@@ -52,7 +52,7 @@ class VendorTypeEnum(str, Enum):
 
 class EmailClassification(BaseModel):
     """Schema for email classification results"""
-    category: EmailCategoryEnum = Field(description="The classification category: shipping_request, query, or spam")
+    category: str = Field(description="The classification category: shipping_request, query, spam, other, or custom category name")
     is_shipping_request: bool = Field(description="True ONLY if it is a request for a shipping rate, quote, or booking")
     confidence: float = Field(..., ge=0.0, le=1.0, description="Confidence score between 0 and 1")
     reasoning: str = Field(description="Brief explanation of why this classification was chosen")
@@ -107,6 +107,7 @@ class EmailBase(BaseModel):
     sender_email: EmailStr
     subject: Optional[str] = None
     body: Optional[str] = None
+    body_html: Optional[str] = None
 
 
 class EmailCreate(EmailBase):
@@ -136,6 +137,7 @@ class EmailReplySchema(BaseModel):
 class EmailResponse(EmailBase):
     id: int
     category: EmailCategoryEnum
+    custom_category: Optional[str] = None  # User-defined custom category
     is_shipping_request: bool
     status: str
     created_at: datetime
@@ -324,3 +326,93 @@ class EmailConfigSchema(BaseModel):
     imap_port: int
     email_address: str
     email_password: str
+
+
+# ==========================================
+# 6. CUSTOM CATEGORIES SCHEMA
+# ==========================================
+
+class CustomCategoryBase(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100, description="Category name")
+    description: str = Field(..., min_length=10, description="Detailed description for AI classification")
+    keywords: Optional[List[str]] = Field(None, description="Optional trigger words/phrases")
+    color: Optional[str] = Field("#6366f1", description="Hex color code for UI display")
+
+
+class CustomCategoryCreate(CustomCategoryBase):
+    pass
+
+
+class CustomCategoryUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=100)
+    description: Optional[str] = Field(None, min_length=10)
+    keywords: Optional[List[str]] = None
+    color: Optional[str] = None
+    active: Optional[bool] = None
+
+
+class CustomCategoryResponse(CustomCategoryBase):
+    id: int
+    active: bool
+    created_at: datetime
+    updated_at: datetime
+    
+    @field_serializer('id', when_used='json')
+    def serialize_id(self, value: int) -> str:
+        return str(value)
+    
+    @field_serializer('created_at', 'updated_at', when_used='json')
+    def serialize_datetime(self, value: datetime) -> str:
+        return value.isoformat()
+    
+    class Config:
+        from_attributes = True
+
+
+class CategorySimilarityCheck(BaseModel):
+    """Response for duplicate/similarity checking"""
+    is_similar: bool
+    similar_to: Optional[List[str]] = None
+    similarity_scores: Optional[Dict[str, Any]] = None  # Can be float or dict with detailed scores
+    message: str
+
+
+# ==========================================
+# AI USAGE TRACKING SCHEMAS
+# ==========================================
+
+class AIUsageLogResponse(BaseModel):
+    """Response model for AI usage log"""
+    id: int
+    operation_type: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+    cost: float
+    email_id: Optional[int] = None
+    session_id: Optional[int] = None
+    timestamp: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class UsageSummaryResponse(BaseModel):
+    """Response model for usage summary"""
+    total_tokens: int
+    total_cost: float
+    operation_count: int
+    threshold: Dict[str, Any]
+
+
+class UsageBreakdownResponse(BaseModel):
+    """Response model for usage breakdown by operation"""
+    breakdown: List[Dict[str, Any]]
+    total_cost: float
+
+
+class DailyUsageResponse(BaseModel):
+    """Response model for daily usage statistics"""
+    daily_usage: List[Dict[str, Any]]
+    days: int

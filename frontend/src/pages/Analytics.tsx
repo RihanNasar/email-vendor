@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   TrendingUp,
-  MoreHorizontal,
   Mail,
-  Package,
   Target,
   BarChart3,
   ShieldAlert,
@@ -11,6 +9,7 @@ import {
   AlertCircle,
   Filter,
   Activity,
+  MessageSquare,
 } from "lucide-react";
 import { dashboardApi, sessionsApi, vendorsApi } from "../services/api";
 import type { DashboardStats, ShipmentSession, Vendor } from "../types";
@@ -51,6 +50,7 @@ const Analytics: React.FC = () => {
   const [stats, setStats] = useState<DashboardStats>({
     total_emails: 0,
     shipping_requests: 0,
+    queries: 0,
     total_shipments: 0,
     complete_shipments: 0,
     incomplete_shipments: 0,
@@ -96,9 +96,11 @@ const Analytics: React.FC = () => {
       ? Math.round((stats.shipping_requests / stats.total_emails) * 100)
       : 0;
 
-  // Separating Shipping from Non-Shipping (Queries/Spam)
-  const nonShippingCount = stats.total_emails - stats.shipping_requests;
-  const noiseRate = 100 - processingRate;
+  // Queries rate
+  const queriesRate =
+    stats.total_emails > 0
+      ? Math.round((stats.queries / stats.total_emails) * 100)
+      : 0;
 
   // 3. Vendor Metrics
   const vendorStats = vendors
@@ -233,22 +235,22 @@ const Analytics: React.FC = () => {
                 </div>
               </div>
 
-              {/* Card 3: Queries & Spam (Replaced Active Sessions slot) */}
+              {/* Card 3: Queries */}
               <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_25px_rgba(0,0,0,0.04)] transition-shadow duration-300">
                 <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 bg-gray-50 rounded-2xl">
-                    <ShieldAlert className="w-6 h-6 text-gray-700" />
+                  <div className="p-3 bg-purple-50 rounded-2xl">
+                    <MessageSquare className="w-6 h-6 text-purple-600" />
                   </div>
-                  <span className="flex items-center gap-1 text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
-                    {noiseRate}% Filtered
+                  <span className="flex items-center gap-1 text-xs font-semibold text-purple-600 bg-purple-50 px-2.5 py-1 rounded-full">
+                    {queriesRate}% Rate
                   </span>
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-3xl font-bold text-gray-900">
-                    {nonShippingCount.toLocaleString()}
+                    {stats.queries.toLocaleString()}
                   </h3>
                   <p className="text-sm font-medium text-gray-400">
-                    Queries & Spam
+                    Customer Queries
                   </p>
                 </div>
               </div>
@@ -335,23 +337,23 @@ const Analytics: React.FC = () => {
                           <h4 className="text-sm font-bold text-gray-900">
                             General Inquiries
                           </h4>
-                          <p className="text-xs text-gray-400">
-                            Filtered traffic
+                          <p className="text-xs text-gray-400 font-medium">
+                            Information requests
                           </p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <span className="text-lg font-bold text-gray-900">
-                          {nonShippingCount}
-                        </span>
-                        <span className="text-xs text-gray-400 ml-2">
-                          ({noiseRate}%)
-                        </span>
+                        <p className="text-2xl font-bold text-purple-700">
+                          {stats.queries}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {queriesRate}% of total
+                        </p>
                       </div>
                     </div>
                     <ElegantProgressBar
-                      percentage={noiseRate}
-                      colorClass="bg-gray-400"
+                      percentage={queriesRate}
+                      colorClass="bg-purple-600"
                     />
                   </div>
 
