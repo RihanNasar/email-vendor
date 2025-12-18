@@ -95,7 +95,7 @@ interface ReconciliationReport {
   status: string;
 }
 
-const COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#6366f1'];
+const COLORS = ['#3b82f6', '#60a5fa', '#2563eb', '#1d4ed8', '#1e40af', '#93c5fd'];
 
 const OPERATION_LABELS: Record<string, string> = {
   'email_classification': 'Email Classification',
@@ -214,7 +214,7 @@ export const AIUsage: React.FC = () => {
           <button
             onClick={loadReconciliationReport}
             disabled={loadingReconciliation}
-            className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loadingReconciliation ? (
               <RefreshCw size={16} className="animate-spin" />
@@ -336,10 +336,10 @@ export const AIUsage: React.FC = () => {
               <Line 
                 type="monotone" 
                 dataKey="operation_count" 
-                stroke="#8b5cf6" 
+                stroke="#60a5fa" 
                 strokeWidth={2}
                 name="Operations"
-                dot={{ fill: '#8b5cf6', r: 3 }}
+                dot={{ fill: '#60a5fa', r: 3 }}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -348,7 +348,7 @@ export const AIUsage: React.FC = () => {
         {/* Usage by Feature */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
           <h3 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <Activity size={20} className="text-purple-600" />
+            <Activity size={20} className="text-blue-600" />
             Usage by Feature
           </h3>
           <ResponsiveContainer width="100%" height={300}>
@@ -435,20 +435,20 @@ export const AIUsage: React.FC = () => {
 
       {/* Reconciliation Report Modal/Section */}
       {showReconciliation && reconciliationReport && (
-        <div className="bg-gradient-to-br from-purple-50 to-blue-50 rounded-2xl border-2 border-purple-200 shadow-lg overflow-hidden">
-          <div className="px-6 py-4 bg-purple-600 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl border-2 border-blue-200 shadow-lg overflow-hidden">
+          <div className="px-6 py-4 bg-blue-600 text-white flex items-center justify-between">
             <div>
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <Activity size={20} />
                 Reconciliation Report
               </h3>
-              <p className="text-xs text-purple-100 mt-1">
+              <p className="text-xs text-blue-100 mt-1">
                 Internal consistency check • Compare with OpenAI billing dashboard
               </p>
             </div>
             <button
               onClick={() => setShowReconciliation(false)}
-              className="text-white hover:bg-purple-700 rounded-lg px-3 py-1 text-sm"
+              className="text-white hover:bg-blue-700 rounded-lg px-3 py-1 text-sm"
             >
               Close
             </button>

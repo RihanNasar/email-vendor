@@ -99,12 +99,12 @@ const Sidebar: React.FC<SidebarProps> = ({ sidebarOpen, setSidebarOpen }) => {
     { path: "/sessions", label: "Sessions", icon: Package },
     { path: "/vendors", label: "Vendors", icon: Users },
     { path: "/emails", label: "Emails", icon: Mail },
-    { path: "/analytics", label: "Analytics", icon: BarChart3 },
+    { path: "/categories", label: "Categories", icon: Tags },
     // These items have 'hideOnMobile: true' so they vanish on mobile screens
     {
-      path: "/categories",
-      label: "Categories",
-      icon: Tags,
+      path: "/analytics",
+      label: "Analytics",
+      icon: BarChart3,
       hideOnMobile: true,
     },
     { path: "/usage", label: "AI Usage", icon: Zap, hideOnMobile: true },

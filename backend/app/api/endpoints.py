@@ -1204,33 +1204,43 @@ def clear_all_data(db: Session = Depends(get_db)):
     Use this for testing or resetting the system to a clean state.
     """
     try:
-        from app.models.models import AIUsageLog
+        from app.models.models import AIUsageLog, AgentLog, CustomCategory
         
         deleted_counts = {}
         
-        # Delete in order to respect foreign key constraints
-        # 1. AI Usage Logs (no dependencies)
+        # Delete in CORRECT order to respect ALL foreign key constraints
+        # Order matters: delete child tables before parent tables
+        
+        # Level 1: Tables that reference both emails AND sessions
+        # AIUsageLog → references email_id AND session_id (must be deleted first)
         ai_usage_count = db.query(AIUsageLog).delete()
         deleted_counts['ai_usage_logs'] = ai_usage_count
         
-        # 2. Email Responses (depends on emails)
+        # Level 2: Tables that reference only emails
+        # AgentLog → references email_id
+        agent_logs_count = db.query(AgentLog).delete()
+        deleted_counts['agent_logs'] = agent_logs_count
+        
+        # EmailResponse → references email_id
         email_response_count = db.query(DbEmailResponse).delete()
         deleted_counts['email_responses'] = email_response_count
         
-        # 3. Sessions (depends on emails)
+        # Level 3: Sessions (references email_id and vendor_id)
+        # Must be deleted AFTER ai_usage_logs but BEFORE emails
         session_count = db.query(ShipmentSession).delete()
         deleted_counts['sessions'] = session_count
         
-        # 4. Emails (depends on categories)
+        # Level 4: Parent tables with no dependents
+        # Emails (parent of many tables, safe to delete now)
         email_count = db.query(Email).delete()
         deleted_counts['emails'] = email_count
         
-        # 5. Vendors (no dependencies)
+        # Vendors (referenced by sessions, safe to delete now)
         vendor_count = db.query(Vendor).delete()
         deleted_counts['vendors'] = vendor_count
         
-        # 6. Custom Categories (should be last if emails depend on them)
-        category_count = db.query(EmailCategory).delete()
+        # CustomCategory (independent table, no foreign keys)
+        category_count = db.query(CustomCategory).delete()
         deleted_counts['categories'] = category_count
         
         # Commit all deletions
