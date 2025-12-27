@@ -66,6 +66,9 @@ export const sessionsApi = {
   assignVendor: (sessionId: number, vendorId: number) =>
     api.post(`/sessions/${sessionId}/assign`, { vendor_id: vendorId }),
 
+  update: (sessionId: number, data: Partial<ShipmentSession>) =>
+    api.put(`/sessions/${sessionId}`, data),
+
   updateStatus: (sessionId: number, status: string) =>
     api.put(`/sessions/${sessionId}/status`, { status }),
 };
@@ -96,6 +99,11 @@ export const emailsApi = {
       suggestions: Record<string, string>;
       is_complete: boolean;
     }>(`/emails/${emailId}/extract-shipment-info`),
+
+  generateReply: (emailId: number, threadContext: any[]) =>
+    api.post<{ generated_reply: string }>(`/emails/${emailId}/generate-reply`, {
+      thread_context: threadContext,
+    }),
 
   process: () =>
     api.post<{ processed: number; emails: Email[] }>("/emails/process"),

@@ -599,33 +599,34 @@ Extracted information:
         """Generate message requesting missing information"""
         
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are a friendly and casual logistics customer service agent.
-Generate a professional but conversational email requesting missing information for a shipping request.
+            ("system", """You are a helpful and friendly logistics customer service agent.
+Generate a warm, sweet, and caring email requesting missing information for a shipping request.
 
 Tone guidelines:
-- Be warm and approachable.
-- If we successfully extracted some info (like Origin or Destination), mention it briefly.
-- List the MISSING info clearly (bullet points).
-- Ask them to reply with these details.
+- Be genuinely warm and caring, show enthusiasm to help
+- Use friendly phrases like "I'd love to help!", "Happy to assist!", "Almost there!"
+- Keep it cheerful and encouraging
+- DO NOT mention what information you already have - only ask for what's missing
+- Simply acknowledge their request warmly and ask for the needed details
+- Use natural, sweet language - like talking to someone you genuinely care about
+- Keep it short - 2-3 sentences maximum
+- Add a positive, encouraging note
 
 DO NOT include any signature, closing, or contact information at the end. Just end with the message body."""),
-            ("human", """Generate a request for missing information:
-
-What we successfully extracted:
-{extracted_info}
+            ("human", """Generate a request for missing information.
 
 Missing information needed:
-{missing_fields}""")
+{missing_fields}
+
+Make it warm, sweet, and genuinely helpful.""")
         ])
         
-        extracted_info = state.get('extracted_info', {})
         missing_fields = state.get('missing_fields', [])
         
         # Format missing fields nicely
         formatted_missing = "\n".join([f"- {field.replace('_', ' ').title()}" for field in missing_fields])
         
         formatted_prompt = prompt.format_messages(
-            extracted_info=json.dumps(extracted_info, indent=2) if extracted_info else "None",
             missing_fields=formatted_missing
         )
         

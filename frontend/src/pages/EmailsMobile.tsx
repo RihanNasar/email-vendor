@@ -1,7 +1,5 @@
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import {
-  Search,
-  CheckCircle2,
   Package,
   Send,
   Truck,
@@ -9,9 +7,14 @@ import {
   X,
   AlertCircle,
   MessageSquare,
+  ArrowLeft,
+  Filter,
+  HelpCircle,
+  Menu,
 } from "lucide-react";
 import type { Email, EmailThread } from "../types";
-import EmailBodyRenderer from "../components/EmailBodyRenderer";
+import { ChatBubble } from "../components/ChatBubble";
+import { formatDate } from "../utils/emailUtils";
 
 // Interface matches the props passed from the parent Emails.tsx
 interface Props {
@@ -20,6 +23,7 @@ interface Props {
   customCategories: any[]; // Using any[] to avoid circular dependency issues with the parent file
   filter: string;
   setFilter: (f: string) => void;
+  setSidebarOpen?: (open: boolean) => void;
   threads: EmailThread[];
   expandedThreadId: string | null;
   toggleThread: (id: string) => void;
@@ -50,11 +54,11 @@ const EmailsMobile: React.FC<Props> = ({
   threads,
   expandedThreadId,
   toggleThread,
+  setSidebarOpen,
   replyText,
   setReplyText,
   sendingReply,
   handleSendReply,
-  openSessionModal,
   page,
   setPage,
   showSessionModal,
@@ -67,333 +71,403 @@ const EmailsMobile: React.FC<Props> = ({
   extractionSuggestions,
 }) => {
   const replyBoxRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
+  const [selectedThread, setSelectedThread] = useState<EmailThread | null>(
+    null
+  );
 
-  // Auto-focus reply box when a thread is expanded
+  // When a thread is selected, find it and set it
   useEffect(() => {
-    if (expandedThreadId && replyBoxRef.current) {
+    if (expandedThreadId) {
+      const thread = threads.find((t) => t.threadId === expandedThreadId);
+      setSelectedThread(thread || null);
+    } else {
+      setSelectedThread(null);
+    }
+  }, [expandedThreadId, threads]);
+
+  // Auto-focus reply box when thread is selected
+  useEffect(() => {
+    if (selectedThread && replyBoxRef.current) {
       setTimeout(() => {
-        replyBoxRef.current?.scrollIntoView({ behavior: "smooth" });
         replyBoxRef.current?.focus();
       }, 300);
     }
-  }, [expandedThreadId]);
+  }, [selectedThread]);
 
-  // Helper for status colors
-  const getStatusColor = (status: string, category: string) => {
-    if (category === "spam" || status === "ignored")
-      return "bg-slate-100 text-slate-500 border-slate-200";
-    switch (status) {
-      case "completed":
-        return "bg-emerald-100 text-emerald-700 border-emerald-200";
-      case "processing":
-        return "bg-blue-100 text-blue-700 border-blue-200";
-      case "failed":
-        return "bg-red-100 text-red-700 border-red-200";
-      default:
-        return "bg-amber-100 text-amber-700 border-amber-200";
+  // Helper for category badge rendering
+  const renderCategoryBadge = (
+    category: string | undefined,
+    customCat?: string
+  ) => {
+    const rawCat = customCat || category || "General";
+    const catLower = rawCat.toLowerCase();
+
+    if (catLower.includes("ship") || catLower.includes("deliver")) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-blue-50 text-blue-700 border border-blue-200">
+          <Truck size={9} />
+          Ship
+        </span>
+      );
+    }
+
+    if (
+      catLower.includes("inquir") ||
+      catLower.includes("query") ||
+      catLower.includes("quest")
+    ) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-blue-50 text-blue-700 border border-blue-200">
+          <HelpCircle size={9} />
+          Query
+        </span>
+      );
+    }
+
+    if (catLower === "spam") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200">
+          <AlertCircle size={9} />
+          Spam
+        </span>
+      );
+    }
+
+    // Custom category
+    const customColor =
+      customCategories.find(
+        (c) => c.name.toLowerCase() === rawCat.toLowerCase()
+      )?.color || "#64748b";
+
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border"
+        style={{
+          backgroundColor: `${customColor}10`,
+          color: customColor,
+          borderColor: `${customColor}40`,
+        }}
+      >
+        {rawCat}
+      </span>
+    );
+  };
+
+  const handleAutoResize = (e: React.FormEvent<HTMLTextAreaElement>) => {
+    const textarea = e.currentTarget;
+    textarea.style.height = "auto";
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + "px";
+  };
+
+  const handleSend = () => {
+    if (selectedThread) {
+      handleSendReply(selectedThread.latestEmail);
     }
   };
 
-  const formatDate = (dateString: string) => {
-    // Backend sends UTC timestamps without 'Z' suffix
-    // Append 'Z' to treat as UTC if not already present
-    const isoString = dateString.endsWith('Z') ? dateString : dateString + 'Z';
-    const date = new Date(isoString);
-    const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: isToday ? "2-digit" : undefined,
-      minute: isToday ? "2-digit" : undefined,
-    }).format(date);
-  };
+  // If a thread is selected, show chat view
+  if (selectedThread) {
+    return (
+      <div className="h-screen flex flex-col bg-white font-poppins">
+        {/* Chat Header */}
+        <div className="bg-white border-b border-slate-200 px-4 py-4 flex items-center gap-3 shadow-sm">
+          <button
+            onClick={() => {
+              setSelectedThread(null);
+              toggleThread(selectedThread.threadId);
+            }}
+            className="p-2 -ml-2 rounded-full hover:bg-slate-100 active:bg-slate-200 transition-colors"
+          >
+            <ArrowLeft size={20} className="text-slate-700" />
+          </button>
 
-  return (
-    <div className="pb-24 bg-slate-50 min-h-screen font-poppins">
-      {/* ==========================================
-          1. MOBILE HEADER & FILTERS
-      ========================================== */}
-      <div className="bg-white px-4 pt-4 pb-2 sticky top-0 z-30 shadow-sm border-b border-slate-100">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            Inbox
-          </h1>
-          <div className="p-2 bg-slate-50 rounded-full border border-slate-100 active:bg-slate-100 transition-colors">
-            <Search size={20} className="text-slate-400" />
+          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shadow-md bg-gradient-to-br from-blue-500 to-blue-600">
+            {selectedThread.latestEmail.sender_name?.[0]?.toUpperCase() || (
+              <User size={18} />
+            )}
           </div>
+
+          <div className="flex-1 min-w-0">
+            <h3 className="font-bold text-sm text-slate-900 truncate">
+              {selectedThread.latestEmail.sender_name ||
+                selectedThread.latestEmail.sender_email}
+            </h3>
+            <p className="text-xs text-slate-500 truncate">
+              {selectedThread.latestEmail.subject || "(No Subject)"}
+            </p>
+          </div>
+
+          {(selectedThread.latestEmail as any).session_id && (
+            <span className="flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md border border-emerald-100 font-bold">
+              <Package size={10} />
+            </span>
+          )}
         </div>
 
-        {/* Horizontal Scrollable Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4">
-          {[
-            { value: "all", label: "All" },
-            { value: "shipping", label: "Shipping" },
-            { value: "query", label: "Queries" },
-            { value: "spam", label: "Spam" },
-            ...customCategories.map((c) => ({
-              value: c.name.toLowerCase().replace(/\s+/g, "_"),
-              label: c.name,
-            })),
-          ].map((filterOption) => {
-            const isActive = filter === filterOption.value;
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-white">
+          {selectedThread.emails.map((msg) => (
+            <ChatBubble key={msg.id} email={msg} isMe={msg.is_reply || false} />
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
 
-            return (
-              <button
-                key={filterOption.value}
-                onClick={() => setFilter(filterOption.value)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all border ${
-                  isActive
-                    ? "bg-slate-900 text-white border-slate-900 shadow-md transform scale-105"
-                    : "bg-white text-slate-600 border-slate-200"
-                }`}
-              >
-                {filterOption.label}
-              </button>
-            );
-          })}
+        {/* Input Area */}
+        <div className="bg-white border-t border-slate-200 p-4 shadow-lg">
+          <div className="flex items-end gap-3">
+            <textarea
+              ref={replyBoxRef}
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              onInput={handleAutoResize}
+              placeholder="Type a message..."
+              rows={1}
+              className="flex-1 bg-slate-100 border-none rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none max-h-[120px] placeholder-slate-400 text-slate-800"
+            />
+            <button
+              onClick={handleSend}
+              disabled={!replyText.trim() || sendingReply}
+              className="p-3 bg-blue-600 text-white rounded-full disabled:opacity-50 shadow-md transition-all active:scale-95 hover:bg-blue-700 flex-shrink-0"
+            >
+              {sendingReply ? (
+                <div className="w-5 h-5 border-2 border-white/50 border-t-white rounded-full animate-spin" />
+              ) : (
+                <Send size={18} className="ml-0.5" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
+    );
+  }
 
-      {/* ==========================================
-          2. EMAIL LIST
-      ========================================== */}
-      <div className="px-4 py-4 space-y-4">
-        {loading && threads.length === 0 ? (
-          <div className="flex flex-col justify-center items-center py-20 gap-4">
-            <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full" />
-            <p className="text-slate-400 text-sm font-medium">Syncing...</p>
+  // Thread List View
+  return (
+    <div className="h-screen flex flex-col bg-white font-poppins">
+      {/* Header with Filter */}
+      <div className="bg-white border-b border-slate-200 shadow-sm">
+        <div className="px-4 pt-5 pb-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {setSidebarOpen && (
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="p-2 -ml-2 rounded-full hover:bg-slate-100 active:bg-slate-200 transition-colors"
+              >
+                <Menu size={20} className="text-slate-600" />
+              </button>
+            )}
+            <h1 className="text-xl font-bold text-slate-900">Messages</h1>
           </div>
-        ) : threads.length === 0 ? (
-          <div className="text-center py-20 animate-in fade-in zoom-in-95 duration-300">
-            <div className="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3 border border-slate-200">
-              <Search className="text-slate-300" size={32} />
-            </div>
-            <h3 className="text-slate-900 font-semibold mb-1">
-              No emails found
-            </h3>
-            <p className="text-slate-400 text-sm">Try changing your filters.</p>
-          </div>
-        ) : (
-          threads.map((thread) => {
-            const { latestEmail } = thread;
-            const isExpanded = expandedThreadId === thread.threadId;
-            const hasSession = (latestEmail as any).session_id;
+          <button
+            onClick={() => setShowFilterDropdown(!showFilterDropdown)}
+            className="p-2 rounded-full hover:bg-slate-100 active:bg-slate-200 transition-colors relative"
+          >
+            <Filter size={20} className="text-slate-600" />
+            {filter !== "all" && (
+              <div className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full" />
+            )}
+          </button>
+        </div>
 
-            return (
-              <div
-                key={thread.threadId}
-                className={`bg-white rounded-2xl border transition-all duration-300 overflow-hidden ${
-                  isExpanded
-                    ? "border-blue-200 shadow-md ring-1 ring-blue-100"
-                    : "border-slate-200 shadow-sm"
+        {/* Filter Dropdown */}
+        {showFilterDropdown && (
+          <div className="px-4 pb-4 animate-in slide-in-from-top-2 fade-in duration-200">
+            <div className="bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden">
+              {/* Standard Filters */}
+              <div className="border-b border-slate-100">
+                <button
+                  onClick={() => {
+                    setFilter("all");
+                    setShowFilterDropdown(false);
+                  }}
+                  className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors ${
+                    filter === "all"
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  All Messages
+                </button>
+                <button
+                  onClick={() => {
+                    setFilter("shipping_request");
+                    setShowFilterDropdown(false);
+                  }}
+                  className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors flex items-center gap-2 ${
+                    filter === "shipping_request"
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Truck size={16} />
+                  Shipping Requests
+                </button>
+                <button
+                  onClick={() => {
+                    setFilter("logistics_inquiry");
+                    setShowFilterDropdown(false);
+                  }}
+                  className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors flex items-center gap-2 ${
+                    filter === "logistics_inquiry"
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <HelpCircle size={16} />
+                  Inquiries
+                </button>
+              </div>
+
+              {/* Custom Categories */}
+              {customCategories.length > 0 && (
+                <div className="border-b border-slate-100">
+                  <div className="px-4 py-2 text-xs font-bold text-slate-400 uppercase">
+                    Custom
+                  </div>
+                  {customCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => {
+                        setFilter(cat.name.toLowerCase().replace(/\s+/g, "_"));
+                        setShowFilterDropdown(false);
+                      }}
+                      className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors ${
+                        filter === cat.name.toLowerCase().replace(/\s+/g, "_")
+                          ? "bg-blue-50 text-blue-700"
+                          : "text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-3 h-3 rounded-full"
+                          style={{ backgroundColor: cat.color }}
+                        />
+                        {cat.name}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Spam */}
+              <button
+                onClick={() => {
+                  setFilter("spam");
+                  setShowFilterDropdown(false);
+                }}
+                className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors flex items-center gap-2 ${
+                  filter === "spam"
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                {/* --- Card Summary (Always Visible) --- */}
-                <div
-                  onClick={() => toggleThread(thread.threadId)}
-                  className="p-4 active:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shrink-0 shadow-sm ${
-                          latestEmail.category === "spam"
-                            ? "bg-slate-300"
-                            : "bg-blue-600"
-                        }`}
-                      >
-                        {latestEmail.category === "spam" ? (
-                          <AlertCircle size={18} />
-                        ) : latestEmail.sender_name ? (
-                          latestEmail.sender_name[0].toUpperCase()
-                        ) : (
-                          <User size={18} />
-                        )}
-                      </div>
-                      <div className="overflow-hidden">
-                        <h3 className="font-bold text-sm text-slate-900 truncate pr-2 w-40 sm:w-auto">
-                          {latestEmail.sender_name || latestEmail.sender_email}
-                        </h3>
-                        <p className="text-[10px] text-slate-400 font-medium">
-                          {formatDate(latestEmail.received_at)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Status Badge */}
-                    <span
-                      className={`text-[10px] px-2 py-1 rounded-full font-bold uppercase tracking-wide border ${getStatusColor(
-                        latestEmail.status,
-                        latestEmail.category as string
-                      )} bg-opacity-20`}
-                    >
-                      {latestEmail.status.replace("_", " ")}
-                    </span>
-                  </div>
-
-                  <h4
-                    className={`text-sm mb-1.5 truncate ${
-                      latestEmail.status === "unprocessed"
-                        ? "font-bold text-slate-900"
-                        : "text-slate-700"
-                    }`}
-                  >
-                    {latestEmail.subject || "(No Subject)"}
-                  </h4>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                    {latestEmail.body
-                      ? latestEmail.body.substring(0, 100).replace(/\n/g, " ")
-                      : "No content"}
-                    ...
-                  </p>
-
-                  {/* Badges Row */}
-                  <div className="flex gap-2 mt-3 overflow-hidden flex-wrap">
-                    {hasSession && (
-                      <span className="flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md border border-emerald-100 font-bold">
-                        <Truck size={10} /> #{hasSession}
-                      </span>
-                    )}
-                    {latestEmail.is_shipping_request && (
-                      <span className="flex items-center gap-1 text-[10px] bg-blue-50 text-blue-700 px-2 py-1 rounded-md border border-blue-100 font-bold">
-                        <Package size={10} /> Shipping Request
-                      </span>
-                    )}
-                    {thread.emails.length > 1 && (
-                      <span className="flex items-center gap-1 text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded-md border border-slate-200 font-bold">
-                        <MessageSquare size={10} /> {thread.emails.length} Msgs
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* --- Expanded View (Accordion) --- */}
-                {isExpanded && (
-                  <div className="border-t border-slate-100 bg-slate-50/50 animate-in slide-in-from-top-2">
-                    {/* Action Bar */}
-                    <div className="p-3 bg-white border-b border-slate-100 flex justify-between items-center shadow-sm relative z-10">
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider pl-1">
-                        Actions
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openSessionModal(latestEmail);
-                        }}
-                        className={`flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition-all active:scale-95 ${
-                          hasSession
-                            ? "bg-white border border-emerald-200 text-emerald-700"
-                            : "bg-slate-900 text-white"
-                        }`}
-                      >
-                        {hasSession ? (
-                          <>
-                            <CheckCircle2 size={12} /> View Shipment
-                          </>
-                        ) : (
-                          <>
-                            <Truck size={12} /> Create Shipment
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* Thread Messages (Chat Style) */}
-                    <div className="p-3 space-y-4 max-h-[400px] overflow-y-auto">
-                      {thread.emails.map((msg) => {
-                        const isMe = msg.is_reply;
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex flex-col ${
-                              isMe ? "items-end" : "items-start"
-                            }`}
-                          >
-                            <div
-                              className={`max-w-[90%] rounded-2xl p-4 text-sm shadow-sm ${
-                                isMe
-                                  ? "bg-blue-600 text-white rounded-br-none"
-                                  : "bg-white border border-slate-200 text-slate-700 rounded-bl-none"
-                              }`}
-                            >
-                              {!isMe && (
-                                <p className="text-xs font-bold mb-1 opacity-70 text-slate-900">
-                                  {msg.sender_name || msg.sender_email}
-                                </p>
-                              )}
-                              <div
-                                className={
-                                  isMe ? "text-blue-50" : "text-slate-600"
-                                }
-                              >
-                                <EmailBodyRenderer
-                                  body={msg.body || ""}
-                                  bodyHtml={msg.body_html}
-                                />
-                              </div>
-                              <p
-                                className={`text-[10px] mt-2 text-right opacity-60 ${
-                                  isMe ? "text-white" : "text-slate-400"
-                                }`}
-                              >
-                                {formatDate(msg.received_at)}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Quick Reply Box */}
-                    <div className="p-3 bg-white border-t border-slate-200 sticky bottom-0 z-20">
-                      <div className="relative">
-                        <textarea
-                          ref={replyBoxRef}
-                          value={replyText}
-                          onChange={(e) => setReplyText(e.target.value)}
-                          placeholder="Write a reply..."
-                          rows={1}
-                          className="w-full bg-slate-100 rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none pr-12 min-h-[50px] max-h-[120px] resize-none border-none placeholder-slate-400 text-slate-700"
-                        />
-                        <button
-                          onClick={() => handleSendReply(latestEmail)}
-                          disabled={!replyText.trim() || sendingReply}
-                          className="absolute right-2 bottom-2 p-2 bg-blue-600 text-white rounded-full disabled:opacity-50 shadow-md transition-all active:scale-95 hover:bg-blue-700"
-                        >
-                          {sendingReply ? (
-                            <div className="w-4 h-4 border-2 border-white/50 border-t-white rounded-full animate-spin" />
-                          ) : (
-                            <Send size={16} className="ml-0.5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
+                <AlertCircle size={16} />
+                Spam
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
-      {/* ==========================================
-          3. PAGINATION
-      ========================================== */}
-      <div className="flex justify-center gap-4 mt-4 pb-8 px-4">
+      {/* Thread List */}
+      <div className="flex-1 overflow-y-auto">
+        {loading && threads.length === 0 ? (
+          <div className="flex flex-col justify-center items-center py-20 gap-4">
+            <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full" />
+            <p className="text-slate-400 text-sm font-medium">Loading...</p>
+          </div>
+        ) : threads.length === 0 ? (
+          <div className="text-center py-20">
+            <div className="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3">
+              <MessageSquare className="text-slate-300" size={32} />
+            </div>
+            <h3 className="text-slate-900 font-semibold mb-1">
+              No messages found
+            </h3>
+            <p className="text-slate-400 text-sm">Try changing your filter.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {threads.map((thread) => {
+              const { latestEmail } = thread;
+              const hasSession = (latestEmail as any).session_id;
+
+              return (
+                <div
+                  key={thread.threadId}
+                  onClick={() => {
+                    toggleThread(thread.threadId);
+                  }}
+                  className="bg-white px-5 py-5 hover:bg-slate-50 active:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  <div className="flex gap-4">
+                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold shadow-md bg-gradient-to-br from-blue-500 to-blue-600 flex-shrink-0">
+                      {latestEmail.sender_name?.[0]?.toUpperCase() || (
+                        <User size={18} />
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <h3 className="font-bold text-sm text-slate-900 truncate">
+                          {latestEmail.sender_name || latestEmail.sender_email}
+                        </h3>
+                        <span className="text-xs text-slate-400 ml-2 flex-shrink-0">
+                          {formatDate(latestEmail.received_at)}
+                        </span>
+                      </div>
+
+                      <p className="text-sm text-slate-600 truncate mb-2">
+                        {latestEmail.subject || "(No Subject)"}
+                      </p>
+
+                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-2">
+                        {latestEmail.body
+                          ?.substring(0, 100)
+                          .replace(/\n/g, " ") || ""}
+                      </p>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {renderCategoryBadge(
+                          latestEmail.category as string,
+                          latestEmail.custom_category
+                        )}
+                        {hasSession && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-100">
+                            <Package size={9} />#{hasSession}
+                          </span>
+                        )}
+                        {thread.emails.length > 1 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200">
+                            <MessageSquare size={9} />
+                            {thread.emails.length}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      <div className="bg-white border-t border-slate-200 px-5 py-4 flex items-center justify-between shadow-lg">
         <button
           onClick={() => setPage((p: number) => Math.max(1, p - 1))}
           disabled={page === 1}
-          className="flex-1 px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-600 shadow-sm disabled:opacity-50 active:bg-slate-50 transition-colors"
+          className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors"
         >
           Previous
         </button>
-        <div className="flex items-center justify-center px-4 font-bold text-slate-500 text-sm bg-white rounded-xl border border-slate-200 shadow-sm min-w-[50px]">
-          {page}
-        </div>
+        <span className="text-sm font-bold text-slate-600">Page {page}</span>
         <button
           onClick={() => setPage((p: number) => p + 1)}
-          className="flex-1 px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-600 shadow-sm active:bg-slate-50 transition-colors"
+          className="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm font-medium transition-colors"
         >
           Next
         </button>

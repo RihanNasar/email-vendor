@@ -4,6 +4,7 @@ import email
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.utils import parsedate_to_datetime, make_msgid
+from email.header import decode_header
 from typing import List, Dict, Optional, Set
 from datetime import datetime
 import re
@@ -79,6 +80,21 @@ class SMTPService:
             except:
                 pass
             self.smtp_connection = None
+    
+    def _decode_mime_header(self, header_value: str) -> str:
+        """Decode MIME encoded email headers (e.g., subjects with UTF-8 encoding)"""
+        if not header_value:
+            return ''
+        
+        decoded_parts = []
+        for part, encoding in decode_header(header_value):
+            if isinstance(part, bytes):
+                # Decode bytes to string using the specified encoding or utf-8 as fallback
+                decoded_parts.append(part.decode(encoding or 'utf-8', errors='ignore'))
+            else:
+                decoded_parts.append(part)
+        
+        return ''.join(decoded_parts)
     
     def get_unread_messages(self, max_results: int = 10, folder: str = "INBOX") -> List[Dict]:
         """
@@ -234,7 +250,7 @@ class SMTPService:
         
         match = re.match(r'(.+?)\s*<(.+?)>', sender)
         if match:
-            sender_name = match.group(1).strip('"')
+            sender_name = self._decode_mime_header(match.group(1).strip('"'))
             sender_email = match.group(2)
         
         # Get date
@@ -244,8 +260,8 @@ class SMTPService:
         except:
             received_at = datetime.now()
         
-        # Get subject
-        subject = email_message.get('Subject', '')
+        # Get subject and decode MIME encoding
+        subject = self._decode_mime_header(email_message.get('Subject', ''))
         
         # Get body (both plain and HTML)
         body_data = self._get_email_body(email_message)

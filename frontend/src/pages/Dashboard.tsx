@@ -160,8 +160,6 @@ const Dashboard: React.FC = () => {
     return `${Math.floor(hours / 24)}d ago`;
   };
 
-
-
   // --- Loading View ---
   if (loading) {
     return (
@@ -213,7 +211,7 @@ const Dashboard: React.FC = () => {
             title="Total Emails"
             value={stats.total_emails.toLocaleString()}
             icon={Mail}
-            colorClass="bg-indigo-600 text-indigo-600"
+            colorClass="bg-blue-600 text-blue-600"
             trend="Inbound"
           />
           <MetricCard
@@ -301,7 +299,7 @@ const Dashboard: React.FC = () => {
                         colorClass={
                           email.is_shipping_request
                             ? "bg-blue-600"
-                            : "bg-indigo-500"
+                            : "bg-blue-500"
                         }
                       />
                     ))}
@@ -373,7 +371,7 @@ const Dashboard: React.FC = () => {
                 title="Inbox"
                 subtitle="View Emails"
                 icon={Mail}
-                color="bg-indigo-500"
+                color="bg-blue-500"
                 onClick={() => navigate("/emails")}
               />
               <ActionTile

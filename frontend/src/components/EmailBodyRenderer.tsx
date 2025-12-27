@@ -19,9 +19,12 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
 }) => {
   // Sanitize HTML content
   const sanitizedHtml = useMemo(() => {
-    if (!bodyHtml) return null;
+    // Use bodyHtml if available, otherwise check if body contains HTML
+    const htmlContent = bodyHtml || (body && body.includes('<') ? body : null);
+    
+    if (!htmlContent) return null;
 
-    return DOMPurify.sanitize(bodyHtml, {
+    return DOMPurify.sanitize(htmlContent, {
       ALLOWED_TAGS: [
         "p",
         "br",
@@ -71,10 +74,10 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
       ALLOWED_URI_REGEXP:
         /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|data):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
     });
-  }, [bodyHtml]);
+  }, [bodyHtml, body]);
 
-  // If no HTML content, render plain text only
-  if (!bodyHtml) {
+  // If no HTML content (and body doesn't contain HTML), render plain text only
+  if (!sanitizedHtml) {
     return (
       <div
         className={`text-sm text-slate-700 whitespace-pre-wrap leading-relaxed font-sans ${className}`}

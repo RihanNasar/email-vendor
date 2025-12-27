@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { sessionsApi, vendorsApi } from "../services/api";
 import type { ShipmentSession, Vendor } from "../types";
+import EmailBodyRenderer from "../components/EmailBodyRenderer";
 
 // ==========================================
 // 1. SUB-COMPONENT: CLEAN PAGINATION
@@ -144,6 +145,12 @@ const Sessions: React.FC = () => {
   const [selectedVendor, setSelectedVendor] = useState<string>("");
   const [assigning, setAssigning] = useState(false);
   const [viewSession, setViewSession] = useState<ShipmentSession | null>(null);
+  
+  // --- Edit Modal State ---
+  const [editSession, setEditSession] = useState<ShipmentSession | null>(null);
+  const [editForm, setEditForm] = useState<Partial<ShipmentSession>>({});
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [shouldRenotifyVendor, setShouldRenotifyVendor] = useState(false);
 
   // --- Data Loading ---
   const loadData = async () => {
@@ -202,6 +209,67 @@ const Sessions: React.FC = () => {
       alert("Failed to assign vendor");
     } finally {
       setAssigning(false);
+    }
+  };
+
+  // Handle Edit Session
+  const handleEditSession = (session: ShipmentSession) => {
+    setEditSession(session);
+    setShouldRenotifyVendor(false);
+    setEditForm({
+      sender_name: session.sender_name,
+      recipient_name: session.recipient_name,
+      sender_city: session.sender_city,
+      recipient_city: session.recipient_city,
+      sender_country: session.sender_country,
+      recipient_country: session.recipient_country,
+      sender_address: session.sender_address,
+      recipient_address: session.recipient_address,
+      package_description: session.package_description,
+      package_weight: session.package_weight,
+      service_type: session.service_type,
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editSession) return;
+    
+    try {
+      setIsSavingEdit(true);
+      
+      // Check if critical fields changed
+      const criticalFieldsChanged = 
+        editForm.package_description !== editSession.package_description ||
+        editForm.sender_city !== editSession.sender_city ||
+        editForm.recipient_city !== editSession.recipient_city;
+      
+      // If critical fields changed and vendor already replied, clear the reply
+      const updatePayload = { ...editForm };
+      if (criticalFieldsChanged && editSession.vendor_replied_at) {
+        updatePayload.vendor_replied_at = null as any;
+        updatePayload.vendor_reply_content = null as any;
+      }
+      
+      await sessionsApi.update(editSession.id, updatePayload);
+      
+      // Re-notify vendor if requested and vendor is assigned
+      if (shouldRenotifyVendor && editSession.vendor_id) {
+        try {
+          await sessionsApi.assignVendor(editSession.id, editSession.vendor_id);
+        } catch (error) {
+          console.error("Failed to re-notify vendor:", error);
+        }
+      }
+      
+      await loadData();
+      setEditSession(null);
+      setEditForm({});
+      setShouldRenotifyVendor(false);
+    } catch (error) {
+      console.error("Failed to update session:", error);
+      alert("Failed to update session");
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -475,6 +543,16 @@ const Sessions: React.FC = () => {
                       >
                         <ArrowRight className="w-4 h-4" />
                       </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditSession(session);
+                        }}
+                        className="p-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors shadow-sm shrink-0"
+                        title="Edit Shipment"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 
@@ -497,7 +575,7 @@ const Sessions: React.FC = () => {
                         </div>
                         {session.vendor_replied_at && (
                           <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-md border border-blue-100">
-                            Quote Received
+                            Vendor Message Received
                           </span>
                         )}
                       </div>
@@ -637,12 +715,38 @@ const Sessions: React.FC = () => {
                     "No specific details provided."}
                 </div>
               </div>
+
+              {/* Vendor Reply Section */}
+              {viewSession.vendor_reply_content && (
+                <div className="border-t border-gray-100 pt-6 mt-2">
+                  <h4 className="text-xs font-bold text-gray-900 mb-3 flex items-center gap-2 uppercase tracking-wide">
+                    <CheckCircle className="w-4 h-4 text-blue-600" /> Vendor Reply
+                  </h4>
+                  <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 text-sm text-gray-700 leading-relaxed">
+                    <EmailBodyRenderer body={viewSession.vendor_reply_content} />
+                  </div>
+                  {viewSession.vendor_replied_at && (
+                    <p className="text-xs text-gray-500 mt-2">
+                      Received: {new Date(viewSession.vendor_replied_at).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+            <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-between gap-3">
+              <button
+                onClick={() => {
+                  handleEditSession(viewSession);
+                  setViewSession(null);
+                }}
+                className="px-6 py-3 bg-gray-900 text-white font-bold rounded-xl hover:bg-gray-800 transition-all shadow-sm active:scale-[0.98]"
+              >
+                Edit Shipment
+              </button>
               <button
                 onClick={() => setViewSession(null)}
-                className="w-full sm:w-auto px-6 py-3 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-100 transition-all shadow-sm active:scale-[0.98]"
+                className="px-6 py-3 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl hover:bg-gray-100 transition-all shadow-sm active:scale-[0.98]"
               >
                 Close
               </button>
@@ -729,6 +833,267 @@ const Sessions: React.FC = () => {
                   <RefreshCw className="w-4 h-4 animate-spin" />
                 ) : (
                   "Confirm Assignment"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- Edit Session Modal --- */}
+      {editSession && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-gray-900/60 backdrop-blur-sm transition-opacity"
+            onClick={() => setEditSession(null)}
+          />
+
+          <div className="relative w-full sm:max-w-2xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 sticky top-0 z-10">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Edit Shipment Details
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Shipment #{editSession.id}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditSession(null)}
+                className="text-gray-400 hover:text-gray-900 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Warning Banner for Assigned Shipments */}
+              {editSession.vendor_id && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <h4 className="text-sm font-bold text-amber-900 mb-1">
+                        Shipment Already Assigned
+                      </h4>
+                      <p className="text-xs text-amber-700 leading-relaxed mb-3">
+                        This shipment is assigned to <strong>{getVendorName(editSession.vendor_id)}</strong>.
+                        {editSession.vendor_replied_at && " The vendor has already replied with a quote."}
+                        {" "}If you make significant changes, the vendor may need to be re-notified.
+                      </p>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={shouldRenotifyVendor}
+                          onChange={(e) => setShouldRenotifyVendor(e.target.checked)}
+                          className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                        />
+                        <span className="text-xs font-semibold text-amber-900">
+                          Re-notify vendor about changes
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Sender Information */}
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <User className="w-4 h-4 text-gray-400" />
+                  Sender Information
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Name
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.sender_name || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, sender_name: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.sender_city || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, sender_city: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.sender_country || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, sender_country: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Address
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.sender_address || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, sender_address: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Recipient Information */}
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <User className="w-4 h-4 text-gray-400" />
+                  Recipient Information
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Name
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.recipient_name || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, recipient_name: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      City
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.recipient_city || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, recipient_city: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.recipient_country || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, recipient_country: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Address
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.recipient_address || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, recipient_address: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Package Information */}
+              <div>
+                <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <Box className="w-4 h-4 text-gray-400" />
+                  Package Information
+                </h4>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Description
+                    </label>
+                    <textarea
+                      value={editForm.package_description || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, package_description: e.target.value })
+                      }
+                      rows={3}
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all resize-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-600 mb-1">
+                        Weight
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.package_weight || ""}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, package_weight: e.target.value })
+                        }
+                        placeholder="e.g. 50kg"
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-600 mb-1">
+                        Service Type
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.service_type || ""}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, service_type: e.target.value })
+                        }
+                        placeholder="e.g. Express"
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 flex flex-col sm:flex-row gap-3 bg-gray-50/50">
+              <button
+                onClick={() => setEditSession(null)}
+                className="order-2 sm:order-1 w-full sm:w-auto px-5 py-3 text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors active:scale-[0.98]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveEdit}
+                disabled={isSavingEdit}
+                className="order-1 sm:order-2 w-full sm:w-auto px-5 py-3 text-sm font-bold text-white bg-gray-900 rounded-xl hover:bg-gray-800 disabled:opacity-50 transition-all shadow-sm active:scale-[0.98] flex justify-center items-center gap-2"
+              >
+                {isSavingEdit ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Changes"
                 )}
               </button>
             </div>

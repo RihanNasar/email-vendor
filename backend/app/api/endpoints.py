@@ -279,6 +279,93 @@ async def reply_to_email(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/emails/{email_id}/generate-reply")
+async def generate_ai_reply(
+    email_id: int,
+    request_data: dict = Body(...),
+    email_service: EmailService = Depends(get_email_service)
+):
+    """
+    Generate an AI-powered contextual reply based on email thread history.
+    Uses OpenAI GPT-4o to generate intelligent, context-aware responses.
+    """
+    from langchain_openai import ChatOpenAI
+    from langchain_core.messages import SystemMessage, HumanMessage
+    
+    email = email_service.get_email_by_id(email_id)
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+    
+    try:
+        # Get thread context from request
+        thread_context = request_data.get('thread_context', [])
+        
+        # Build conversation history for AI
+        conversation = "Email Thread History:\n\n"
+        for msg in thread_context:
+            sender = msg.get('sender', 'Unknown')
+            body = msg.get('body', '')
+            is_reply = msg.get('is_reply', False)
+            
+            if is_reply:
+                conversation += f"[Our Reply] You: {body}\n\n"
+            else:
+                conversation += f"[Customer] {sender}: {body}\n\n"
+        
+        # Initialize OpenAI client
+        if not settings.openai_api_key:
+            raise HTTPException(status_code=500, detail="OpenAI API key not configured")
+        
+        llm = ChatOpenAI(
+            model="gpt-4o",
+            temperature=0.7,
+            api_key=settings.openai_api_key
+        )
+        
+        # Get personal info from config
+        user_name = settings.user_name or "Support Team"
+        position = settings.user_position or "Customer Support"
+        company = settings.company_name or "our company"
+        
+        # Generate reply using OpenAI GPT-4o
+        system_prompt = f"""You are {user_name}, a {position} at {company}. You're helping customers with their logistics and shipping needs.
+
+Your personality:
+- Warm, friendly, and approachable - like talking to a helpful friend
+- Casual but professional - use conversational language
+- Sweet and caring - show genuine interest in helping
+- Use emojis occasionally to add warmth (😊, 👍, 📦, ✨)
+- Keep it brief and to the point
+- Sign off with your name
+
+Your approach:
+- Greet warmly and acknowledge their request
+- If they're asking about shipping, show enthusiasm about helping
+- For pricing questions, let them know you'll get them a great quote soon
+- Be encouraging and positive
+- Make them feel valued and taken care of
+
+Generate a casual, sweet reply that feels personal and caring."""
+
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=f"{conversation}\n\nPlease write a sweet, casual reply to help this customer. Make it warm and personal, like you're chatting with a friend who needs help with their shipment.")
+        ]
+        
+        response = llm.invoke(messages)
+        generated_text = response.content.strip()
+
+        
+        return {
+            "success": True,
+            "generated_reply": generated_text
+        }
+        
+    except Exception as e:
+        print(f"[ERROR] Failed to generate AI reply: {str(e)}", flush=True)
+        raise HTTPException(status_code=500, detail=f"Failed to generate reply: {str(e)}")
+
+
 @router.post("/emails/{email_id}/extract-shipment-info")
 async def extract_shipment_info_from_thread(
     email_id: int,
@@ -461,6 +548,30 @@ async def get_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     
+    return session
+
+
+@router.put("/sessions/{session_id}", response_model=ShipmentSessionResponse)
+async def update_session(
+    session_id: int,
+    update_data: ShipmentSessionCreate,
+    db: Session = Depends(get_db)
+):
+    """Update session details"""
+    session = db.query(ShipmentSession).filter(ShipmentSession.id == session_id).first()
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Update fields
+    update_dict = update_data.dict(exclude_unset=True)
+    for field, value in update_dict.items():
+        if hasattr(session, field):
+            setattr(session, field, value)
+    
+    session.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(session)
     return session
 
 
