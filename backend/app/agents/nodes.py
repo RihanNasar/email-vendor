@@ -312,9 +312,9 @@ class InformationExtractionNode:
     """Node for extracting shipment information from email"""
     
     def __init__(self):
-        # Using gpt-4o is recommended for complex forwarded threads
+        # Using gpt-4o-mini for processing forwarded threads
         self.llm = ChatOpenAI(
-            model="gpt-4o", 
+            model="gpt-4o-mini", 
             temperature=0,
             api_key=settings.openai_api_key
         )

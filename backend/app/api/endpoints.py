@@ -317,7 +317,7 @@ async def generate_ai_reply(
             raise HTTPException(status_code=500, detail="OpenAI API key not configured")
         
         llm = ChatOpenAI(
-            model="gpt-4o",
+            model="gpt-4o-mini",
             temperature=0.7,
             api_key=settings.openai_api_key
         )
