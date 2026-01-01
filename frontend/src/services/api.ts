@@ -9,7 +9,7 @@ import type {
 } from "../types";
 
 const API_BASE_URL =
-  "https://emailvendor-backend-ev.whitestone-5ed98667.eastus.azurecontainerapps.io/api/v1";
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -17,6 +17,56 @@ const api = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+// Add token to requests if available
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("auth_token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Handle 401 errors (unauthorized)
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Clear token and redirect to login
+      localStorage.removeItem("auth_token");
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  }
+);
+
+// ==========================================
+// AUTHENTICATION API
+// ==========================================
+export const authApi = {
+  login: (credentials: { username: string; password: string }) =>
+    api.post<{
+      access_token: string;
+      token_type: string;
+      expires_in: number;
+      user: { username: string; role: string };
+    }>("/auth/login", credentials),
+
+  getCurrentUser: () =>
+    api.get<{ username: string; role: string }>("/auth/me"),
+
+  changePassword: (data: {
+    current_password: string;
+    new_password: string;
+  }) => api.post<{ message: string }>("/auth/change-password", data),
+
+  logout: () => api.post<{ message: string }>("/auth/logout"),
+};
 
 // ==========================================
 // VENDORS API

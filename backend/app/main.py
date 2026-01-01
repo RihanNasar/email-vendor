@@ -7,6 +7,7 @@ import uvicorn
 from app.config import settings
 from app.models.database import init_db, SessionLocal
 from app.api.endpoints import router
+from app.api.auth import auth_router
 
 # --- 1. DEFINE THE BACKGROUND MONITOR ---
 async def run_email_monitor():
@@ -107,6 +108,7 @@ app.add_middleware(
 
 # --- 5. REGISTER ROUTES ---
 app.include_router(router, prefix="/api/v1", tags=["Email Agent"])
+app.include_router(auth_router, prefix="/api/v1", tags=["Authentication"])
 
 @app.get("/")
 async def root():

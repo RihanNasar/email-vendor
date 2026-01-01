@@ -11,7 +11,7 @@ class EmailStatus(str, enum.Enum):
     PROCESSING = "processing"
     COMPLETED = "completed"
     FAILED = "failed"
-    IGNORED = "IGNORED"
+    IGNORED = "ignored"
 
 
 class EmailCategory(str, enum.Enum):

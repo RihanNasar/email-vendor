@@ -35,7 +35,7 @@ class EmailStatusEnum(str, Enum):
     COMPLETED = "completed"
     UNPROCESSED = "unprocessed"
     FAILED = "failed"
-    IGNORED = "IGNORED"
+    IGNORED = "ignored"
 
 
 class VendorTypeEnum(str, Enum):

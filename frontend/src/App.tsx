@@ -5,6 +5,7 @@ import {
   Route,
   Link,
   useLocation,
+  Navigate,
 } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -18,8 +19,12 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AuthProvider } from "./contexts/AuthContext";
+import { useAuth } from "./hooks/useAuth";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 // --- Page Component Imports ---
 // Ensure these files exist in your project structure
@@ -31,6 +36,7 @@ import Analytics from "./pages/Analytics";
 import Config from "./pages/Config";
 import CategoryManagement from "./pages/CategoryManagement";
 import AIUsage from "./pages/AIUsage";
+import Login from "./pages/Login";
 
 // ==========================================
 // Main App Layout Structure
@@ -93,14 +99,72 @@ const App: React.FC = () => {
         <main className="flex-1 overflow-y-auto overflow-x-hidden bg-[#f8fafc] scroll-smooth p-0 no-scrollbar">
           <div className="h-full w-full">
             <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/sessions" element={<Sessions />} />
-              <Route path="/vendors" element={<Vendors />} />
-              <Route path="/emails" element={<Emails />} />
-              <Route path="/analytics" element={<Analytics />} />
-              <Route path="/usage" element={<AIUsage />} />
-              <Route path="/categories" element={<CategoryManagement />} />
-              <Route path="/config" element={<Config />} />
+              <Route path="/login" element={<Login />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/sessions"
+                element={
+                  <ProtectedRoute>
+                    <Sessions />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vendors"
+                element={
+                  <ProtectedRoute>
+                    <Vendors />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/emails"
+                element={
+                  <ProtectedRoute>
+                    <Emails />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/analytics"
+                element={
+                  <ProtectedRoute>
+                    <Analytics />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/usage"
+                element={
+                  <ProtectedRoute>
+                    <AIUsage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/categories"
+                element={
+                  <ProtectedRoute>
+                    <CategoryManagement />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/config"
+                element={
+                  <ProtectedRoute>
+                    <Config />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
         </main>
@@ -126,6 +190,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   setCollapsed,
 }) => {
   const location = useLocation();
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    // Navigation will be handled by AuthContext
+  };
 
   // Navigation Items
   const navItems = [
@@ -249,6 +319,37 @@ const Sidebar: React.FC<SidebarProps> = ({
           );
         })}
       </div>
+
+      {/* --- Logout Button --- */}
+      <div className="px-3 py-4 border-t border-slate-100">
+        <button
+          onClick={handleLogout}
+          className={cn(
+            "group relative flex items-center w-full rounded-2xl font-medium transition-all duration-300 ease-out text-slate-500 hover:bg-red-50 hover:text-red-600 hover:translate-x-1",
+            collapsed ? "justify-center py-3.5 px-2" : "py-3 px-3.5"
+          )}
+        >
+          <LogOut
+            size={20}
+            className="transition-all duration-300 flex-shrink-0 text-slate-400 group-hover:text-red-600"
+            strokeWidth={2}
+          />
+          <span
+            className={cn(
+              "ml-3 text-sm transition-all duration-500 origin-left whitespace-nowrap overflow-hidden",
+              collapsed ? "w-0 opacity-0 hidden" : "w-auto opacity-100 block"
+            )}
+          >
+            Logout
+          </span>
+          {collapsed && (
+            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-4 px-3 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap z-50 shadow-xl translate-x-2 group-hover:translate-x-0">
+              Logout
+              <div className="absolute left-0 top-1/2 -translate-y-1/2 -ml-1 w-2 h-2 bg-slate-900 rotate-45"></div>
+            </div>
+          )}
+        </button>
+      </div>
     </aside>
   );
 };
@@ -318,9 +419,36 @@ const TopNav: React.FC<TopNavProps> = ({ setSidebarOpen }) => {
 // Root Wrapper
 // ==========================================
 
+// Login Route Wrapper to redirect authenticated users
+const LoginRoute: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-50">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-600 font-poppins">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/config" replace />;
+  }
+
+  return <Login />;
+};
+
 const WrappedApp = () => (
   <Router>
-    <App />
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginRoute />} />
+        <Route path="*" element={<App />} />
+      </Routes>
+    </AuthProvider>
   </Router>
 );
 
