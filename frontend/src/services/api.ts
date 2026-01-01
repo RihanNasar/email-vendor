@@ -9,7 +9,7 @@ import type {
 } from "../types";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
+  "https://emailvendor-backend-ev.whitestone-5ed98667.eastus.azurecontainerapps.io/api/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -57,13 +57,10 @@ export const authApi = {
       user: { username: string; role: string };
     }>("/auth/login", credentials),
 
-  getCurrentUser: () =>
-    api.get<{ username: string; role: string }>("/auth/me"),
+  getCurrentUser: () => api.get<{ username: string; role: string }>("/auth/me"),
 
-  changePassword: (data: {
-    current_password: string;
-    new_password: string;
-  }) => api.post<{ message: string }>("/auth/change-password", data),
+  changePassword: (data: { current_password: string; new_password: string }) =>
+    api.post<{ message: string }>("/auth/change-password", data),
 
   logout: () => api.post<{ message: string }>("/auth/logout"),
 };
