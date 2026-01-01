@@ -117,11 +117,11 @@ const Login: React.FC = () => {
                 </div>
                 <input
                   type="text"
-                  name="username"
                   placeholder="Enter username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   required
+                  autoComplete="username"
                   className="w-full bg-slate-50 text-sm font-medium text-slate-900 placeholder:text-slate-400 pl-11 pr-4 py-3.5 rounded-xl border border-transparent focus:bg-white focus:border-blue-100 focus:ring-4 focus:ring-blue-50/50 outline-none transition-all"
                 />
               </div>
@@ -141,11 +141,11 @@ const Login: React.FC = () => {
                 </div>
                 <input
                   type={showPassword ? "text" : "password"}
-                  name="password"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  autoComplete="current-password"
                   className="w-full bg-slate-50 text-sm font-medium text-slate-900 placeholder:text-slate-400 pl-11 pr-12 py-3.5 rounded-xl border border-transparent focus:bg-white focus:border-blue-100 focus:ring-4 focus:ring-blue-50/50 outline-none transition-all"
                 />
                 <button
