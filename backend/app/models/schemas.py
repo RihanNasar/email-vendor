@@ -89,6 +89,13 @@ class ExtractedShipmentInfo(BaseModel):
     service_type: Optional[str] = Field(None, description="Requested service (Door to Door, Port to Port, Air, Sea)")
     pickup_date: Optional[str] = Field(None, description="Requested pickup date")
     delivery_date: Optional[str] = Field(None, description="Requested delivery date")
+    
+    # Shipment References - for linking follow-up emails
+    hs_code: Optional[str] = Field(None, description="Harmonized System code (e.g., 1234.56.78)")
+    tracking_number: Optional[str] = Field(None, description="Tracking or AWB number")
+    booking_number: Optional[str] = Field(None, description="Booking reference number")
+    reference_number: Optional[str] = Field(None, description="General reference or order ID")
+    bill_of_lading: Optional[str] = Field(None, description="Bill of lading number")
 
 
 class MissingInfoResponse(BaseModel):
@@ -121,6 +128,8 @@ class EmailReplySchema(BaseModel):
     id: int
     body: str
     sent_at: datetime
+    attachment_count: int = 0
+    attachment_info: Optional[Dict[str, Any]] = None
     
     @field_serializer('id', when_used='json')
     def serialize_id(self, value: int) -> str:
@@ -148,6 +157,8 @@ class EmailResponse(EmailBase):
     missing_information: Optional[List[str]] = None
     extracted_data: Optional[Dict[str, Any]] = None
     session_id: Optional[int] = None
+    attachment_count: int = 0  # Number of attachments
+    attachment_info: Optional[Dict[str, Any]] = None  # Attachment metadata
     
     # --- The critical field for chat history ---
     responses: List[EmailReplySchema] = []

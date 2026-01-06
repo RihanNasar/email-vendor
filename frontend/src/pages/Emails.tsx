@@ -6,16 +6,12 @@ import React, {
   useCallback,
 } from "react";
 import {
-  
   Search,
   CheckCircle2,
-  
   Truck,
- 
   X,
   FileText,
   Filter,
-  
   HelpCircle,
   AlertCircle,
 } from "lucide-react";
@@ -186,6 +182,8 @@ const Emails: React.FC = () => {
             created_at: response.sent_at,
             updated_at: response.sent_at,
             is_reply: true,
+            attachment_count: response.attachment_count,
+            attachment_info: response.attachment_info,
             responses: [],
             __originalEmailId: email.id,
           } as any;
@@ -243,7 +241,7 @@ const Emails: React.FC = () => {
   // 4. ACTION HANDLERS
   // ==========================================
 
-  const handleSendReply = async (latestEmail: Email, content: string) => {
+  const handleSendReply = async (latestEmail: Email, content: string, files?: File[]) => {
     if (!content.trim()) return;
 
     try {
@@ -252,7 +250,14 @@ const Emails: React.FC = () => {
       const rootEmailId =
         (latestEmail as any).__originalEmailId || latestEmail.id;
 
-      await emailsApi.reply(rootEmailId, content.trim());
+      // Use appropriate API based on whether files are attached
+      if (files && files.length > 0) {
+        await emailsApi.replyWithAttachments(rootEmailId, content.trim(), files);
+        console.log(`Sent reply with ${files.length} attachment(s)`);
+      } else {
+        await emailsApi.reply(rootEmailId, content.trim());
+      }
+
       await loadEmails(); // Refresh UI
     } catch (error) {
       console.error("Failed to send reply:", error);
@@ -595,9 +600,9 @@ const Emails: React.FC = () => {
           <div className="flex-1 min-w-0 bg-white flex flex-col relative z-0">
             <ChatWindow
               thread={selectedThread}
-              onReply={async (text) => {
+              onReply={async (text, files) => {
                 if (selectedThread) {
-                  await handleSendReply(selectedThread.latestEmail, text);
+                  await handleSendReply(selectedThread.latestEmail, text, files);
                 }
               }}
               onOpenSessionModal={openSessionModal}

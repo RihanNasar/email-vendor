@@ -111,6 +111,14 @@ export interface EmailReply {
   id: string; // IDs are serialized as strings in JSON
   body: string;
   sent_at: string;
+  attachment_count?: number;
+  attachment_info?: {
+    files: Array<{
+      filename: string;
+      size: number;
+      content_type?: string;
+    }>;
+  };
 }
 
 export interface Email {
@@ -144,6 +152,16 @@ export interface Email {
   // Threading Metadata
   is_forwarded?: boolean;
   is_reply?: boolean; // Used for UI styling (Blue bubble vs Gray bubble)
+
+  // Attachments
+  attachment_count?: number;
+  attachment_info?: {
+    files: Array<{
+      filename: string;
+      size: number;
+      content_type?: string;
+    }>;
+  };
 
   // Nested Replies (Critical for Chat History persistence)
   responses?: EmailReply[];

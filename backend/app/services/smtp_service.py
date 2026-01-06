@@ -3,11 +3,14 @@ import smtplib
 import email
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 from email.utils import parsedate_to_datetime, make_msgid
 from email.header import decode_header
 from typing import List, Dict, Optional, Set
-from datetime import datetime
+from datetime import datetime, timezone
 import re
+import time
 import html2text
 from app.config import settings
 
@@ -253,12 +256,17 @@ class SMTPService:
             sender_name = self._decode_mime_header(match.group(1).strip('"'))
             sender_email = match.group(2)
         
-        # Get date
+        # Get date and convert to UTC to ensure consistent timestamps
         date_str = email_message.get('Date', '')
         try:
             received_at = parsedate_to_datetime(date_str)
-        except:
-            received_at = datetime.now()
+            # Convert to UTC if timezone-aware, otherwise assume UTC
+            if received_at.tzinfo is not None:
+                received_at = received_at.astimezone(timezone.utc).replace(tzinfo=None)
+            # If no timezone info, assume it's already local/UTC (naive datetime)
+        except Exception as e:
+            print(f"[SMTP SERVICE] Failed to parse date '{date_str}': {e}", flush=True)
+            received_at = datetime.utcnow()
         
         # Get subject and decode MIME encoding
         subject = self._decode_mime_header(email_message.get('Subject', ''))
@@ -285,6 +293,10 @@ class SMTPService:
         print(f"[EMAIL PARSE] Related Message IDs: {related_message_ids}", flush=True)
         print(f"[EMAIL PARSE] Is Shipping Related: {is_shipping_related}", flush=True)
         
+        # Log attachments if present
+        if body_data.get('attachments'):
+            print(f"[EMAIL PARSE] Attachments: {len(body_data['attachments'])} file(s)", flush=True)
+        
         return {
             'id': message_id,
             'thread_id': thread_id,
@@ -298,7 +310,8 @@ class SMTPService:
             'related_message_ids': list(related_message_ids),  # All message IDs found in content
             'is_shipping_related': is_shipping_related,  # Content-based shipping detection
             'is_forwarded': subject.lower().startswith(('fwd:', 'fw:')),
-            'is_reply': subject.lower().startswith('re:')
+            'is_reply': subject.lower().startswith('re:'),
+            'attachments': body_data.get('attachments', [])  # Include extracted attachments
         }
     
     def _get_email_body(self, email_message) -> Dict[str, str]:
@@ -307,13 +320,39 @@ class SMTPService:
         
         body_plain = ''
         body_html = ''
+        attachments = []
         
         if email_message.is_multipart():
             for part in email_message.walk():
                 content_type = part.get_content_type()
                 content_disposition = str(part.get('Content-Disposition', ''))
                 
-                if 'attachment' in content_disposition:
+                # Extract attachments and inline files (images)
+                # Check for both 'attachment' and 'inline' dispositions, or if it's an image/document type
+                is_attachment = 'attachment' in content_disposition or 'inline' in content_disposition
+                is_file_type = content_type.startswith(('image/', 'application/', 'text/csv'))
+                
+                if is_attachment or (is_file_type and content_type not in ['text/plain', 'text/html']):
+                    filename = part.get_filename()
+                    
+                    # If no filename but it's an image, generate one
+                    if not filename and content_type.startswith('image/'):
+                        ext = content_type.split('/')[-1]
+                        filename = f"image.{ext}"
+                    
+                    if filename:
+                        try:
+                            payload = part.get_payload(decode=True)
+                            if payload:
+                                attachments.append({
+                                    'filename': filename,
+                                    'content_type': content_type,
+                                    'data': payload,
+                                    'size': len(payload)
+                                })
+                                print(f"[SMTP] Extracted attachment: {filename} ({content_type}, {len(payload)} bytes)", flush=True)
+                        except Exception as e:
+                            print(f"[SMTP] Error extracting attachment {filename}: {e}", flush=True)
                     continue
                 
                 if content_type == 'text/plain' and not body_plain:
@@ -342,7 +381,8 @@ class SMTPService:
             
         return {
             'plain': body_plain,
-            'html': body_html
+            'html': body_html,
+            'attachments': attachments
         }
     
     def send_email(
@@ -354,7 +394,7 @@ class SMTPService:
         cc: Optional[List[str]] = None,
         bcc: Optional[List[str]] = None
     ) -> bool:
-        """Send an email via SMTP"""
+        """Send an email via SMTP and save to Sent folder"""
         if not self.smtp_connection:
             if not self.connect_smtp():
                 return False
@@ -364,6 +404,12 @@ class SMTPService:
             message['From'] = settings.email_address  # Use dynamic setting
             message['To'] = to_email
             message['Subject'] = subject
+            message['Date'] = email.utils.formatdate(localtime=True)
+            
+            # Generate a unique Message-ID for tracking
+            domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
+            message_id = make_msgid(domain=domain)
+            message['Message-ID'] = message_id
             
             if cc:
                 message['Cc'] = ', '.join(cc)
@@ -384,6 +430,10 @@ class SMTPService:
                 recipients.extend(bcc)
             
             self.smtp_connection.sendmail(settings.email_address, recipients, message.as_string())
+            print(f"[SMTP] Email sent to {to_email} with Message-ID: {message_id}", flush=True)
+            
+            # Save to Sent folder via IMAP
+            self.save_to_sent_folder(message)
             
             return True
             
@@ -393,16 +443,92 @@ class SMTPService:
         finally:
             self.disconnect_smtp()
     
+    def save_to_sent_folder(self, message: MIMEMultipart, folder: str = "Sent") -> bool:
+        """Save a sent message to the Sent folder via IMAP"""
+        try:
+            # Try common Sent folder names (Gmail uses [Gmail]/Sent Mail)
+            sent_folder_names = ["[Gmail]/Sent Mail", "Sent", "Sent Items", "Sent Messages"]
+            
+            # Connect to IMAP if not already connected
+            if not self.imap_connection:
+                if not self.connect_imap():
+                    print("[IMAP] Failed to connect for saving to Sent folder", flush=True)
+                    return False
+            
+            # Try to append to each folder name until one works
+            for folder_name in sent_folder_names:
+                try:
+                    # Wrap folder name in quotes if it contains special chars
+                    # Gmail folders like [Gmail]/Sent Mail need quoting
+                    if '[' in folder_name or ' ' in folder_name:
+                        quoted_folder = f'"{folder_name}"'
+                    else:
+                        quoted_folder = folder_name
+                    
+                    print(f"[IMAP DEBUG] Attempting append to {quoted_folder} (server will set timestamp)", flush=True)
+                    
+                    status, response = self.imap_connection.append(
+                        quoted_folder,
+                        None,  # No flags
+                        None,  # Let server set timestamp
+                        message.as_bytes()
+                    )
+                    
+                    print(f"[IMAP DEBUG] Append result: status={status}, response={response}", flush=True)
+                    
+                    if status == 'OK':
+                        print(f"[IMAP] Successfully saved message to {folder_name}", flush=True)
+                        return True
+                    else:
+                        print(f"[IMAP] Failed to append to {folder_name}: {status}", flush=True)
+                        continue
+                        
+                except Exception as e:
+                    # This folder doesn't exist, try next one
+                    print(f"[IMAP] Folder {folder_name} not accessible: {e}", flush=True)
+                    continue
+            
+            # If we get here, none of the folders worked
+            # List available folders for debugging
+            try:
+                status, folders = self.imap_connection.list()
+                if status == 'OK':
+                    print(f"[IMAP] Available folders: {folders}", flush=True)
+            except:
+                pass
+            
+            print("[IMAP] Could not save to any Sent folder", flush=True)
+            return False
+                
+        except Exception as e:
+            print(f"[IMAP] Error saving to Sent folder: {str(e)}", flush=True)
+            import traceback
+            traceback.print_exc()
+            return False
+        finally:
+            self.disconnect_imap()
+    
     def send_reply(
         self,
         to_email: str,
         subject: str,
         body: str,
         html: bool = False,
+        plain_text: Optional[str] = None,
         in_reply_to: Optional[str] = None,
         references: Optional[str] = None
     ) -> Optional[str]:
-        """Send a reply email"""
+        """Send a reply email with proper threading and save to Sent folder
+        
+        Args:
+            to_email: Recipient email address
+            subject: Email subject
+            body: Email body (HTML if html=True, otherwise plain text)
+            html: If True, body is HTML and plain_text should be provided for fallback
+            plain_text: Plain text version for email clients that don't support HTML
+            in_reply_to: Message-ID this is replying to
+            references: Thread references
+        """
         if not self.smtp_connection:
             if not self.connect_smtp():
                 return None
@@ -420,27 +546,165 @@ class SMTPService:
             domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
             message_id = make_msgid(domain=domain)
             message['Message-ID'] = message_id
+            message['Date'] = email.utils.formatdate(localtime=True)
             
+            # Set threading headers for proper email conversation threading
             if in_reply_to:
                 message['In-Reply-To'] = in_reply_to
-            if references:
-                message['References'] = references
-            elif in_reply_to:
-                message['References'] = in_reply_to
+                # Build References header to maintain thread continuity
+                if references:
+                    # If references already contains multiple message IDs, append the in_reply_to
+                    if in_reply_to not in references:
+                        message['References'] = f"{references} {in_reply_to}"
+                    else:
+                        message['References'] = references
+                else:
+                    # If no references, start with in_reply_to
+                    message['References'] = in_reply_to
             
-            if html:
-                part = MIMEText(body, 'html')
+            # For multipart/alternative, add plain text first, then HTML
+            # Email clients will display HTML if supported, fallback to plain text otherwise
+            if html and plain_text:
+                # Add plain text version first (fallback)
+                part_plain = MIMEText(plain_text, 'plain', 'utf-8')
+                message.attach(part_plain)
+                
+                # Add HTML version second (preferred)
+                part_html = MIMEText(body, 'html', 'utf-8')
+                message.attach(part_html)
+                
+                print(f"[SMTP] Sending multipart email (HTML + plain text fallback)", flush=True)
+            elif html:
+                # HTML only
+                part = MIMEText(body, 'html', 'utf-8')
+                message.attach(part)
+                print(f"[SMTP] Sending HTML email", flush=True)
             else:
-                part = MIMEText(body, 'plain')
+                # Plain text only
+                part = MIMEText(body, 'plain', 'utf-8')
+                message.attach(part)
+                print(f"[SMTP] Sending plain text email", flush=True)
             
-            message.attach(part)
-            
+            # Send via SMTP
             self.smtp_connection.sendmail(settings.email_address, [to_email], message.as_string())
+            print(f"[SMTP] Reply sent to {to_email} with Message-ID: {message_id}", flush=True)
+            
+            # Save to Sent folder via IMAP
+            self.save_to_sent_folder(message)
             
             return message_id
             
         except Exception as e:
             print(f"Error sending reply: {str(e)}")
+            return None
+        finally:
+            self.disconnect_smtp()
+    
+    def send_reply_with_attachments(
+        self,
+        to_email: str,
+        subject: str,
+        body: str,
+        attachments: Optional[List[Dict[str, any]]] = None,
+        html: bool = False,
+        plain_text: Optional[str] = None,
+        in_reply_to: Optional[str] = None,
+        references: Optional[str] = None
+    ) -> Optional[str]:
+        """Send a reply email with attachments and proper threading
+        
+        Args:
+            to_email: Recipient email address
+            subject: Email subject
+            body: Email body (HTML if html=True, otherwise plain text)
+            attachments: List of dicts with 'filename', 'data' (bytes), and 'content_type'
+            html: If True, body is HTML and plain_text should be provided for fallback
+            plain_text: Plain text version for email clients that don't support HTML
+            in_reply_to: Message-ID this is replying to
+            references: Thread references
+            
+        Returns:
+            Message-ID of sent email or None if failed
+        """
+        if not self.smtp_connection:
+            if not self.connect_smtp():
+                return None
+        
+        try:
+            if not subject.startswith('Re: '):
+                subject = f'Re: {subject}'
+            
+            # Create multipart message with mixed for attachments
+            message = MIMEMultipart('mixed')
+            message['From'] = settings.email_address
+            message['To'] = to_email
+            message['Subject'] = subject
+            
+            # Ensure domain exists for message ID
+            domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
+            message_id = make_msgid(domain=domain)
+            message['Message-ID'] = message_id
+            message['Date'] = email.utils.formatdate(localtime=True)
+            
+            # Set threading headers
+            if in_reply_to:
+                message['In-Reply-To'] = in_reply_to
+                if references:
+                    if in_reply_to not in references:
+                        message['References'] = f"{references} {in_reply_to}"
+                    else:
+                        message['References'] = references
+                else:
+                    message['References'] = in_reply_to
+            
+            # Create alternative part for text/HTML content
+            msg_alternative = MIMEMultipart('alternative')
+            message.attach(msg_alternative)
+            
+            # Add text and HTML parts
+            if html and plain_text:
+                part_plain = MIMEText(plain_text, 'plain', 'utf-8')
+                msg_alternative.attach(part_plain)
+                part_html = MIMEText(body, 'html', 'utf-8')
+                msg_alternative.attach(part_html)
+                print(f"[SMTP] Sending multipart email with attachments (HTML + plain text)", flush=True)
+            elif html:
+                part = MIMEText(body, 'html', 'utf-8')
+                msg_alternative.attach(part)
+                print(f"[SMTP] Sending HTML email with attachments", flush=True)
+            else:
+                part = MIMEText(body, 'plain', 'utf-8')
+                msg_alternative.attach(part)
+                print(f"[SMTP] Sending plain text email with attachments", flush=True)
+            
+            # Add attachments
+            if attachments:
+                for attachment in attachments:
+                    part = MIMEBase('application', 'octet-stream')
+                    part.set_payload(attachment['data'])
+                    encoders.encode_base64(part)
+                    part.add_header(
+                        'Content-Disposition',
+                        f'attachment; filename= {attachment["filename"]}'
+                    )
+                    if 'content_type' in attachment:
+                        part.replace_header('Content-Type', attachment['content_type'])
+                    message.attach(part)
+                    print(f"[SMTP] Added attachment: {attachment['filename']}", flush=True)
+            
+            # Send via SMTP
+            self.smtp_connection.sendmail(settings.email_address, [to_email], message.as_string())
+            print(f"[SMTP] Reply with {len(attachments or [])} attachment(s) sent to {to_email} with Message-ID: {message_id}", flush=True)
+            
+            # Save to Sent folder
+            self.save_to_sent_folder(message)
+            
+            return message_id
+            
+        except Exception as e:
+            print(f"Error sending reply with attachments: {str(e)}")
+            import traceback
+            traceback.print_exc()
             return None
         finally:
             self.disconnect_smtp()

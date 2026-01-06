@@ -25,8 +25,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy the requirements file first to leverage Docker cache
 COPY requirements.txt /app/
 
-# Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python dependencies with increased timeout
+RUN pip install --default-timeout=300 --no-cache-dir -r requirements.txt
 
 # Copy the application code
 # We copy the local 'app' folder into the container's '/app/app' folder

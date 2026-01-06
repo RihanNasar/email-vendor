@@ -88,3 +88,11 @@ uvicorn==0.24.0
 watchfiles==1.1.1
 websockets==15.0.1
 yarl==1.22.0
+
+# Document processing libraries for enhanced attachment processing
+PyPDF2==3.0.1           # PDF text extraction
+python-docx==1.1.0      # Word document processing
+openpyxl==3.1.2         # Excel file processing  
+pandas==2.1.4           # CSV and data analysis
+Pillow==10.2.0          # Image processing and PDF to image conversion
+pdf2image==1.17.0       # Convert PDF pages to images for Vision API

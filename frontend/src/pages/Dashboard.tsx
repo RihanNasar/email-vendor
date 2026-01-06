@@ -121,6 +121,7 @@ const Dashboard: React.FC = () => {
   const [recentSessions, setRecentSessions] = useState<ShipmentSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showActivityMenu, setShowActivityMenu] = useState(false);
 
   // --- Effects ---
   useEffect(() => {
@@ -251,9 +252,69 @@ const Dashboard: React.FC = () => {
                     Real-time system updates
                   </p>
                 </div>
-                <button className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600">
-                  <MoreHorizontal className="w-5 h-5" />
-                </button>
+                <div className="relative">
+                  <button
+                    onClick={() => setShowActivityMenu(!showActivityMenu)}
+                    className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+                  >
+                    <MoreHorizontal className="w-5 h-5" />
+                  </button>
+
+                  {/* Dropdown Menu */}
+                  {showActivityMenu && (
+                    <>
+                      {/* Backdrop to close menu */}
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setShowActivityMenu(false)}
+                      />
+
+                      {/* Menu */}
+                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-20">
+                        <button
+                          onClick={() => {
+                            loadDashboardData();
+                            setShowActivityMenu(false);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                          Refresh Activity
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigate("/analytics");
+                            setShowActivityMenu(false);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                        >
+                          <Activity className="w-4 h-4" />
+                          View All Activity
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigate("/sessions");
+                            setShowActivityMenu(false);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                        >
+                          <Package className="w-4 h-4" />
+                          View Shipments
+                        </button>
+                        <button
+                          onClick={() => {
+                            navigate("/emails");
+                            setShowActivityMenu(false);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                        >
+                          <Mail className="w-4 h-4" />
+                          View Emails
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -375,7 +436,7 @@ const Dashboard: React.FC = () => {
                 onClick={() => navigate("/emails")}
               />
               <ActionTile
-                title="Sessions"
+                title="Shipments"
                 subtitle="Manage Jobs"
                 icon={Package}
                 color="bg-blue-500"

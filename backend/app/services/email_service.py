@@ -20,6 +20,7 @@ from app.services.smtp_service import smtp_service
 from app.services.query_service import QueryService
 from app.agents.graph import email_agent, create_email_agent
 from app.config import settings
+from app.utils.email_formatter import text_to_html
 
 
 class EmailService:
@@ -198,12 +199,16 @@ class EmailService:
                 email.is_forwarded = msg_data.get('is_forwarded', False)
                 email.is_reply = msg_data.get('is_reply', False)
                 
-                # Process with agent
+                # Extract attachments from msg_data
+                attachments = msg_data.get('attachments', [])
+                
+                # Process with agent (now includes attachments)
                 self.process_email_with_agent(
                     email, 
                     thread_emails=thread_emails,
                     related_emails=related_emails,
-                    is_shipping_related=msg_data.get('is_shipping_related', False)
+                    is_shipping_related=msg_data.get('is_shipping_related', False),
+                    attachments=attachments if attachments else None
                 )
                 
                 processed_emails.append(email)
@@ -286,15 +291,39 @@ class EmailService:
         email: Email, 
         thread_emails: List[Email] = None,
         related_emails: List[Email] = None,
-        is_shipping_related: bool = False
+        is_shipping_related: bool = False,
+        attachments: List[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Process email using the LangGraph agent with thread context.
         Handles Routing: Shipping vs Query vs Spam.
+        Now includes attachment processing with GPT-4 Vision.
         """
         try:
             email.status = EmailStatus.PROCESSING
             self.db.commit()
+            
+            # Process attachments if present
+            attachment_data = None
+            if attachments:
+                from app.services.attachment_service import attachment_service
+                
+                print(f"[ATTACHMENT PROCESSING] Processing {len(attachments)} attachments for email {email.id}", flush=True)
+                attachment_results = attachment_service.process_multiple_attachments(
+                    attachments=attachments,
+                    context="shipment request"
+                )
+                
+                if attachment_results['processed_count'] > 0:
+                    attachment_data = attachment_results
+                    print(f"[ATTACHMENT PROCESSING] Successfully processed {attachment_results['processed_count']} attachments", flush=True)
+                    
+                    # Store attachment metadata in email
+                    email.attachment_count = len(attachments)
+                    email.attachment_info = {
+                        'files': [{'filename': att['filename'], 'size': att['size']} for att in attachments]
+                    }
+                    self.db.commit()
             
             # Fetch custom categories for classification
             custom_categories = self.db.query(CustomCategory).filter(
@@ -329,7 +358,7 @@ class EmailService:
             heuristic_shipping = self._is_shipping_heuristic(email.subject, email.body)
             final_is_shipping_related = is_shipping_related or heuristic_shipping
 
-            # Prepare email data for agent
+            # Prepare email data for agent (now includes attachment data)
             email_data = {
                 "email_id": email.id,
                 "message_id": email.message_id,
@@ -346,7 +375,8 @@ class EmailService:
                 "user_name": settings.user_name,
                 "user_position": settings.user_position,
                 "company_name": settings.company_name,
-                "db_session": self.db  # Pass DB session for AI usage tracking
+                "db_session": self.db,  # Pass DB session for AI usage tracking
+                "attachment_data": attachment_data  # Include processed attachment data
             }
             
             print(f"[AGENT PROCESSING] Email ID: {email.id}", flush=True)
@@ -416,7 +446,8 @@ class EmailService:
             
             # QUERY (general question - can have custom category)
             # Detect both explicit "query" category and question patterns in content
-            elif category_str == "query" or is_query_email(email.subject, email.body):
+            # BUT: Don't override AI if it explicitly said "spam" or detected automated emails as "other"
+            elif category_str == "query" or (is_query_email(email.subject, email.body) and category_str not in ["spam", "other"]):
                 email.category = EmailCategory.LOGISTICS_INQUIRY
                 email.is_shipping_request = False
                 email.status = EmailStatus.COMPLETED
@@ -519,14 +550,40 @@ class EmailService:
         print(f"[MERGE] Regex found: {list(simple_extracted.keys())}", flush=True)
         print(f"[MERGE] AI found: {list(agent_extracted.keys())}", flush=True)
         
-        # Check if there's already a shipment for this thread
-        existing_shipment = self.db.query(ShipmentSession).filter(
-            ShipmentSession.thread_id == email.thread_id
-        ).first()
+        # 4. FIND EXISTING SHIPMENT - Try multiple strategies
+        existing_shipment = self._find_related_shipment(email, merged_info)
+        
+        should_send_reply = True
         
         if existing_shipment:
             print(f"[SHIPMENT] Found existing shipment #{existing_shipment.id} for thread {email.thread_id}", flush=True)
             self._update_existing_shipment(existing_shipment, {"extracted_info": merged_info})
+            
+            # Check if we've already sent an acknowledgment to this thread
+            # Only send reply if:
+            # 1. Missing info was requested (response_type = "missing_info")
+            # 2. This is a new follow-up providing that info
+            existing_responses = self.db.query(EmailResponse).filter(
+                EmailResponse.email_id == existing_shipment.email_id
+            ).all()
+            
+            if existing_responses:
+                # Check if there's a confirmation response (initial acknowledgment)
+                has_confirmation = any(r.response_type == "confirmation" for r in existing_responses)
+                # Check if there's a missing_info request
+                has_missing_info_request = any(r.response_type == "missing_info" for r in existing_responses)
+                
+                if has_confirmation and not has_missing_info_request:
+                    # Already sent confirmation, this is a follow-up with more info
+                    # Don't send another auto-reply unless explicitly needed
+                    should_send_reply = False
+                    print(f"[AUTO-REPLY SKIP] Shipment #{existing_shipment.id} already acknowledged, skipping auto-reply for follow-up", flush=True)
+                elif has_missing_info_request:
+                    # Missing info was requested, and sender is providing it
+                    # Send a thank you/confirmation only if status changed to complete
+                    if not result['is_complete']:
+                        should_send_reply = False
+                        print(f"[AUTO-REPLY SKIP] Still missing info for shipment #{existing_shipment.id}, not sending duplicate request", flush=True)
         else:
             print(f"[SHIPMENT] Creating new shipment for thread {email.thread_id}", flush=True)
             self.create_shipment_session(
@@ -535,17 +592,91 @@ class EmailService:
                 missing_fields=result['missing_fields'],
                 is_complete=result['is_complete']
             )
+            # Always send reply for new shipments
+            should_send_reply = True
         
-        # Send response email
-        if result.get('response_message'):
+        # Send response email only if appropriate
+        if should_send_reply and result.get('response_message'):
             self.send_response_email(
                 email=email,
                 message=result['response_message'],
                 response_type="missing_info" if not result['is_complete'] else "confirmation",
                 missing_fields=result['missing_fields']
             )
+        elif not should_send_reply:
+            print(f"[AUTO-REPLY SKIP] Conditional check prevented auto-reply for email #{email.id}", flush=True)
         
         email.status = EmailStatus.COMPLETED
+
+    def _find_related_shipment(self, email: Email, extracted_info: Dict[str, Any]) -> Optional[ShipmentSession]:
+        """
+        Find existing shipment using multiple strategies:
+        1. Thread ID matching (existing behavior)
+        2. Shipment reference numbers (HS code, tracking number, booking number, etc.)
+        3. Subject line similarity (for follow-up emails with similar subjects)
+        """
+        from sqlalchemy import or_
+        
+        # Strategy 1: Thread ID match (most reliable)
+        if email.thread_id:
+            shipment = self.db.query(ShipmentSession).filter(
+                ShipmentSession.thread_id == email.thread_id
+            ).first()
+            if shipment:
+                print(f"[SHIPMENT MATCH] Found by thread_id: {email.thread_id}", flush=True)
+                return shipment
+        
+        # Strategy 2: Shipment reference numbers (HS code, tracking, booking, etc.)
+        reference_fields = {
+            'hs_code': extracted_info.get('hs_code'),
+            'tracking_number': extracted_info.get('tracking_number'),
+            'booking_number': extracted_info.get('booking_number'),
+            'reference_number': extracted_info.get('reference_number'),
+            'bill_of_lading': extracted_info.get('bill_of_lading')
+        }
+        
+        # Build query for any matching reference
+        conditions = []
+        for field_name, field_value in reference_fields.items():
+            if field_value and len(str(field_value).strip()) > 3:  # Minimum length check
+                conditions.append(getattr(ShipmentSession, field_name) == field_value)
+        
+        if conditions:
+            shipment = self.db.query(ShipmentSession).filter(or_(*conditions)).first()
+            if shipment:
+                matched_field = next((k for k, v in reference_fields.items() if v), None)
+                print(f"[SHIPMENT MATCH] Found by reference field '{matched_field}': {reference_fields.get(matched_field)}", flush=True)
+                return shipment
+        
+        # Strategy 3: Subject line similarity (for same vendor follow-ups)
+        # Look for shipments with similar subject from same sender within last 30 days
+        if email.subject and len(email.subject) > 10:
+            # Extract key parts of subject (remove Re:, Fwd:, etc.)
+            subject_clean = re.sub(r'^(re|fwd|fw):\s*', '', email.subject.lower()).strip()
+            
+            # Find recent shipments from same sender with similar subject
+            from datetime import timedelta
+            recent_date = datetime.utcnow() - timedelta(days=30)
+            
+            potential_matches = self.db.query(ShipmentSession).join(Email).filter(
+                Email.sender_email == email.sender_email,
+                ShipmentSession.created_at >= recent_date
+            ).all()
+            
+            for potential in potential_matches:
+                if potential.subject:
+                    potential_clean = re.sub(r'^(re|fwd|fw):\s*', '', potential.subject.lower()).strip()
+                    # Check if subjects share significant words (>50% match)
+                    words1 = set(subject_clean.split())
+                    words2 = set(potential_clean.split())
+                    if words1 and words2:
+                        similarity = len(words1 & words2) / max(len(words1), len(words2))
+                        if similarity > 0.5:
+                            print(f"[SHIPMENT MATCH] Found by subject similarity ({similarity:.2f}): {potential.subject}", flush=True)
+                            return potential
+        
+        print(f"[SHIPMENT MATCH] No existing shipment found, will create new", flush=True)
+        return None
 
     def _update_existing_shipment(self, shipment: ShipmentSession, result: Dict[str, Any]):
         """Update existing shipment with new information from forwarded/reply emails"""
@@ -567,6 +698,12 @@ class EmailService:
                      # Protect existing location info from being overwritten by subject line parsing
                      print(f"[SESSION PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
                      pass
+                
+                elif field in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading']:
+                    # Always update reference fields if they're empty or if new value is different
+                    if not current_value or current_value != value:
+                        setattr(shipment, field, value)
+                        print(f"[SHIPMENT UPDATE] Updated reference {field}: {value}", flush=True)
                 
                 elif value != current_value:
                     # Default update behavior for other fields
@@ -622,6 +759,13 @@ class EmailService:
             package_description=extracted_info.get('package_description'),
             package_value=extracted_info.get('package_value'),
             service_type=extracted_info.get('service_type'),
+            # Shipment reference fields
+            hs_code=extracted_info.get('hs_code'),
+            tracking_number=extracted_info.get('tracking_number'),
+            booking_number=extracted_info.get('booking_number'),
+            reference_number=extracted_info.get('reference_number'),
+            bill_of_lading=extracted_info.get('bill_of_lading'),
+            # Status
             status=status,
             missing_fields=missing_fields,
             extracted_data=extracted_info,
@@ -633,6 +777,9 @@ class EmailService:
         self.db.refresh(shipment)
         
         print(f"[SHIPMENT CREATED] ID: {shipment.id}, Status: {status}, Missing: {missing_fields}", flush=True)
+        if any([extracted_info.get(f) for f in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading']]):
+            refs = {k: extracted_info.get(k) for k in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading'] if extracted_info.get(k)}
+            print(f"[SHIPMENT CREATED] References: {refs}", flush=True)
         
         return shipment
     
@@ -643,23 +790,70 @@ class EmailService:
         response_type: str,
         missing_fields: Optional[List[str]] = None
     ) -> Optional[EmailResponse]:
-        """Send a response email"""
+        """Send a response email with proper threading"""
         
         # --- SAFETY CHECK FOR CONFIGURATION ---
         if not settings.email_address or not settings.email_password:
             print("[EMAIL SERVICE] Cannot send response: Email credentials not configured.", flush=True)
             return None
         # --------------------------------------
+        
+        # --- DUPLICATE RESPONSE CHECK ---
+        # Check if we've already sent a response to this email
+        existing_response = self.db.query(EmailResponse).filter(
+            EmailResponse.email_id == email.id,
+            EmailResponse.response_type == response_type
+        ).first()
+        
+        if existing_response:
+            print(f"[RESPONSE SKIP] Already sent {response_type} response to email #{email.id}, skipping duplicate", flush=True)
+            return existing_response
+        # --------------------------------------
 
         subject = f"Re: {email.subject}"
         
         try:
+            # Build proper References header for threading
+            # CRITICAL: The first message ID should be the thread root
+            references_header = None
+            if email.thread_id:
+                thread_emails = self.db.query(Email).filter(
+                    Email.thread_id == email.thread_id
+                ).order_by(Email.received_at.asc()).all()
+                
+                # The thread_id IS the root message ID, ensure it's first
+                message_ids = [email.thread_id]
+                
+                # Add other message IDs (excluding duplicates)
+                for e in thread_emails:
+                    if e.message_id and e.message_id != email.thread_id:
+                        message_ids.append(e.message_id)
+                
+                # Add current email's message_id last
+                if email.message_id and email.message_id not in message_ids:
+                    message_ids.append(email.message_id)
+                
+                references_header = ' '.join(message_ids)
+                print(f"[THREADING] Built References header with {len(message_ids)} message IDs: {references_header[:100]}...", flush=True)
+            
+            # If no thread, just use the email's message_id as reference
+            if not references_header:
+                references_header = email.message_id
+                print(f"[THREADING] Using single message ID as reference", flush=True)
+            
+            # Convert plain text to HTML for better formatting
+            # Get company name from settings if available
+            company_name = getattr(settings, 'company_name', None)
+            html_message = text_to_html(message, company_name=company_name)
+            
             sent_message_id = self.email_service.send_reply(
                 to_email=email.sender_email,
                 subject=subject,
-                body=message,
+                body=html_message,
+                html=True,  # Enable HTML email
+                plain_text=message,  # Include plain text fallback
                 in_reply_to=email.message_id,
-                references=email.thread_id
+                references=references_header
             )
             
             if sent_message_id:
@@ -832,17 +1026,76 @@ class EmailService:
         return extracted
     
     def check_missing_info_reply(self, msg_data: Dict[str, Any]) -> Optional[Email]:
-        """Check if this email is a reply from sender with missing information"""
+        """
+        Check if this email is a reply from sender with missing information.
+        Enhanced to better detect follow-up emails and prevent duplicate auto-replies.
+        """
         sender_email = msg_data['sender_email']
         thread_id = msg_data.get('thread_id')
+        is_reply = msg_data.get('is_reply', False)
         
         print(f"[MISSING INFO CHECK] Checking if email from {sender_email} is a missing info reply", flush=True)
-        print(f"[MISSING INFO CHECK] Thread ID: {thread_id}", flush=True)
+        print(f"[MISSING INFO CHECK] Thread ID: {thread_id}, is_reply: {is_reply}", flush=True)
+        
+        # Enhanced detection: Check if this is a follow-up email
+        # If there's no thread_id or it's not marked as a reply, it might be a new inquiry
+        if not thread_id and not is_reply:
+            print(f"[MISSING INFO CHECK] No thread_id and not marked as reply - likely a new email", flush=True)
+            return None
         
         # Try to match by thread_id first
         session = self.db.query(ShipmentSession).filter(
             ShipmentSession.thread_id == thread_id,
         ).order_by(ShipmentSession.created_at.desc()).first()
+        
+        # If not found, try subject matching
+        if not session and msg_data.get('subject', '').lower().startswith('re:'):
+            original_subject = msg_data.get('subject', '').lower().replace('re:', '').strip()
+            session = self.db.query(ShipmentSession).filter(
+                ShipmentSession.subject.ilike(f'%{original_subject}%')
+            ).order_by(ShipmentSession.created_at.desc()).first()
+        
+        if not session:
+            # Fallback: Try to find ANY session by thread_id
+            session = self.db.query(ShipmentSession).filter(
+                ShipmentSession.thread_id == thread_id
+            ).order_by(ShipmentSession.created_at.desc()).first()
+
+        if not session:
+            print(f"[MISSING INFO CHECK] No matching session found. Not a missing info reply.", flush=True)
+            return None
+        
+        print(f"[MISSING INFO CHECK] Found matching session #{session.id}", flush=True)
+        
+        # Check if we've already sent a missing_info request to this session
+        existing_missing_info_request = self.db.query(EmailResponse).filter(
+            EmailResponse.email_id == session.email_id,
+            EmailResponse.response_type == "missing_info"
+        ).first()
+        
+        if not existing_missing_info_request:
+            print(f"[MISSING INFO CHECK] No missing info request was sent for session #{session.id}, treating as regular follow-up", flush=True)
+            # This is a follow-up but we didn't ask for missing info
+            # Let it fall through to regular processing but mark it
+            return None
+        
+        print(f"[MISSING INFO CHECK] This is a response to our missing info request", flush=True)
+        
+        # Check for duplicate
+        existing_email = self.db.query(Email).filter(Email.message_id == msg_data['id']).first()
+        if existing_email:
+            print(f"[MISSING INFO CHECK] Email already exists, skipping creation", flush=True)
+            email = existing_email
+        else:
+            email = self.create_email(
+                message_id=msg_data['id'],
+                thread_id=msg_data.get('thread_id'),
+                sender_email=sender_email,
+                sender_name=msg_data.get('sender_name'),
+                subject=msg_data.get('subject'),
+                body=msg_data.get('body'),
+                received_at=self._parse_email_date(msg_data.get('internal_date'))
+            )
         
         # If not found, try subject matching
         if not session and msg_data.get('subject', '').lower().startswith('re:'):

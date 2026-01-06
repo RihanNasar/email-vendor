@@ -2,7 +2,8 @@ import os
 import smtplib
 import imaplib
 import json
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Body, Query
+import base64
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Body, Query, UploadFile, File, Form
 from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -47,6 +48,10 @@ router = APIRouter()
 
 class EmailReplyRequest(BaseModel):
     content: str
+
+class EmailReplyWithAttachmentsRequest(BaseModel):
+    content: str
+    attachments: Optional[List[Dict[str, str]]] = None  # List of {filename, data_base64, content_type}
 
 class SessionStatusUpdate(BaseModel):
     status: str
@@ -279,6 +284,98 @@ async def reply_to_email(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/emails/{email_id}/reply-with-attachments")
+async def reply_to_email_with_attachments(
+    email_id: int,
+    content: str = Form(...),
+    files: List[UploadFile] = File(default=[]),
+    email_service: EmailService = Depends(get_email_service)
+):
+    """
+    Manually reply to a specific email with attachments.
+    Supports multiple file uploads (PDF, Word, Excel, CSV, Images).
+    """
+    email = email_service.get_email_by_id(email_id)
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+        
+    try:
+        # Process uploaded files
+        attachments = []
+        for file in files:
+            # Read file content
+            file_content = await file.read()
+            
+            # Validate file size (max 10MB per file)
+            if len(file_content) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail=f"File {file.filename} exceeds 10MB limit")
+            
+            attachments.append({
+                'filename': file.filename,
+                'data': file_content,
+                'content_type': file.content_type or 'application/octet-stream'
+            })
+            print(f"[API] Received attachment: {file.filename} ({len(file_content)} bytes)", flush=True)
+        
+        # Format the reply with HTML
+        from app.utils.email_formatter import text_to_html, create_plain_text_fallback
+        html_body = text_to_html(content)
+        plain_text_body = create_plain_text_fallback(html_body)
+        
+        # Send the response using SMTP service with attachments
+        message_id = smtp_service.send_reply_with_attachments(
+            to_email=email.sender_email,
+            subject=email.subject,
+            body=html_body,
+            attachments=attachments if attachments else None,
+            html=True,
+            plain_text=plain_text_body,
+            in_reply_to=email.message_id,
+            references=email.message_id
+        )
+        
+        if not message_id:
+            raise HTTPException(status_code=500, detail="Failed to send email via SMTP")
+        
+        # Create response record in database with attachment info
+        response_obj = DbEmailResponse(
+            email_id=email.id,
+            response_message_id=message_id,
+            response_type="manual_reply_with_attachments",
+            body=content,
+            attachment_count=len(attachments),
+            attachment_info={
+                'files': [{'filename': att['filename'], 'size': len(att['data']), 'content_type': att['content_type']} for att in attachments]
+            },
+            sent_at=datetime.utcnow()
+        )
+        email_service.db.add(response_obj)
+        
+        # Update email status
+        email.status = "completed"
+        email.updated_at = datetime.utcnow()
+        
+        email_service.db.commit()
+        email_service.db.refresh(email)
+        
+        print(f"[DEBUG] Reply with {len(attachments)} attachment(s) sent. Email #{email.id} updated.", flush=True)
+        
+        return {
+            "success": True,
+            "messageId": message_id,
+            "attachmentCount": len(attachments),
+            "email": EmailResponse.model_validate(email)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        email_service.db.rollback()
+        print(f"[ERROR] Failed to reply with attachments: {str(e)}", flush=True)
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/emails/{email_id}/generate-reply")
 async def generate_ai_reply(
     email_id: int,
@@ -413,6 +510,17 @@ async def extract_shipment_info_from_thread(
     # Use the AI extraction node
     extractor = InformationExtractionNode()
     
+    # Include attachment data if available
+    attachment_data = None
+    if email.attachment_info:
+        try:
+            attachment_data = {
+                'processed_count': len(email.attachment_info) if isinstance(email.attachment_info, list) else 0,
+                'individual_results': email.attachment_info if isinstance(email.attachment_info, list) else []
+            }
+        except Exception as e:
+            print(f"[WARNING] Failed to parse attachment_info: {e}", flush=True)
+    
     # Create state for extraction
     state = {
         'subject': email.subject or "No Subject",
@@ -420,7 +528,9 @@ async def extract_shipment_info_from_thread(
         'sender_name': email.sender_name or "Unknown",
         'body': combined_body,
         'received_at': email.received_at or datetime.utcnow(),
-        'is_shipping_request': True  # Force extraction
+        'is_shipping_request': True,  # Force extraction
+        'attachment_data': attachment_data,  # Include attachments
+        'email_id': email_id
     }
     
     try:

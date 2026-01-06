@@ -124,6 +124,15 @@ const Pagination: React.FC<PaginationProps> = ({
 // 2. MAIN COMPONENT
 // ==========================================
 
+// Thread interface for grouped sessions
+interface SessionThread {
+  threadKey: string;
+  sessions: ShipmentSession[];
+  latestSession: ShipmentSession;
+  firstSession: ShipmentSession;
+  emailCount: number;
+}
+
 const Sessions: React.FC = () => {
   // --- Data State ---
   const [sessions, setSessions] = useState<ShipmentSession[]>([]);
@@ -137,6 +146,9 @@ const Sessions: React.FC = () => {
 
   // --- Filter State ---
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  
+  // --- Threading State ---
+  const [expandedThreads, setExpandedThreads] = useState<Set<string>>(new Set());
 
   // --- Modal States ---
   const [selectedSession, setSelectedSession] =
@@ -318,6 +330,76 @@ const Sessions: React.FC = () => {
     return session.status === filterStatus;
   });
 
+  // ==========================================
+  // THREADING LOGIC - Group sessions by sender email or thread
+  // ==========================================
+  const sessionThreads = useMemo<SessionThread[]>(() => {
+    const threadMap: { [key: string]: ShipmentSession[] } = {};
+    
+    filteredSessions.forEach((session) => {
+      // Create a thread key based on:
+      // 1. thread_id if available
+      // 2. sender_name + sender_city combination (assuming same client)
+      // 3. email_id as fallback (single email sessions)
+      let threadKey: string;
+      
+      if (session.thread_id && session.thread_id.trim() !== "") {
+        threadKey = session.thread_id;
+      } else if (session.sender_name) {
+        // Group by sender name + sender_city to identify same client
+        const senderKey = `${session.sender_name}_${session.sender_city || 'unknown'}`
+          .toLowerCase()
+          .replace(/\s+/g, '_');
+        threadKey = `sender_${senderKey}`;
+      } else {
+        // Fallback to unique per email
+        threadKey = `single_${session.email_id}`;
+      }
+      
+      if (!threadMap[threadKey]) {
+        threadMap[threadKey] = [];
+      }
+      threadMap[threadKey].push(session);
+    });
+    
+    // Convert to thread objects
+    const threads: SessionThread[] = Object.entries(threadMap).map(
+      ([threadKey, threadSessions]) => {
+        // Sort by creation date (oldest first)
+        const sortedSessions = threadSessions.sort(
+          (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+        
+        return {
+          threadKey,
+          sessions: sortedSessions,
+          latestSession: sortedSessions[sortedSessions.length - 1],
+          firstSession: sortedSessions[0],
+          emailCount: sortedSessions.length
+        };
+      }
+    );
+    
+    // Sort threads by latest activity (newest first)
+    return threads.sort(
+      (a, b) => 
+        new Date(b.latestSession.created_at).getTime() - 
+        new Date(a.latestSession.created_at).getTime()
+    );
+  }, [filteredSessions]);
+
+  const toggleThread = (threadKey: string) => {
+    setExpandedThreads(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(threadKey)) {
+        newSet.delete(threadKey);
+      } else {
+        newSet.add(threadKey);
+      }
+      return newSet;
+    });
+  };
+
   const counts = {
     all: sessions.length,
     unassigned: sessions.filter((s) => !s.vendor_id).length,
@@ -406,7 +488,7 @@ const Sessions: React.FC = () => {
         </div>
 
         {/* --- Content Grid --- */}
-        {filteredSessions.length === 0 ? (
+        {sessionThreads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 bg-white rounded-3xl border border-dashed border-gray-300 text-center">
             <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
               <Package className="w-8 h-8 text-gray-300" />
@@ -420,18 +502,35 @@ const Sessions: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
-            {filteredSessions.map((session) => {
+            {sessionThreads.map((thread) => {
+              const session = thread.latestSession; // Display the latest session in the thread
+              const isExpanded = expandedThreads.has(thread.threadKey);
+              const hasMultipleEmails = thread.emailCount > 1;
               const status = getSessionDisplayStatus(session);
               const StatusIcon = status.icon;
 
               return (
                 <div
-                  key={session.id}
+                  key={thread.threadKey}
                   className="group flex flex-col bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md hover:border-blue-200 transition-all duration-300 overflow-hidden"
                 >
                   {/* Card Header */}
                   <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
                     <div className="flex items-center gap-2">
+                      {hasMultipleEmails && (
+                        <button
+                          onClick={() => toggleThread(thread.threadKey)}
+                          className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded-md text-[10px] font-bold hover:bg-blue-200 transition-colors"
+                          title={isExpanded ? "Collapse thread" : "Expand thread"}
+                        >
+                          <span className="flex items-center justify-center w-4 h-4 bg-blue-600 text-white rounded-full text-[9px]">
+                            {thread.emailCount}
+                          </span>
+                          <span className="uppercase tracking-wide">
+                            {isExpanded ? "▼" : "▶"} Thread
+                          </span>
+                        </button>
+                      )}
                       <span className="font-mono text-[10px] font-bold text-gray-500 bg-white border border-gray-200 px-1.5 py-0.5 rounded">
                         ID: {session.id}
                       </span>
@@ -555,6 +654,81 @@ const Sessions: React.FC = () => {
                       </button>
                     </div>
                   </div>
+
+                  {/* Expanded Thread View - Show all emails in thread */}
+                  {isExpanded && hasMultipleEmails && (
+                    <div className="px-5 py-3 bg-blue-50/30 border-t border-blue-100">
+                      <p className="text-xs font-bold text-gray-700 mb-2">
+                        Thread History ({thread.emailCount} emails):
+                      </p>
+                      <div className="space-y-2">
+                        {thread.sessions.map((threadSession, idx) => {
+                          const threadStatus = getSessionDisplayStatus(threadSession);
+                          const ThreadStatusIcon = threadStatus.icon;
+                          
+                          return (
+                            <div
+                              key={threadSession.id}
+                              className="p-3 bg-white rounded-lg border border-gray-200 text-xs"
+                            >
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[9px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                                    #{idx + 1} - ID: {threadSession.id}
+                                  </span>
+                                  <span className="text-[10px] text-gray-400">
+                                    {new Date(threadSession.created_at).toLocaleString()}
+                                  </span>
+                                </div>
+                                <div
+                                  className={`px-2 py-0.5 rounded-full border text-[9px] font-bold flex items-center gap-1 ${threadStatus.style}`}
+                                >
+                                  <ThreadStatusIcon className="w-2.5 h-2.5" />
+                                  {threadStatus.label}
+                                </div>
+                              </div>
+                              
+                              <div className="grid grid-cols-2 gap-2 text-[10px]">
+                                <div>
+                                  <span className="text-gray-500 font-medium">From:</span>
+                                  <span className="ml-1 text-gray-900 font-semibold">
+                                    {threadSession.sender_city || "Unknown"}
+                                  </span>
+                                </div>
+                                <div>
+                                  <span className="text-gray-500 font-medium">To:</span>
+                                  <span className="ml-1 text-gray-900 font-semibold">
+                                    {threadSession.recipient_city || "Unknown"}
+                                  </span>
+                                </div>
+                              </div>
+                              
+                              {threadSession.package_description && (
+                                <p className="mt-2 text-[10px] text-gray-600 line-clamp-1">
+                                  {threadSession.package_description}
+                                </p>
+                              )}
+                              
+                              <div className="mt-2 flex gap-2">
+                                <button
+                                  onClick={() => setViewSession(threadSession)}
+                                  className="text-[10px] px-2 py-1 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 font-semibold"
+                                >
+                                  View Details
+                                </button>
+                                <button
+                                  onClick={() => handleEditSession(threadSession)}
+                                  className="text-[10px] px-2 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 font-semibold"
+                                >
+                                  Edit
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Card Footer: Actions */}
                   <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 mt-auto">

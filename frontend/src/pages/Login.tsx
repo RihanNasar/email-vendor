@@ -1,6 +1,7 @@
 import React, { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
+import { configApi } from "../services/api";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, User } from "lucide-react";
 
 const Login: React.FC = () => {
@@ -22,8 +23,21 @@ const Login: React.FC = () => {
 
     try {
       await login(username, password);
-      // Redirect to config page on success
-      navigate("/config", { replace: true });
+      
+      // Check if email config exists
+      try {
+        const configResponse = await configApi.get();
+        if (configResponse.data && configResponse.data.email_address) {
+          // Config exists, redirect to emails page
+          navigate("/emails", { replace: true });
+        } else {
+          // No config, redirect to config page
+          navigate("/config", { replace: true });
+        }
+      } catch (configError) {
+        // If config check fails, default to config page
+        navigate("/config", { replace: true });
+      }
     } catch (err: any) {
       // Handle error safely
       const errorMessage =

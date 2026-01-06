@@ -55,6 +55,10 @@ class Email(Base):
     body = Column(Text)  # Plain text version
     body_html = Column(Text, nullable=True)  # HTML version
     
+    # Attachments
+    attachment_count = Column(Integer, default=0)  # Number of attachments
+    attachment_info = Column(JSON, nullable=True)  # Store attachment metadata as JSON
+    
     # Classification
     category = Column(SQLEnum(EmailCategory), default=EmailCategory.OTHER)
     custom_category = Column(String(100), nullable=True, index=True)  # For user-defined categories
@@ -130,6 +134,13 @@ class ShipmentSession(Base):
     thread_id = Column(String(500), nullable=True, index=True)
     subject = Column(String(500), nullable=True, index=True)
     
+    # Shipment reference tracking - for linking follow-up emails
+    hs_code = Column(String(100), nullable=True, index=True)  # Harmonized System code
+    tracking_number = Column(String(100), nullable=True, index=True)  # Tracking/AWB number
+    booking_number = Column(String(100), nullable=True, index=True)  # Booking reference
+    reference_number = Column(String(100), nullable=True, index=True)  # General reference ID
+    bill_of_lading = Column(String(100), nullable=True, index=True)  # Bill of lading number
+    
     # Vendor tracking
     vendor_notified_at = Column(DateTime, nullable=True)
     vendor_replied_at = Column(DateTime, nullable=True)
@@ -164,6 +175,10 @@ class EmailResponse(Base):
     # Response type
     response_type = Column(String(50))  # e.g., missing_info, confirmation, query_response, manual_reply
     missing_fields_requested = Column(JSON, default=list)
+    
+    # Attachments
+    attachment_count = Column(Integer, default=0)
+    attachment_info = Column(JSON, nullable=True)
     
     # Status
     sent_at = Column(DateTime, default=datetime.utcnow)

@@ -112,9 +112,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
         {threads.map((thread) => {
           const isSelected = selectedThreadId === thread.threadId;
-          const { latestEmail } = thread;
-          const senderName =
-            latestEmail.sender_name || latestEmail.sender_email;
+          const { latestEmail, firstEmail } = thread;
+          
+          // Always show the original contact's name (from first email in thread)
+          const contactName = firstEmail.sender_name || firstEmail.sender_email;
 
           return (
             <div
@@ -142,10 +143,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       }
                     `}
                   >
-                    {/* Using initials for avatar */}
-                    {latestEmail.sender_name ? (
+                    {/* Using initials for avatar from original contact */}
+                    {firstEmail.sender_name ? (
                       <span className="text-slate-700 select-none">
-                        {latestEmail.sender_name.charAt(0).toUpperCase()}
+                        {firstEmail.sender_name.charAt(0).toUpperCase()}
                       </span>
                     ) : (
                       <User size={20} />
@@ -162,7 +163,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         isSelected ? "text-slate-900" : "text-slate-800"
                       }`}
                     >
-                      {senderName}
+                      {contactName}
                     </h3>
                     <span
                       className={`text-[11px] whitespace-nowrap font-medium ${

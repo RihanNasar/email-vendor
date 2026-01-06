@@ -6,13 +6,15 @@ import type { EmailThread, Email } from "../types";
 
 // --- Components ---
 import { ChatBubble } from "./ChatBubble";
+import { FileUpload } from "./FileUpload";
+import type { AttachedFile } from "./FileUpload";
 
 // --- Services ---
 import { emailsApi } from "../services/api";
 
 interface ChatWindowProps {
   thread: EmailThread | null;
-  onReply: (text: string) => Promise<void>;
+  onReply: (text: string, files?: File[]) => Promise<void>;
   onOpenSessionModal: (email: Email) => void;
   sendingReply: boolean;
 }
@@ -27,6 +29,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [replyText, setReplyText] = useState("");
   const [isGeneratingReply, setIsGeneratingReply] = useState(false);
   const [showAISuccess, setShowAISuccess] = useState(false);
+  const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
 
   // --- Refs ---
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -47,10 +50,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const handleSend = async () => {
     if (!replyText.trim()) return;
 
-    await onReply(replyText);
+    const files = attachedFiles.map((f) => f.file);
+    await onReply(replyText, files);
 
     // Reset State
     setReplyText("");
+    setAttachedFiles([]);
     setShowAISuccess(false);
 
     // Reset textarea height to default
@@ -83,8 +88,12 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         received_at: e.received_at,
       }));
 
+      // Use __originalEmailId if available (for reply emails with synthetic IDs)
+      const actualEmailId =
+        (latestEmail as any).__originalEmailId || latestEmail.id;
+
       const response = await emailsApi.generateReply(
-        latestEmail.id,
+        actualEmailId,
         emailContext
       );
       setReplyText(response.data.generated_reply);
@@ -220,7 +229,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
       {/* ================= COMPOSER AREA ================= */}
       <div className="p-2 bg-white/80 backdrop-blur-sm z-20 sticky bottom-0 border-t border-slate-200/50">
-        <div className="w-full">
+        <div className="w-full space-y-2">
+          {/* File Attachments */}
+          {attachedFiles.length > 0 && (
+            <div className="px-3">
+              <FileUpload files={attachedFiles} onFilesChange={setAttachedFiles} />
+            </div>
+          )}
+
           {/* Input Wrapper: White rounded bubble with shadow */}
           <div className="relative flex items-end bg-white rounded-[24px] px-3 py-1 shadow-lg border border-slate-200 focus-within:border-blue-300 focus-within:shadow-xl transition-all duration-300">
             {/* Text Input:
@@ -247,8 +263,46 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
               }}
             />
 
-            {/* Actions: AI and Send */}
+            {/* Actions: Attach, AI and Send */}
             <div className="flex items-center gap-2 pb-2 pr-1">
+              {/* File Attach Button */}
+              <button
+                onClick={() => {
+                  const input = document.createElement("input");
+                  input.type = "file";
+                  input.multiple = true;
+                  input.accept = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.gif,.webp";
+                  input.onchange = (e: any) => {
+                    const files = Array.from(e.target.files || []) as File[];
+                    const newAttachments: AttachedFile[] = files.map((file) => ({
+                      name: file.name,
+                      size: file.size,
+                      type: file.type,
+                      file: file,
+                    }));
+                    setAttachedFiles([...attachedFiles, ...newAttachments]);
+                  };
+                  input.click();
+                }}
+                disabled={sendingReply || isGeneratingReply || attachedFiles.length >= 5}
+                className="flex items-center justify-center p-2.5 rounded-full transition-all duration-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50"
+                title="Attach files"
+              >
+                <svg
+                  className="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"
+                  />
+                </svg>
+              </button>
+
               <button
                 onClick={handleGenerateReply}
                 disabled={

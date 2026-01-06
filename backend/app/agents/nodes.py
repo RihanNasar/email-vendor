@@ -129,6 +129,8 @@ class EmailClassificationNode:
         
         instructions += f"\n{category_num}. **spam**:\n"
         instructions += "   - Marketing emails, newsletters, solicitations, or obvious junk.\n"
+        instructions += "   - Automated/transactional emails (confirmation codes, password resets, welcome emails, account notifications).\n"
+        instructions += "   - Social media notifications, registration confirmations, or system-generated messages.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **other**: \n"
@@ -200,14 +202,23 @@ Your job is to analyze incoming emails and categorize them.
   * "I need household items shipped" → Category: "Household_Materials", is_shipping_request: TRUE
   * "Send payment invoices" → Category: "Payment" (if that category exists), is_shipping_request: TRUE
 
-**SET is_shipping_request to TRUE if:**
-- Email requests quotes, rates, booking, or freight arrangements
-- Email asks to ship/transport items
-- Email contains shipping details (origin, destination, package info)
+**CRITICAL: Distinguish between ENQUIRY (query) and SHIPMENT REQUEST:**
 
-**SET is_shipping_request to FALSE if:**
-- Email is just asking questions (tracking, general inquiry)
+**SET is_shipping_request to FALSE (it's an ENQUIRY/QUERY) if:**
+- Email asks for "rates", "quotes", "options", "services available", "indicative pricing"
+- Email says "please advise", "kindly share", "looking for information", "would like to enquire"
+- Email says "to be confirmed", "to be discussed", "preliminary information"
+- Email is asking questions about services WITHOUT providing specific cargo details
+- Email requests "guidance", "available options", "basic details"
+- Email is just asking questions (tracking, general inquiry, information requests)
 - Email is spam or unrelated
+
+**SET is_shipping_request to TRUE (it's an ACTUAL SHIPMENT REQUEST) if:**
+- Email provides SPECIFIC cargo details (weight, dimensions, quantity, description)
+- Email says "please arrange shipment", "book this shipment", "we need to ship"
+- Email has actual package/cargo information ready to be shipped
+- Email includes tracking numbers, booking references, or existing shipment details
+- Email contains complete origin AND destination addresses with dates
 
 Provide your classification with a confidence score (0-1) and reasoning.
 
@@ -331,8 +342,31 @@ class InformationExtractionNode:
                 "should_respond": False
             }
         
+        # Build attachment context if available
+        attachment_context = ""
+        attachment_data = state.get('attachment_data')
+        if attachment_data:
+            attachment_context = "\n\n**ATTACHED DOCUMENTS ANALYSIS:**\n"
+            attachment_context += f"The email includes {attachment_data.get('processed_count', 0)} document(s) that have been analyzed:\n\n"
+            
+            for result in attachment_data.get('individual_results', []):
+                if result.get('success'):
+                    attachment_context += f"Document: {result['filename']}\n"
+                    if 'extracted_text' in result:
+                        # Limit extracted text to prevent token overflow
+                        extracted_text = result['extracted_text'][:1500]
+                        attachment_context += f"Extracted Information:\n{extracted_text}\n\n"
+            
+            # Add combined data if available
+            if attachment_data.get('combined_data'):
+                attachment_context += "**Combined Data from All Documents:**\n"
+                attachment_context += json.dumps(attachment_data['combined_data'], indent=2)
+                attachment_context += "\n\n"
+            
+            attachment_context += "**IMPORTANT:** Use information from attachments to fill in missing fields or enhance the extracted data.\n"
+        
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are an expert at extracting shipping information from complex email threads.
+            ("system", """You are an expert at extracting shipping information from complex email threads, enquiries, and attached documents.
 
 **CRITICAL INSTRUCTIONS FOR FORWARDED EMAILS:**
 1. This email likely contains multiple "Forwarded message" headers. 
@@ -343,10 +377,25 @@ class InformationExtractionNode:
 **LOCATION INTELLIGENCE:**
 - If you see Airport/Port Codes (e.g., IST, RUH, JED, LHR, DXB), map them to their Cities (e.g., IST -> Istanbul, RUH -> Riyadh).
 - "Dry Port" -> Extract as the City/Location.
+- For enquiries mentioning "Origin: China", "Destination: Saudi Arabia", extract these as sender_country and recipient_country.
+- Map country names to specific cities if mentioned (e.g., "China" -> "China", "Saudi Arabia" -> "Saudi Arabia").
 
-**DATA EXTRACTION:**
-Extract ALL available information into the correct fields defined in the schema.
+**DATA EXTRACTION FOR ENQUIRIES:**
+- **IMPORTANT**: Even if this is an enquiry (not a confirmed shipment), extract whatever information IS mentioned.
+- Look for patterns like:
+  * "Origin: [location]" or "From: [location]" -> sender_city/sender_country
+  * "Destination: [location]" or "To: [location]" -> recipient_city/recipient_country
+  * "Mode: Air/Sea" or "Shipment by: Air" -> transport_mode
+  * "Cargo: [description]" or "Goods: [items]" -> package_description
+  * "Shipper: [name]" or "Sender: [name]" -> sender_name
+  * "Consignee: [name]" or "Receiver: [name]" -> recipient_name
+
+**SHIPMENT REFERENCES:**
+- Extract ALL available information into the correct fields defined in the schema.
 - Combine Commodity, Temperature, and Container Type into 'package_description'.
+- **CRITICAL**: Extract shipment references like HS Code, Tracking Number, Booking Number, Reference Number, Bill of Lading.
+- Look for patterns like \"HS Code: 1234.56.78\", \"Tracking: ABC123456\", \"Ref: XYZ-001\", \"B/L: BLXYZ123\".
+- **IMPORTANT**: If documents are attached, prioritize information from documents over email body text as documents are typically more accurate and complete.
 
 {format_instructions}"""),
             ("human", """Subject: {subject}
@@ -356,7 +405,9 @@ From: {sender_email} ({sender_name})
 Body:
 {body}
 
-Extract all shipping information from this email.""")
+{attachment_context}
+
+Extract all shipping information from this email and any attached documents.""")
         ])
         
         formatted_prompt = prompt.format_messages(
@@ -364,7 +415,8 @@ Extract all shipping information from this email.""")
             subject=state['subject'],
             sender_email=state['sender_email'],
             sender_name=state.get('sender_name', 'Unknown'),
-            body=state['body']
+            body=state['body'],
+            attachment_context=attachment_context
         )
         
         try:

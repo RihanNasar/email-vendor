@@ -8,8 +8,7 @@ import type {
   EmailConfig,
 } from "../types";
 
-const API_BASE_URL =
-  "https://emailvendor-backend-ev.whitestone-5ed98667.eastus.azurecontainerapps.io/api/v1";
+const API_BASE_URL = "http://localhost:8000/api/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -38,9 +37,9 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       // Don't redirect if we're already on the login page or attempting to login
-      const isLoginRequest = error.config?.url?.includes('/auth/login');
-      const isOnLoginPage = window.location.pathname === '/login';
-      
+      const isLoginRequest = error.config?.url?.includes("/auth/login");
+      const isOnLoginPage = window.location.pathname === "/login";
+
       if (!isLoginRequest && !isOnLoginPage) {
         // Clear token and redirect to login only for authenticated routes
         localStorage.removeItem("auth_token");
@@ -143,6 +142,29 @@ export const emailsApi = {
       `/emails/${emailId}/reply`,
       { content }
     ),
+
+  replyWithAttachments: async (
+    emailId: number,
+    content: string,
+    files: File[]
+  ) => {
+    const formData = new FormData();
+    formData.append("content", content);
+    files.forEach((file) => {
+      formData.append("files", file);
+    });
+
+    return api.post<{
+      success: boolean;
+      messageId?: string;
+      attachmentCount: number;
+      email?: Email;
+    }>(`/emails/${emailId}/reply-with-attachments`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+  },
 
   extractShipmentInfo: (emailId: number) =>
     api.post<{

@@ -2,6 +2,7 @@ import React from "react";
 import type { Email } from "../types";
 import { formatDate } from "../utils/emailUtils"; // Ensure this util exists or replace with local helper
 import EmailBodyRenderer from "./EmailBodyRenderer"; // Ensure this component is imported correctly
+import { Paperclip } from "lucide-react";
 
 interface ChatBubbleProps {
   email: Email;
@@ -78,6 +79,30 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
                 bodyHtml={email.body_html}
               />
             </div>
+
+            {/* Attachments Display */}
+            {email.attachment_count && email.attachment_count > 0 && email.attachment_info && (
+              <div className="mt-3 pt-3 border-t border-white/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <Paperclip className="w-4 h-4" />
+                  <span className="text-xs font-semibold">
+                    {email.attachment_count} attachment{email.attachment_count > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  {email.attachment_info.files.map((file, idx) => (
+                    <div
+                      key={idx}
+                      className={`text-xs px-2 py-1 rounded ${
+                        isMe ? 'bg-white/10' : 'bg-slate-100'
+                      }`}
+                    >
+                      {file.filename} ({Math.round(file.size / 1024)}KB)
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
