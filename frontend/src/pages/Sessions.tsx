@@ -13,10 +13,14 @@ import {
   ChevronRight,
   User,
   MoreHorizontal,
+  Plane,
+  Ship,
+  FileText,
 } from "lucide-react";
-import { sessionsApi, vendorsApi } from "../services/api";
-import type { ShipmentSession, Vendor } from "../types";
+import { jobsApi, vendorsApi } from "../services/api";
+import type { ClearanceJob, Vendor } from "../types";
 import EmailBodyRenderer from "../components/EmailBodyRenderer";
+import { getJobStatusDisplay, getJobStatusColor, getTransportModeIcon, formatIncoterm } from "../utils/jobUtils";
 
 // ==========================================
 // 1. SUB-COMPONENT: CLEAN PAGINATION
@@ -67,7 +71,7 @@ const Pagination: React.FC<PaginationProps> = ({
           {startItem}-{endItem}
         </span>{" "}
         of <span className="text-gray-900 font-bold">{totalItems}</span>{" "}
-        shipments
+        clearance jobs
       </p>
 
       <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm order-1 sm:order-2 w-full sm:w-auto justify-between sm:justify-start">
@@ -127,15 +131,15 @@ const Pagination: React.FC<PaginationProps> = ({
 // Thread interface for grouped sessions
 interface SessionThread {
   threadKey: string;
-  sessions: ShipmentSession[];
-  latestSession: ShipmentSession;
-  firstSession: ShipmentSession;
+  sessions: ClearanceJob[];
+  latestSession: ClearanceJob;
+  firstSession: ClearanceJob;
   emailCount: number;
 }
 
 const Sessions: React.FC = () => {
   // --- Data State ---
-  const [sessions, setSessions] = useState<ShipmentSession[]>([]);
+  const [sessions, setSessions] = useState<ClearanceJob[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -146,21 +150,22 @@ const Sessions: React.FC = () => {
 
   // --- Filter State ---
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [jobType, setJobType] = useState<'all' | 'freight' | 'clearance'>('all');
   
   // --- Threading State ---
   const [expandedThreads, setExpandedThreads] = useState<Set<string>>(new Set());
 
   // --- Modal States ---
   const [selectedSession, setSelectedSession] =
-    useState<ShipmentSession | null>(null);
+    useState<ClearanceJob | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState<string>("");
   const [assigning, setAssigning] = useState(false);
-  const [viewSession, setViewSession] = useState<ShipmentSession | null>(null);
+  const [viewSession, setViewSession] = useState<ClearanceJob | null>(null);
   
   // --- Edit Modal State ---
-  const [editSession, setEditSession] = useState<ShipmentSession | null>(null);
-  const [editForm, setEditForm] = useState<Partial<ShipmentSession>>({});
+  const [editSession, setEditSession] = useState<ClearanceJob | null>(null);
+  const [editForm, setEditForm] = useState<Partial<ClearanceJob>>({});
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [shouldRenotifyVendor, setShouldRenotifyVendor] = useState(false);
 
@@ -170,7 +175,7 @@ const Sessions: React.FC = () => {
       setLoading(true);
       const offset = (page - 1) * pageSize;
       const [sessionsRes, vendorsRes] = await Promise.all([
-        sessionsApi.getAll(undefined, undefined, pageSize, offset),
+        jobsApi.getAll(undefined, undefined, jobType === 'all' ? undefined : jobType, pageSize, offset),
         vendorsApi.getAll(),
       ]);
 
@@ -201,14 +206,14 @@ const Sessions: React.FC = () => {
     loadData();
     const interval = setInterval(loadData, 30000);
     return () => clearInterval(interval);
-  }, [page, pageSize]);
+  }, [page, pageSize, jobType]);
 
   // --- Assignment Logic ---
   const handleAssignVendor = async () => {
     if (!selectedSession || !selectedVendor) return;
     try {
       setAssigning(true);
-      await sessionsApi.assignVendor(
+      await jobsApi.assignVendor(
         selectedSession.id,
         parseInt(selectedVendor)
       );
@@ -225,21 +230,23 @@ const Sessions: React.FC = () => {
   };
 
   // Handle Edit Session
-  const handleEditSession = (session: ShipmentSession) => {
+  const handleEditSession = (session: ClearanceJob) => {
     setEditSession(session);
     setShouldRenotifyVendor(false);
     setEditForm({
-      sender_name: session.sender_name,
-      recipient_name: session.recipient_name,
-      sender_city: session.sender_city,
-      recipient_city: session.recipient_city,
-      sender_country: session.sender_country,
-      recipient_country: session.recipient_country,
-      sender_address: session.sender_address,
-      recipient_address: session.recipient_address,
-      package_description: session.package_description,
-      package_weight: session.package_weight,
-      service_type: session.service_type,
+      shipper_name: session.shipper_name,
+      consignee_name: session.consignee_name,
+      shipper_city: session.shipper_city,
+      consignee_city: session.consignee_city,
+      shipper_country: session.shipper_country,
+      consignee_country: session.consignee_country,
+      shipper_address: session.shipper_address,
+      consignee_address: session.consignee_address,
+      cargo_description: session.cargo_description,
+      cargo_weight: session.cargo_weight,
+      transport_mode: session.transport_mode,
+      incoterm: session.incoterm,
+      customs_status: session.customs_status,
     });
   };
 
@@ -251,9 +258,9 @@ const Sessions: React.FC = () => {
       
       // Check if critical fields changed
       const criticalFieldsChanged = 
-        editForm.package_description !== editSession.package_description ||
-        editForm.sender_city !== editSession.sender_city ||
-        editForm.recipient_city !== editSession.recipient_city;
+        editForm.cargo_description !== editSession.cargo_description ||
+        editForm.shipper_city !== editSession.shipper_city ||
+        editForm.consignee_city !== editSession.consignee_city;
       
       // If critical fields changed and vendor already replied, clear the reply
       const updatePayload = { ...editForm };
@@ -262,12 +269,12 @@ const Sessions: React.FC = () => {
         updatePayload.vendor_reply_content = null as any;
       }
       
-      await sessionsApi.update(editSession.id, updatePayload);
+      await jobsApi.update(editSession.id, updatePayload);
       
       // Re-notify vendor if requested and vendor is assigned
       if (shouldRenotifyVendor && editSession.vendor_id) {
         try {
-          await sessionsApi.assignVendor(editSession.id, editSession.vendor_id);
+          await jobsApi.assignVendor(editSession.id, editSession.vendor_id);
         } catch (error) {
           console.error("Failed to re-notify vendor:", error);
         }
@@ -292,7 +299,7 @@ const Sessions: React.FC = () => {
   };
 
   // --- STATUS CONFIGURATION ---
-  const getSessionDisplayStatus = (session: ShipmentSession) => {
+  const getSessionDisplayStatus = (session: ClearanceJob) => {
     if (!session.vendor_id) {
       return {
         label: "Needs Action",
@@ -300,16 +307,37 @@ const Sessions: React.FC = () => {
         icon: AlertCircle,
       };
     }
+    if (session.status === "delivered") {
+      return {
+        label: "Delivered",
+        style: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        icon: CheckCircle,
+      };
+    }
+    if (session.status === "cleared") {
+      return {
+        label: "Customs Cleared",
+        style: "bg-blue-50 text-blue-700 border-blue-200",
+        icon: CheckCircle,
+      };
+    }
+    if (session.status === "customs_processing") {
+      return {
+        label: "Customs Processing",
+        style: "bg-purple-50 text-purple-700 border-purple-200",
+        icon: FileText,
+      };
+    }
     if (session.vendor_replied_at) {
       return {
-        label: "Completed",
+        label: "Quote Received",
         style: "bg-blue-50 text-blue-700 border-blue-200",
         icon: CheckCircle,
       };
     }
     if (session.vendor_notified_at) {
       return {
-        label: "Pending Reply",
+        label: "Pending Quote",
         style: "bg-amber-50 text-amber-700 border-amber-200",
         icon: Clock,
       };
@@ -323,9 +351,9 @@ const Sessions: React.FC = () => {
 
   const filteredSessions = sessions.filter((session) => {
     if (filterStatus === "all") return true;
-    if (filterStatus === "replied") return session.vendor_replied_at;
+    if (filterStatus === "replied") return session.vendor_replied_at || session.status === "delivered" || session.status === "cleared";
     if (filterStatus === "pending_reply")
-      return session.vendor_id && !session.vendor_replied_at;
+      return session.vendor_id && !session.vendor_replied_at && session.status !== "delivered" && session.status !== "cleared";
     if (filterStatus === "unassigned") return !session.vendor_id;
     return session.status === filterStatus;
   });
@@ -334,23 +362,23 @@ const Sessions: React.FC = () => {
   // THREADING LOGIC - Group sessions by sender email or thread
   // ==========================================
   const sessionThreads = useMemo<SessionThread[]>(() => {
-    const threadMap: { [key: string]: ShipmentSession[] } = {};
+    const threadMap: { [key: string]: ClearanceJob[] } = {};
     
     filteredSessions.forEach((session) => {
       // Create a thread key based on:
       // 1. thread_id if available
-      // 2. sender_name + sender_city combination (assuming same client)
+      // 2. shipper_name + shipper_city combination (assuming same client)
       // 3. email_id as fallback (single email sessions)
       let threadKey: string;
       
       if (session.thread_id && session.thread_id.trim() !== "") {
         threadKey = session.thread_id;
-      } else if (session.sender_name) {
-        // Group by sender name + sender_city to identify same client
-        const senderKey = `${session.sender_name}_${session.sender_city || 'unknown'}`
+      } else if (session.shipper_name) {
+        // Group by shipper name + shipper_city to identify same client
+        const shipperKey = `${session.shipper_name}_${session.shipper_city || 'unknown'}`
           .toLowerCase()
           .replace(/\s+/g, '_');
-        threadKey = `sender_${senderKey}`;
+        threadKey = `shipper_${shipperKey}`;
       } else {
         // Fallback to unique per email
         threadKey = `single_${session.email_id}`;
@@ -415,7 +443,7 @@ const Sessions: React.FC = () => {
         <div className="flex flex-col items-center gap-4 animate-pulse">
           <div className="w-12 h-12 border-4 border-gray-200 border-t-black rounded-full animate-spin" />
           <p className="text-gray-500 font-medium tracking-tight">
-            Syncing Shipments...
+            Loading Clearance Jobs...
           </p>
         </div>
       </div>
@@ -431,10 +459,10 @@ const Sessions: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 flex items-center gap-3">
-              Shipments
+              Clearance Jobs
             </h1>
             <p className="text-sm text-gray-500 mt-1 font-medium">
-              Manage assignments and track vendor status.
+              Manage freight forwarding and customs clearance workflows.
             </p>
           </div>
           <button
@@ -444,6 +472,54 @@ const Sessions: React.FC = () => {
             <RefreshCw className="w-4 h-4" />
             <span>Sync Data</span>
           </button>
+        </div>
+
+        {/* --- Job Type Tabs --- */}
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-1">
+          <div className="inline-flex w-full">
+            <button
+              onClick={() => {
+                setJobType('all');
+                setPage(1);
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                jobType === 'all'
+                  ? 'bg-gray-900 text-white shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              All Jobs
+            </button>
+            <button
+              onClick={() => {
+                setJobType('freight');
+                setPage(1);
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                jobType === 'freight'
+                  ? 'bg-gray-900 text-white shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <Truck className="w-4 h-4" />
+              Freight Forwarding
+            </button>
+            <button
+              onClick={() => {
+                setJobType('clearance');
+                setPage(1);
+              }}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                jobType === 'clearance'
+                  ? 'bg-gray-900 text-white shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              Customs Clearance
+            </button>
+          </div>
         </div>
 
         {/* --- Sticky Tabs for Mobile --- */}
@@ -494,10 +570,10 @@ const Sessions: React.FC = () => {
               <Package className="w-8 h-8 text-gray-300" />
             </div>
             <h3 className="text-lg font-bold text-gray-900">
-              No shipments found
+              No clearance jobs found
             </h3>
             <p className="text-sm text-gray-500 mt-1 max-w-[250px]">
-              Adjust your filters or sync data to check for new requests.
+              Adjust your filters or sync data to check for new freight requests.
             </p>
           </div>
         ) : (
@@ -509,6 +585,27 @@ const Sessions: React.FC = () => {
               const status = getSessionDisplayStatus(session);
               const StatusIcon = status.icon;
 
+              // Determine job type based on fields
+              const isFreight = session.transport_mode !== null && session.transport_mode !== undefined;
+              const isClearance = session.customs_status || session.required_documents;
+              const jobTypeDisplay = isFreight && isClearance ? 'Mixed' : isFreight ? 'Freight' : isClearance ? 'Clearance' : 'Unknown';
+              const jobTypeBadge = isFreight && !isClearance ? (
+                <span className="px-2 py-1 rounded-md bg-blue-100 text-blue-700 text-[10px] font-bold flex items-center gap-1 uppercase tracking-wide">
+                  <Truck className="w-3 h-3" />
+                  Freight
+                </span>
+              ) : isClearance && !isFreight ? (
+                <span className="px-2 py-1 rounded-md bg-green-100 text-green-700 text-[10px] font-bold flex items-center gap-1 uppercase tracking-wide">
+                  <FileText className="w-3 h-3" />
+                  Clearance
+                </span>
+              ) : isFreight && isClearance ? (
+                <span className="px-2 py-1 rounded-md bg-purple-100 text-purple-700 text-[10px] font-bold flex items-center gap-1 uppercase tracking-wide">
+                  <Package className="w-3 h-3" />
+                  Mixed
+                </span>
+              ) : null;
+
               return (
                 <div
                   key={thread.threadKey}
@@ -516,7 +613,7 @@ const Sessions: React.FC = () => {
                 >
                   {/* Card Header */}
                   <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {hasMultipleEmails && (
                         <button
                           onClick={() => toggleThread(thread.threadKey)}
@@ -531,6 +628,7 @@ const Sessions: React.FC = () => {
                           </span>
                         </button>
                       )}
+                      {jobTypeBadge}
                       <span className="font-mono text-[10px] font-bold text-gray-500 bg-white border border-gray-200 px-1.5 py-0.5 rounded">
                         ID: {session.id}
                       </span>
@@ -559,13 +657,13 @@ const Sessions: React.FC = () => {
                         <div className="relative z-10 pl-8">
                           <div className="absolute left-0 top-1 w-6 h-6 rounded-full bg-white border-[3px] border-blue-600 shadow-sm z-10"></div>
                           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
-                            Origin
+                            Shipper
                           </p>
                           <p className="text-base font-bold text-gray-900 leading-tight">
-                            {session.sender_city || "Unknown"}
+                            {session.shipper_city || session.sender_city || "Unknown"}
                           </p>
                           <p className="text-xs text-gray-500 mt-0.5">
-                            {session.sender_country}
+                            {session.shipper_country || session.sender_country}
                           </p>
                         </div>
 
@@ -575,13 +673,13 @@ const Sessions: React.FC = () => {
                             <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
                           </div>
                           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
-                            Destination
+                            Consignee
                           </p>
                           <p className="text-base font-bold text-gray-900 leading-tight">
-                            {session.recipient_city || "Unknown"}
+                            {session.consignee_city || session.recipient_city || "Unknown"}
                           </p>
                           <p className="text-xs text-gray-500 mt-0.5">
-                            {session.recipient_country}
+                            {session.consignee_country || session.recipient_country}
                           </p>
                         </div>
                       </div>
@@ -590,34 +688,51 @@ const Sessions: React.FC = () => {
                       <div className="hidden sm:flex items-center justify-between gap-4">
                         {/* Origin */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1">
-                            From
+                          <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider mb-1 flex items-center gap-1">
+                            <span>{getTransportModeIcon(session.transport_mode)}</span>
+                            <span>POL</span>
                           </p>
                           <p className="text-lg font-bold text-gray-900 truncate">
-                            {session.sender_city || "Unknown"}
+                            {session.shipper_city || session.sender_city || "Unknown"}
                           </p>
                           <p className="text-xs text-gray-500 truncate">
-                            {session.sender_country}
+                            {session.shipper_country || session.sender_country}
                           </p>
+                          {session.incoterm && (
+                            <p className="text-[10px] font-semibold text-purple-600 mt-1">
+                              {formatIncoterm(session.incoterm)}
+                            </p>
+                          )}
                         </div>
 
                         {/* Connector */}
                         <div className="flex-shrink-0 flex flex-col items-center justify-center px-2">
                           <div className="w-16 h-[1px] border-t-2 border-dashed border-gray-300 relative top-1/2"></div>
-                          <Truck className="w-4 h-4 text-gray-300 mt-[-9px] bg-white px-0.5" />
+                          {session.transport_mode === 'Air' ? (
+                            <Plane className="w-4 h-4 text-gray-400 mt-[-9px] bg-white px-0.5" />
+                          ) : session.transport_mode === 'Sea' ? (
+                            <Ship className="w-4 h-4 text-gray-400 mt-[-9px] bg-white px-0.5" />
+                          ) : (
+                            <Truck className="w-4 h-4 text-gray-300 mt-[-9px] bg-white px-0.5" />
+                          )}
                         </div>
 
                         {/* Destination */}
                         <div className="flex-1 min-w-0 text-right">
                           <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-                            To
+                            POD
                           </p>
                           <p className="text-lg font-bold text-gray-900 truncate">
-                            {session.recipient_city || "Unknown"}
+                            {session.consignee_city || session.recipient_city || "Unknown"}
                           </p>
                           <p className="text-xs text-gray-500 truncate">
-                            {session.recipient_country}
+                            {session.consignee_country || session.recipient_country}
                           </p>
+                          {session.customs_status && (
+                            <p className="text-[10px] font-semibold text-purple-600 mt-1">
+                              {session.customs_status.replace('_', ' ').toUpperCase()}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -632,7 +747,7 @@ const Sessions: React.FC = () => {
                           </span>
                         </div>
                         <p className="text-xs sm:text-sm font-medium text-gray-700 line-clamp-1">
-                          {session.package_description ||
+                          {session.cargo_description || session.package_description ||
                             "Standard cargo details..."}
                         </p>
                       </div>
@@ -692,20 +807,20 @@ const Sessions: React.FC = () => {
                                 <div>
                                   <span className="text-gray-500 font-medium">From:</span>
                                   <span className="ml-1 text-gray-900 font-semibold">
-                                    {threadSession.sender_city || "Unknown"}
+                                    {threadSession.shipper_city || threadSession.sender_city || "Unknown"}
                                   </span>
                                 </div>
                                 <div>
                                   <span className="text-gray-500 font-medium">To:</span>
                                   <span className="ml-1 text-gray-900 font-semibold">
-                                    {threadSession.recipient_city || "Unknown"}
+                                    {threadSession.consignee_city || threadSession.recipient_city || "Unknown"}
                                   </span>
                                 </div>
                               </div>
                               
-                              {threadSession.package_description && (
+                              {threadSession.cargo_description && (
                                 <p className="mt-2 text-[10px] text-gray-600 line-clamp-1">
-                                  {threadSession.package_description}
+                                  {threadSession.cargo_description}
                                 </p>
                               )}
                               
@@ -797,7 +912,7 @@ const Sessions: React.FC = () => {
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white sticky top-0 z-20">
               <div>
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                  Shipment Manifest
+                  Clearance Job Details
                 </h3>
                 <p className="text-xs text-gray-500 font-mono mt-0.5">
                   #{viewSession.id}
@@ -821,13 +936,13 @@ const Sessions: React.FC = () => {
                   <div className="w-6 h-6 rounded-full bg-white border-[4px] border-blue-600 shadow-sm flex-shrink-0"></div>
                   <div className="flex-1">
                     <span className="text-[10px] font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded uppercase tracking-wider mb-1 inline-block">
-                      Origin
+                      Shipper (POL)
                     </span>
                     <h4 className="text-xl font-bold text-gray-900">
-                      {viewSession.sender_city}
+                      {viewSession.shipper_city || viewSession.sender_city}
                     </h4>
                     <p className="text-sm text-gray-500 mb-3">
-                      {viewSession.sender_country}
+                      {viewSession.shipper_country || viewSession.sender_country}
                     </p>
 
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 flex gap-3">
@@ -836,10 +951,10 @@ const Sessions: React.FC = () => {
                       </div>
                       <div>
                         <p className="text-xs font-bold text-gray-900">
-                          {viewSession.sender_name}
+                          {viewSession.shipper_name || viewSession.sender_name}
                         </p>
                         <p className="text-xs text-gray-500 mt-0.5 break-all">
-                          {viewSession.sender_address}
+                          {viewSession.shipper_address || viewSession.sender_address}
                         </p>
                       </div>
                     </div>
@@ -853,13 +968,13 @@ const Sessions: React.FC = () => {
                   </div>
                   <div className="flex-1">
                     <span className="text-[10px] font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded uppercase tracking-wider mb-1 inline-block">
-                      Destination
+                      Consignee (POD)
                     </span>
                     <h4 className="text-xl font-bold text-gray-900">
-                      {viewSession.recipient_city}
+                      {viewSession.consignee_city || viewSession.recipient_city}
                     </h4>
                     <p className="text-sm text-gray-500 mb-3">
-                      {viewSession.recipient_country}
+                      {viewSession.consignee_country || viewSession.recipient_country}
                     </p>
 
                     <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 flex gap-3">
@@ -868,10 +983,10 @@ const Sessions: React.FC = () => {
                       </div>
                       <div>
                         <p className="text-xs font-bold text-gray-900">
-                          {viewSession.recipient_name}
+                          {viewSession.consignee_name || viewSession.recipient_name}
                         </p>
                         <p className="text-xs text-gray-500 mt-0.5 break-all">
-                          {viewSession.recipient_address}
+                          {viewSession.consignee_address || viewSession.recipient_address}
                         </p>
                       </div>
                     </div>
@@ -882,10 +997,10 @@ const Sessions: React.FC = () => {
               {/* Package Details Box */}
               <div className="border-t border-gray-100 pt-6 mt-2">
                 <h4 className="text-xs font-bold text-gray-900 mb-3 flex items-center gap-2 uppercase tracking-wide">
-                  <Box className="w-4 h-4 text-gray-400" /> Package Info
+                  <Box className="w-4 h-4 text-gray-400" /> Cargo Details
                 </h4>
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 text-sm text-gray-700 leading-relaxed">
-                  {viewSession.package_description ||
+                  {viewSession.cargo_description || viewSession.package_description ||
                     "No specific details provided."}
                 </div>
               </div>
@@ -916,7 +1031,7 @@ const Sessions: React.FC = () => {
                 }}
                 className="px-6 py-3 bg-gray-900 text-white font-bold rounded-xl hover:bg-gray-800 transition-all shadow-sm active:scale-[0.98]"
               >
-                Edit Shipment
+                Edit Job Details
               </button>
               <button
                 onClick={() => setViewSession(null)}
@@ -955,11 +1070,11 @@ const Sessions: React.FC = () => {
                 <Package className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-0.5">
-                    Shipment #{selectedSession.id}
+                    Clearance Job #{selectedSession.id}
                   </p>
                   <p className="text-sm text-gray-700 line-clamp-2">
-                    {selectedSession.package_description ||
-                      "Standard shipment details..."}
+                    {selectedSession.cargo_description || selectedSession.package_description ||
+                      "Standard clearance job details..."}
                   </p>
                 </div>
               </div>
@@ -1026,10 +1141,10 @@ const Sessions: React.FC = () => {
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50 sticky top-0 z-10">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">
-                  Edit Shipment Details
+                  Edit Clearance Job
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Shipment #{editSession.id}
+                  Job #{editSession.id}
                 </p>
               </div>
               <button
@@ -1048,11 +1163,11 @@ const Sessions: React.FC = () => {
                     <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="flex-1">
                       <h4 className="text-sm font-bold text-amber-900 mb-1">
-                        Shipment Already Assigned
+                        Job Already Assigned to Vendor
                       </h4>
                       <p className="text-xs text-amber-700 leading-relaxed mb-3">
-                        This shipment is assigned to <strong>{getVendorName(editSession.vendor_id)}</strong>.
-                        {editSession.vendor_replied_at && " The vendor has already replied with a quote."}
+                        This clearance job is assigned to <strong>{getVendorName(editSession.vendor_id)}</strong>.
+                        {editSession.vendor_replied_at && " The vendor has already provided a quote."}
                         {" "}If you make significant changes, the vendor may need to be re-notified.
                       </p>
                       <label className="flex items-center gap-2 cursor-pointer">
@@ -1195,11 +1310,11 @@ const Sessions: React.FC = () => {
                 </div>
               </div>
 
-              {/* Package Information */}
+              {/* Cargo Information */}
               <div>
                 <h4 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
                   <Box className="w-4 h-4 text-gray-400" />
-                  Package Information
+                  Cargo Information
                 </h4>
                 <div className="space-y-4">
                   <div>
@@ -1207,9 +1322,9 @@ const Sessions: React.FC = () => {
                       Description
                     </label>
                     <textarea
-                      value={editForm.package_description || ""}
+                      value={editForm.cargo_description || editForm.package_description || ""}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, package_description: e.target.value })
+                        setEditForm({ ...editForm, cargo_description: e.target.value })
                       }
                       rows={3}
                       className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all resize-none"
@@ -1222,9 +1337,9 @@ const Sessions: React.FC = () => {
                       </label>
                       <input
                         type="text"
-                        value={editForm.package_weight || ""}
+                        value={editForm.cargo_weight || editForm.package_weight || ""}
                         onChange={(e) =>
-                          setEditForm({ ...editForm, package_weight: e.target.value })
+                          setEditForm({ ...editForm, cargo_weight: e.target.value })
                         }
                         placeholder="e.g. 50kg"
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
@@ -1232,18 +1347,43 @@ const Sessions: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-600 mb-1">
-                        Service Type
+                        Transport Mode
                       </label>
-                      <input
-                        type="text"
-                        value={editForm.service_type || ""}
+                      <select
+                        value={editForm.transport_mode || ""}
                         onChange={(e) =>
-                          setEditForm({ ...editForm, service_type: e.target.value })
+                          setEditForm({ ...editForm, transport_mode: e.target.value })
                         }
-                        placeholder="e.g. Express"
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
-                      />
+                      >
+                        <option value="">Select...</option>
+                        <option value="Air">Air</option>
+                        <option value="Sea">Sea</option>
+                        <option value="Road">Road</option>
+                        <option value="Rail">Rail</option>
+                      </select>
                     </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">
+                      Incoterm
+                    </label>
+                    <select
+                      value={editForm.incoterm || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, incoterm: e.target.value })
+                      }
+                      className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all"
+                    >
+                      <option value="">Select...</option>
+                      <option value="FOB">FOB - Free On Board</option>
+                      <option value="CIF">CIF - Cost, Insurance & Freight</option>
+                      <option value="EXW">EXW - Ex Works</option>
+                      <option value="DDP">DDP - Delivered Duty Paid</option>
+                      <option value="DAP">DAP - Delivered At Place</option>
+                      <option value="FCA">FCA - Free Carrier</option>
+                      <option value="CFR">CFR - Cost and Freight</option>
+                    </select>
                   </div>
                 </div>
               </div>

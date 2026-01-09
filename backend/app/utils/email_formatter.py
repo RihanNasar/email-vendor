@@ -1,5 +1,5 @@
 """
-Email formatting utilities for converting plain text to HTML emails.
+Email formatting utilities for converting plain text to clean, professional HTML emails.
 """
 
 import re
@@ -8,15 +8,18 @@ from typing import Optional
 
 def text_to_html(text: str, company_name: Optional[str] = None) -> str:
     """
-    Convert plain text email to properly formatted HTML with professional styling.
+    Convert plain text email to clean, properly formatted HTML with markdown-style rendering.
     
     Args:
-        text: Plain text email content
+        text: Plain text email content with markdown-like syntax
         company_name: Optional company name for branding
     
     Returns:
-        HTML formatted email content
+        HTML formatted email content with clean, professional styling
     """
+    
+    # Collapse multiple consecutive empty lines into single empty line
+    text = re.sub(r'\n\s*\n\s*\n+', '\n\n', text)
     
     # Escape HTML entities in the text
     text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
@@ -25,110 +28,158 @@ def text_to_html(text: str, company_name: Optional[str] = None) -> str:
     lines = text.split('\n')
     html_lines = []
     in_list = False
+    list_type = None
+    paragraph_lines = []  # Buffer for accumulating regular text lines
+    
+    def flush_paragraph():
+        """Helper to flush accumulated paragraph lines"""
+        if paragraph_lines:
+            content = ' '.join(paragraph_lines)
+            content = format_inline_markdown(content)
+            html_lines.append(f'<p style="margin: 10px 0; line-height: 1.6; color: #374151;">{content}</p>')
+            paragraph_lines.clear()
     
     for line in lines:
         stripped = line.strip()
         
-        # Empty lines become breaks
+        # Empty lines create paragraph breaks
         if not stripped:
             if in_list:
-                html_lines.append('</ul>')
+                html_lines.append(f'</{list_type}>')
                 in_list = False
-            html_lines.append('<br>')
+                list_type = None
+            flush_paragraph()
+            # Only add single line break for paragraph separation
+            if html_lines and not html_lines[-1].startswith('<p'):
+                html_lines.append('<br>')
             continue
         
-        # Detect bullet points or numbered lists
+        # Headers (# Header, ## Subheader, etc.)
+        header_match = re.match(r'^(#{1,6})\s+(.+)$', stripped)
+        if header_match:
+            if in_list:
+                html_lines.append(f'</{list_type}>')
+                in_list = False
+                list_type = None
+            flush_paragraph()
+            level = len(header_match.group(1))
+            content = header_match.group(2)
+            font_size = 24 - (level * 2)  # Decreasing sizes for h1-h6
+            html_lines.append(f'<h{level} style="margin: 20px 0 10px 0; color: #1f2937; font-size: {font_size}px; font-weight: 600;">{content}</h{level}>')
+            continue
+        
+        # Bullet points (-, *, •)
         if re.match(r'^[-*•]\s+', stripped):
-            # Bullet point
+            flush_paragraph()
             content = re.sub(r'^[-*•]\s+', '', stripped)
-            if not in_list:
-                html_lines.append('<ul style="margin: 10px 0; padding-left: 20px;">')
+            # Handle inline formatting
+            content = format_inline_markdown(content)
+            if not in_list or list_type != 'ul':
+                if in_list:
+                    html_lines.append(f'</{list_type}>')
+                html_lines.append('<ul style="margin: 10px 0; padding-left: 24px; color: #374151;">')
                 in_list = True
-            html_lines.append(f'  <li style="margin: 5px 0;">{content}</li>')
+                list_type = 'ul'
+            html_lines.append(f'  <li style="margin: 6px 0; line-height: 1.6;">{content}</li>')
             continue
         
-        elif re.match(r'^\d+\.\s+', stripped):
-            # Numbered list
+        # Numbered lists (1., 2., etc.)
+        if re.match(r'^\d+\.\s+', stripped):
+            flush_paragraph()
             content = re.sub(r'^\d+\.\s+', '', stripped)
-            if not in_list:
-                html_lines.append('<ol style="margin: 10px 0; padding-left: 20px;">')
-                in_list = 'ol'
-            html_lines.append(f'  <li style="margin: 5px 0;">{content}</li>')
+            # Handle inline formatting
+            content = format_inline_markdown(content)
+            if not in_list or list_type != 'ol':
+                if in_list:
+                    html_lines.append(f'</{list_type}>')
+                html_lines.append('<ol style="margin: 10px 0; padding-left: 24px; color: #374151;">')
+                in_list = True
+                list_type = 'ol'
+            html_lines.append(f'  <li style="margin: 6px 0; line-height: 1.6;">{content}</li>')
             continue
         
         # Close list if we were in one
         if in_list:
-            tag = 'ol' if in_list == 'ol' else 'ul'
-            html_lines.append(f'</{tag}>')
+            html_lines.append(f'</{list_type}>')
             in_list = False
+            list_type = None
         
-        # Detect headers (lines ending with :)
+        # Section headers (lines ending with :)
         if stripped.endswith(':') and len(stripped) < 100:
-            html_lines.append(f'<p style="margin: 15px 0 5px 0; font-weight: 600; color: #2563eb;">{stripped}</p>')
+            flush_paragraph()
+            html_lines.append(f'<p style="margin: 16px 0 8px 0; font-weight: 600; color: #1f2937; font-size: 15px;">{stripped}</p>')
             continue
         
-        # Bold text handling (**text** or __text__)
-        if '**' in stripped or '__' in stripped:
-            stripped = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', stripped)
-            stripped = re.sub(r'__(.*?)__', r'<strong>\1</strong>', stripped)
+        # Blockquotes (> text)
+        if stripped.startswith('>'):
+            flush_paragraph()
+            content = stripped[1:].strip()
+            content = format_inline_markdown(content)
+            html_lines.append(f'<blockquote style="margin: 12px 0; padding: 12px 16px; border-left: 4px solid #3b82f6; background-color: #eff6ff; color: #1e40af; font-style: italic;">{content}</blockquote>')
+            continue
         
-        # Regular paragraph
-        html_lines.append(f'<p style="margin: 8px 0;">{stripped}</p>')
+        # Code blocks (```language ... ```)
+        if stripped.startswith('```'):
+            flush_paragraph()
+            content = format_inline_markdown(stripped)
+            html_lines.append(f'<p style="margin: 10px 0; line-height: 1.6; color: #374151;">{content}</p>')
+            continue
+        
+        # Regular text line - accumulate into paragraph buffer
+        paragraph_lines.append(stripped)
+    
+    # Flush any remaining paragraph
+    flush_paragraph()
     
     # Close any open lists
     if in_list:
-        tag = 'ol' if in_list == 'ol' else 'ul'
-        html_lines.append(f'</{tag}>')
+        html_lines.append(f'</{list_type}>')
     
     # Combine body content
     body_html = '\n'.join(html_lines)
     
-    # Build complete HTML email with professional styling
-    company_display = company_name if company_name else "Logistics Team"
-    
+    # Build clean, professional HTML email without automated indicators
     html_template = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Email Response</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f3f4f6;">
-    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f3f4f6; padding: 20px 0;">
-        <tr>
-            <td align="center">
-                <table width="600" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden;">
-                    <!-- Header -->
-                    <tr>
-                        <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; text-align: center;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">{company_display}</h1>
-                        </td>
-                    </tr>
-                    
-                    <!-- Body -->
-                    <tr>
-                        <td style="padding: 40px 30px; color: #1f2937; font-size: 15px; line-height: 1.6;">
-                            {body_html}
-                        </td>
-                    </tr>
-                    
-                    <!-- Footer -->
-                    <tr>
-                        <td style="background-color: #f9fafb; padding: 20px 30px; text-align: center; border-top: 1px solid #e5e7eb;">
-                            <p style="margin: 0; color: #6b7280; font-size: 13px;">
-                                This is an automated response from our shipment tracking system.<br>
-                                Please reply to this email if you have any questions.
-                            </p>
-                        </td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-    </table>
+<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #ffffff; color: #1f2937;">
+    <div style="max-width: 650px; margin: 0 auto; padding: 20px;">
+        {body_html}
+    </div>
 </body>
 </html>"""
     
     return html_template
+
+
+def format_inline_markdown(text: str) -> str:
+    """
+    Apply inline markdown formatting (bold, italic, code, links).
+    
+    Args:
+        text: Text with markdown syntax
+    
+    Returns:
+        HTML formatted text
+    """
+    # Bold: **text** or __text__
+    text = re.sub(r'\*\*(.+?)\*\*', r'<strong style="font-weight: 600; color: #111827;">\1</strong>', text)
+    text = re.sub(r'__(.+?)__', r'<strong style="font-weight: 600; color: #111827;">\1</strong>', text)
+    
+    # Italic: *text* or _text_
+    text = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<em style="font-style: italic;">\1</em>', text)
+    text = re.sub(r'(?<!_)_(?!_)(.+?)(?<!_)_(?!_)', r'<em style="font-style: italic;">\1</em>', text)
+    
+    # Inline code: `code`
+    text = re.sub(r'`([^`]+)`', r'<code style="background-color: #f3f4f6; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-size: 0.9em; color: #ef4444;">\1</code>', text)
+    
+    # Links: [text](url)
+    text = re.sub(r'\[([^\]]+)\]\(([^\)]+)\)', r'<a href="\2" style="color: #3b82f6; text-decoration: none;">\1</a>', text)
+    
+    return text
 
 
 def create_plain_text_fallback(html: str) -> str:

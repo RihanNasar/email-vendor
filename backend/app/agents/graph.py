@@ -13,11 +13,11 @@ from app.models.models import AIUsageLog
 
 class EmailProcessingAgent:
     """
-    LangGraph-based agent for processing emails and managing shipment requests
+    LangGraph-based agent for processing emails and managing freight forwarding and customs clearance requests
     
     Workflow:
-    1. Classify email (shipping request or not)
-    2. Extract shipment information
+    1. Classify email (freight/customs request or not)
+    2. Extract freight forwarding and customs clearance information
     3. Validate completeness
     4. Generate appropriate response
     """
@@ -92,10 +92,9 @@ class EmailProcessingAgent:
             "body": email_data["body"],
             "received_at": email_data["received_at"],
             
-            # Pass the heuristic hint. 
-            # Note: The 'classify' node will usually overwrite this based on LLM analysis,
-            # but the Service layer handles the final override if LLM fails but Regex succeeds.
-            "is_shipping_request": email_data.get("is_shipping_related", False),
+            # Pass the heuristic hint for both new and legacy fields
+            "is_freight_request": email_data.get("is_freight_related", email_data.get("is_shipping_related", False)),
+            "is_shipping_request": email_data.get("is_freight_related", email_data.get("is_shipping_related", False)),  # Legacy
             
             "category": "other",
             "classification_confidence": 0.0,
@@ -111,7 +110,10 @@ class EmailProcessingAgent:
             "agent_logs": [],
             
             # Ensure thread context is passed if available
-            "thread_context": email_data.get("thread_context", [])
+            "thread_context": email_data.get("thread_context", []),
+            
+            # Pass attachment data if available
+            "attachment_data": email_data.get("attachment_data")
         }
         
         # Run the graph

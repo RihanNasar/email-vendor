@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, createContext, useContext } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -25,6 +25,19 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "./contexts/AuthContext";
 import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./components/ProtectedRoute";
+
+// Create Sidebar Context
+const SidebarContext = createContext<{
+  setSidebarOpen: (open: boolean) => void;
+} | null>(null);
+
+export const useSidebar = () => {
+  const context = useContext(SidebarContext);
+  if (!context) {
+    throw new Error('useSidebar must be used within SidebarContext.Provider');
+  }
+  return context;
+};
 
 // --- Page Component Imports ---
 // Ensure these files exist in your project structure
@@ -53,16 +66,17 @@ const App: React.FC = () => {
   }, [location]);
 
   return (
-    <div className="flex h-screen bg-[#f8fafc] overflow-hidden font-poppins text-slate-900">
-      {/* Global Styles for Font & Hiding Scrollbars */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap'); 
-        .font-poppins { font-family: 'Poppins', sans-serif; }
-        
-        /* Utility to hide scrollbar but allow scrolling */
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
+    <SidebarContext.Provider value={{ setSidebarOpen }}>
+      <div className="flex h-screen bg-[#f8fafc] overflow-hidden font-poppins text-slate-900">
+        {/* Global Styles for Font & Hiding Scrollbars */}
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap'); 
+          .font-poppins { font-family: 'Poppins', sans-serif; }
+          
+          /* Utility to hide scrollbar but allow scrolling */
+          .no-scrollbar::-webkit-scrollbar { display: none; }
+          .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        `}</style>
 
       {/* Mobile Sidebar Overlay (Backdrop) */}
       <div
@@ -169,7 +183,8 @@ const App: React.FC = () => {
           </div>
         </main>
       </div>
-    </div>
+      </div>
+    </SidebarContext.Provider>
   );
 };
 
@@ -211,7 +226,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     },
     { path: "/categories", label: "Categories", icon: Tags },
     { path: "/usage", label: "AI Usage", icon: Zap, hideOnMobile: true },
-    { path: "/config", label: "Settings", icon: Settings, hideOnMobile: true },
+    { path: "/config", label: "Settings", icon: Settings },
   ];
 
   return (

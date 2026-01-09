@@ -14,10 +14,12 @@ import {
   Filter,
   HelpCircle,
   AlertCircle,
+  Menu,
 } from "lucide-react";
-import { emailsApi, sessionsApi } from "../services/api";
+import { emailsApi, sessionsApi, configApi } from "../services/api";
 import api from "../services/api";
 import type { Email, EmailThread, ShipmentSessionCreate } from "../types";
+import { useSidebar } from "../App";
 
 import EmailsMobile from "./EmailsMobile";
 
@@ -42,12 +44,14 @@ const Emails: React.FC = () => {
   // ==========================================
   // 1. STATE MANAGEMENT
   // ==========================================
+  const { setSidebarOpen } = useSidebar();
   const [emails, setEmails] = useState<Email[]>([]);
   const [loading, setLoading] = useState(true);
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>(
     []
   );
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState<string>("support@yourcompany.com");
+  const [replyText, setReplyText] = useState("");
 
   // Filters & Search
   const [filter, setFilter] = useState<string>("all");
@@ -94,6 +98,17 @@ const Emails: React.FC = () => {
     }
   };
 
+  const loadUserEmail = async () => {
+    try {
+      const response = await configApi.get();
+      if (response.data?.email_address) {
+        setUserEmail(response.data.email_address);
+      }
+    } catch (error) {
+      console.error("Failed to load user email:", error);
+    }
+  };
+
   const loadEmails = useCallback(async () => {
     try {
       setLoading(true);
@@ -118,6 +133,7 @@ const Emails: React.FC = () => {
   // Initial Load & Polling
   useEffect(() => {
     loadCustomCategories();
+    loadUserEmail();
   }, []);
 
   useEffect(() => {
@@ -172,7 +188,7 @@ const Emails: React.FC = () => {
             id: uniqueReplyId as any,
             message_id: `reply_${response.id}`,
             thread_id: email.thread_id,
-            sender_email: "support@yourcompany.com", // Or user's email
+            sender_email: userEmail,
             sender_name: "You",
             subject: email.subject,
             body: response.body,
@@ -220,7 +236,7 @@ const Emails: React.FC = () => {
         new Date(b.latestEmail.received_at).getTime() -
         new Date(a.latestEmail.received_at).getTime()
     );
-  }, [emails]);
+  }, [emails, userEmail]);
 
   // Client-side Search Filtering
   const displayThreads = useMemo(() => {
@@ -241,7 +257,7 @@ const Emails: React.FC = () => {
   // 4. ACTION HANDLERS
   // ==========================================
 
-  const handleSendReply = async (latestEmail: Email, content: string, files?: File[]) => {
+  const handleSendReply = async (latestEmail: Email, content: string, files?: File[], cc?: string[], bcc?: string[]) => {
     if (!content.trim()) return;
 
     try {
@@ -252,10 +268,10 @@ const Emails: React.FC = () => {
 
       // Use appropriate API based on whether files are attached
       if (files && files.length > 0) {
-        await emailsApi.replyWithAttachments(rootEmailId, content.trim(), files);
+        await emailsApi.replyWithAttachments(rootEmailId, content.trim(), files, cc, bcc);
         console.log(`Sent reply with ${files.length} attachment(s)`);
       } else {
-        await emailsApi.reply(rootEmailId, content.trim());
+        await emailsApi.reply(rootEmailId, content.trim(), cc, bcc);
       }
 
       await loadEmails(); // Refresh UI
@@ -380,6 +396,18 @@ const Emails: React.FC = () => {
     }
   };
 
+  // Mobile reply handler
+  const handleMobileReply = async (email: Email) => {
+    if (!replyText || !replyText.trim() || sendingReply) return;
+
+    try {
+      await handleSendReply(email, replyText);
+      setReplyText("");
+    } catch (error) {
+      console.error("Failed to send mobile reply:", error);
+    }
+  };
+
   // Shared props for mobile component
   const sharedProps = {
     emails,
@@ -391,10 +419,10 @@ const Emails: React.FC = () => {
     threads,
     expandedThreadId,
     toggleThread: setExpandedThreadId,
-    replyText: "",
-    setReplyText: () => {},
+    replyText,
+    setReplyText,
     sendingReply,
-    handleSendReply: async () => {},
+    handleSendReply: handleMobileReply,
     openSessionModal,
     page,
     setPage,
@@ -474,6 +502,38 @@ const Emails: React.FC = () => {
                         Standard
                       </div>
 
+                      {/* Freight Forwarding */}
+                      <button
+                        onClick={() => {
+                          setFilter("freight_quote");
+                          setIsCategoryDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 ${
+                          filter === "freight_quote"
+                            ? "bg-blue-100 text-blue-900"
+                            : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <Truck size={14} className="text-blue-600" />
+                        Freight Forwarding
+                      </button>
+
+                      {/* Customs Clearance */}
+                      <button
+                        onClick={() => {
+                          setFilter("customs_inquiry");
+                          setIsCategoryDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 ${
+                          filter === "customs_inquiry"
+                            ? "bg-green-100 text-green-900"
+                            : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <FileText size={14} className="text-green-600" />
+                        Customs Clearance
+                      </button>
+
                       {/* Shipping */}
                       <button
                         onClick={() => {
@@ -486,8 +546,8 @@ const Emails: React.FC = () => {
                             : "hover:bg-slate-50"
                         }`}
                       >
-                        <Truck size={14} className="text-blue-600" />
-                        Shipping
+                        <Truck size={14} className="text-blue-400" />
+                        Shipping (General)
                       </button>
 
                       {/* Query/Inquiry */}
@@ -600,9 +660,9 @@ const Emails: React.FC = () => {
           <div className="flex-1 min-w-0 bg-white flex flex-col relative z-0">
             <ChatWindow
               thread={selectedThread}
-              onReply={async (text, files) => {
+              onReply={async (text, files, cc, bcc) => {
                 if (selectedThread) {
-                  await handleSendReply(selectedThread.latestEmail, text, files);
+                  await handleSendReply(selectedThread.latestEmail, text, files, cc, bcc);
                 }
               }}
               onOpenSessionModal={openSessionModal}
@@ -623,13 +683,13 @@ const Emails: React.FC = () => {
                       <Truck size={24} strokeWidth={2} />
                     </div>
                     {sessionModalMode === "update"
-                      ? "Update Shipment"
-                      : "Create Shipment"}
+                      ? "Update " + (selectedEmailForSession?.category === "customs_inquiry" || selectedEmailForSession?.category === "clearance_request" ? "Customs Clearance" : "Freight Quote")
+                      : "Create " + (selectedEmailForSession?.category === "customs_inquiry" || selectedEmailForSession?.category === "clearance_request" ? "Customs Clearance" : "Freight Quote")}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 ml-12 font-medium font-poppins">
                     {sessionModalMode === "update"
-                      ? "Modify existing shipment details."
-                      : "Convert this conversation into a trackable order."}
+                      ? "Modify existing order details."
+                      : "Convert this inquiry into a trackable order."}
                   </p>
                 </div>
                 <button

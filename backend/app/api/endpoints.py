@@ -1,9 +1,11 @@
-import os
+# import os
 import smtplib
 import imaplib
 import json
 import base64
+import io
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Body, Query, UploadFile, File, Form
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional, Dict, Any
 from datetime import datetime
@@ -15,9 +17,12 @@ from app.models.database import get_db
 from app.config import settings  # Import global settings for runtime updates
 from app.models.schemas import (
     EmailResponse,
-    ShipmentSessionResponse,
-    ShipmentSessionCreate,
-    ShipmentStatusEnum,
+    ClearanceJobResponse,
+    ClearanceJobCreate,
+    JobStatusEnum,
+    ShipmentSessionResponse,  # Legacy
+    ShipmentSessionCreate,  # Legacy
+    ShipmentStatusEnum,  # Legacy
     VendorResponse,
     VendorCreate,
     VendorUpdate,
@@ -28,9 +33,11 @@ from app.models.schemas import (
     CategorySimilarityCheck
 )
 from app.models.models import (
-    ShipmentStatus, 
+    JobStatus,
+    ShipmentStatus,  # Legacy
     Email, 
-    ShipmentSession, 
+    ClearanceJob,
+    ShipmentSession,  # Legacy
     Vendor, 
     EmailCategory,
     SystemConfig, # Imported from models.py
@@ -39,7 +46,7 @@ from app.models.models import (
 from app.services.smtp_service import smtp_service
 from app.services.email_service import EmailService
 from app.services.category_service import CategoryService
-
+import os
 router = APIRouter()
 
 # ==========================================
@@ -48,10 +55,14 @@ router = APIRouter()
 
 class EmailReplyRequest(BaseModel):
     content: str
+    cc: Optional[List[str]] = None
+    bcc: Optional[List[str]] = None
 
 class EmailReplyWithAttachmentsRequest(BaseModel):
     content: str
     attachments: Optional[List[Dict[str, str]]] = None  # List of {filename, data_base64, content_type}
+    cc: Optional[List[str]] = None
+    bcc: Optional[List[str]] = None
 
 class SessionStatusUpdate(BaseModel):
     status: str
@@ -203,7 +214,7 @@ async def process_emails(
 
 @router.get("/emails/", response_model=List[EmailResponse])
 async def get_emails(
-    category: Optional[str] = Query(None, description="Filter by category: all, shipping, query, spam"),
+    category: Optional[str] = Query(None, description="Filter by category: freight_quote, customs_inquiry, shipping_request, query, spam, or custom category name"),
     is_shipping_request: Optional[bool] = None,
     limit: int = 20,
     offset: int = 0,
@@ -236,6 +247,132 @@ async def get_email(
     return email
 
 
+@router.get("/emails/{email_id}/attachments/{filename:path}")
+async def get_attachment(
+    email_id: int,
+    filename: str,
+    db: Session = Depends(get_db)
+):
+    """Get attachment file for preview or download"""
+    import time
+    from urllib.parse import unquote
+    start_time = time.time()
+    
+    # Ensure filename is properly decoded
+    filename = unquote(filename)
+    
+    print(f"[ATTACHMENT] Request for email_id={email_id}, filename={filename}", flush=True)
+    
+    email = db.query(Email).filter(Email.id == email_id).first()
+    
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+    
+    print(f"[ATTACHMENT] Found email with message_id={email.message_id}", flush=True)
+    
+    # Get the message from IMAP to retrieve attachment
+    from app.services.smtp_service import SMTPService
+    from app.config import settings
+    
+    try:
+        smtp_service = SMTPService()
+        
+        # Connect to IMAP and fetch the message
+        if not smtp_service.connect_imap():
+            raise HTTPException(status_code=500, detail="Failed to connect to email server")
+        
+        print(f"[ATTACHMENT] Connected to IMAP", flush=True)
+        
+        # Since message_id might not be the actual Message-ID header, 
+        # search by subject and sender
+        smtp_service.imap_connection.select('INBOX')
+        
+        # Search by subject and sender (more reliable for this database)
+        from_email = email.sender_email.split('@')[0]  # Get username part
+        search_criteria = f'FROM "{from_email}" SUBJECT "{email.subject}"'
+        print(f"[ATTACHMENT] Searching with criteria: {search_criteria}", flush=True)
+        
+        status, messages = smtp_service.imap_connection.search(None, search_criteria)
+        
+        print(f"[ATTACHMENT] Search status={status}, found {len(messages[0].split()) if messages[0] else 0} messages", flush=True)
+        
+        if status != 'OK' or not messages[0]:
+            # Fallback: search all messages
+            print(f"[ATTACHMENT] Fallback to ALL search", flush=True)
+            status, messages = smtp_service.imap_connection.search(None, 'ALL')
+            if status != 'OK':
+                raise HTTPException(status_code=500, detail="Failed to search messages")
+        
+        # Find the message with matching subject and sender
+        import email as email_lib
+        from email.utils import parsedate_to_datetime
+        message_ids = messages[0].split()
+        print(f"[ATTACHMENT] Searching through {len(message_ids)} messages", flush=True)
+        
+        for idx, msg_id in enumerate(message_ids):
+            try:
+                status, msg_data = smtp_service.imap_connection.fetch(msg_id, '(RFC822)')
+                if status != 'OK' or not msg_data or not msg_data[0]:
+                    continue
+                    
+                email_message = email_lib.message_from_bytes(msg_data[0][1])
+                msg_subject = email_message.get('Subject', '').strip()
+                msg_from = email_message.get('From', '').strip()
+                
+                # Match by subject and sender
+                if email.subject in msg_subject and email.sender_email.split('@')[0] in msg_from:
+                    print(f"[ATTACHMENT] Found matching message at index {idx}", flush=True)
+                    # Found the message, extract attachment
+                    for part in email_message.walk():
+                        part_filename = part.get_filename()
+                        
+                        if part_filename:
+                            # Decode filename if needed
+                            from email.header import decode_header
+                            decoded = decode_header(part_filename)
+                            if decoded and decoded[0][0]:
+                                if isinstance(decoded[0][0], bytes):
+                                    part_filename = decoded[0][0].decode(decoded[0][1] or 'utf-8')
+                                else:
+                                    part_filename = decoded[0][0]
+                            
+                            print(f"[ATTACHMENT] Found attachment: '{part_filename}' (comparing with '{filename}')", flush=True)
+                            
+                            # More flexible filename matching (case-insensitive, strip whitespace)
+                            if part_filename.strip().lower() == filename.strip().lower():
+                                # Found the attachment
+                                attachment_data = part.get_payload(decode=True)
+                                content_type = part.get_content_type()
+                                
+                                print(f"[ATTACHMENT] Matched! Size: {len(attachment_data)} bytes, type: {content_type}", flush=True)
+                                print(f"[ATTACHMENT] Total time: {time.time() - start_time:.2f}s", flush=True)
+                                
+                                smtp_service.disconnect_imap()
+                                
+                                return StreamingResponse(
+                                    io.BytesIO(attachment_data),
+                                    media_type=content_type,
+                                    headers={
+                                        'Content-Disposition': f'inline; filename="{filename}"'
+                                    }
+                                )
+            except Exception as e:
+                print(f"[ATTACHMENT] Error processing message {msg_id}: {e}", flush=True)
+                continue
+        
+        smtp_service.disconnect_imap()
+        print(f"[ATTACHMENT] Attachment not found after searching {len(message_ids)} messages", flush=True)
+        raise HTTPException(status_code=404, detail="Attachment not found")
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[ATTACHMENT ERROR] {e}", flush=True)
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve attachment: {str(e)}")
+
+
 @router.post("/emails/{email_id}/reply")
 async def reply_to_email(
     email_id: int,
@@ -254,7 +391,9 @@ async def reply_to_email(
         response = email_service.send_response_email(
             email=email,
             message=reply_data.content,
-            response_type="manual_reply"
+            response_type="manual_reply",
+            cc=reply_data.cc,
+            bcc=reply_data.bcc
         )
         
         if not response:
@@ -289,15 +428,22 @@ async def reply_to_email_with_attachments(
     email_id: int,
     content: str = Form(...),
     files: List[UploadFile] = File(default=[]),
+    cc: Optional[str] = Form(None),
+    bcc: Optional[str] = Form(None),
     email_service: EmailService = Depends(get_email_service)
 ):
     """
     Manually reply to a specific email with attachments.
     Supports multiple file uploads (PDF, Word, Excel, CSV, Images).
+    CC and BCC are comma-separated email addresses.
     """
     email = email_service.get_email_by_id(email_id)
     if not email:
         raise HTTPException(status_code=404, detail="Email not found")
+    
+    # Parse cc and bcc from comma-separated strings
+    cc_list = [e.strip() for e in cc.split(',')] if cc else None
+    bcc_list = [e.strip() for e in bcc.split(',')] if bcc else None
         
     try:
         # Process uploaded files
@@ -331,7 +477,9 @@ async def reply_to_email_with_attachments(
             html=True,
             plain_text=plain_text_body,
             in_reply_to=email.message_id,
-            references=email.message_id
+            references=email.message_id,
+            cc=cc_list,
+            bcc=bcc_list
         )
         
         if not message_id:
@@ -536,6 +684,14 @@ async def extract_shipment_info_from_thread(
     try:
         result = extractor(state)
         extracted_info = result.get('extracted_info', {})
+        
+        # Map cargo_description to package_description for frontend compatibility
+        if 'cargo_description' in extracted_info and not extracted_info.get('package_description'):
+            extracted_info['package_description'] = extracted_info['cargo_description']
+        
+        # Also check if only package_description exists (legacy)
+        if 'package_description' in extracted_info and not extracted_info.get('cargo_description'):
+            extracted_info['cargo_description'] = extracted_info['package_description']
         
         # Identify missing critical fields
         critical_fields = ['sender_name', 'package_description']

@@ -156,14 +156,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                 {/* Content */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center h-12">
-                  {/* Row 1: Name & Date */}
+                  {/* Row 1: Subject & Date */}
                   <div className="flex justify-between items-baseline mb-0.5">
                     <h3
                       className={`text-[15px] truncate pr-2 font-bold ${
                         isSelected ? "text-slate-900" : "text-slate-800"
                       }`}
                     >
-                      {contactName}
+                      {latestEmail.subject || "(No Subject)"}
                     </h3>
                     <span
                       className={`text-[11px] whitespace-nowrap font-medium ${
@@ -174,7 +174,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     </span>
                   </div>
 
-                  {/* Row 2: Subject/Preview & Badges */}
+                  {/* Row 2: Sender Name & Badges */}
                   <div className="flex items-center justify-between gap-2">
                     <p
                       className={`text-[13px] truncate leading-tight ${
@@ -183,10 +183,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     >
                       {latestEmail.is_reply && (
                         <span className="text-slate-800 font-medium mr-1">
-                          You:
+                          You replied to
                         </span>
                       )}
-                      {latestEmail.subject || "(No Subject)"}
+                      {contactName}
                     </p>
 
                     {/* Badge Container */}

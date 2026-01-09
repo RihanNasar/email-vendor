@@ -74,3 +74,11 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def get_db_url() -> str:
+    """Get the database URL for SQLAlchemy/Alembic"""
+    if settings.database_url:
+        return settings.database_url
+    # Default to SQLite for development
+    return "sqlite:///./app.db"

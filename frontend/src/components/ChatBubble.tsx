@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import type { Email } from "../types";
 import { formatDate } from "../utils/emailUtils"; // Ensure this util exists or replace with local helper
 import EmailBodyRenderer from "./EmailBodyRenderer"; // Ensure this component is imported correctly
-import { Paperclip } from "lucide-react";
+import { Paperclip, Eye } from "lucide-react";
+import { AttachmentPreviewModal } from "./AttachmentPreviewModal";
 
 interface ChatBubbleProps {
   email: Email;
@@ -10,6 +11,8 @@ interface ChatBubbleProps {
 }
 
 export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
+  const [previewFile, setPreviewFile] = useState<{ emailId: number; filename: string } | null>(null);
+
   return (
     <div
       className={`
@@ -71,7 +74,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
                 */}
             <div
               className={`break-words ${
-                isMe ? "[&_*]:text-white/95" : "[&_*]:text-slate-700"
+                isMe ? "text-white [&_*]:!text-white [&_p]:!text-white [&_div]:!text-white [&_span]:!text-white" : "[&_*]:text-slate-700"
               }`}
             >
               <EmailBodyRenderer
@@ -81,31 +84,81 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
             </div>
 
             {/* Attachments Display */}
-            {email.attachment_count && email.attachment_count > 0 && email.attachment_info && (
-              <div className="mt-3 pt-3 border-t border-white/20">
-                <div className="flex items-center gap-2 mb-2">
+            {email.attachment_count > 0 && email.attachment_info && (
+              <div className="mt-4 pt-3 border-t border-opacity-20" style={{ borderColor: isMe ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.1)' }}>
+                <div className="flex items-center gap-2 mb-2.5">
                   <Paperclip className="w-4 h-4" />
-                  <span className="text-xs font-semibold">
-                    {email.attachment_count} attachment{email.attachment_count > 1 ? 's' : ''}
+                  <span className="text-xs font-bold uppercase tracking-wide opacity-90">
+                    {email.attachment_count} Attachment{email.attachment_count > 1 ? 's' : ''}
                   </span>
                 </div>
-                <div className="space-y-1">
-                  {email.attachment_info.files.map((file, idx) => (
-                    <div
-                      key={idx}
-                      className={`text-xs px-2 py-1 rounded ${
-                        isMe ? 'bg-white/10' : 'bg-slate-100'
-                      }`}
-                    >
-                      {file.filename} ({Math.round(file.size / 1024)}KB)
-                    </div>
-                  ))}
+                <div className="space-y-2">
+                  {email.attachment_info.files.map((file, idx) => {
+                    // Determine file type for icon
+                    const ext = file.filename.split('.').pop()?.toLowerCase() || '';
+                    const isPdf = ext === 'pdf';
+                    const isImage = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'].includes(ext);
+                    const isDoc = ['doc', 'docx', 'txt', 'rtf'].includes(ext);
+                    const isSpreadsheet = ['xls', 'xlsx', 'csv'].includes(ext);
+                    const canPreview = isPdf || isImage;
+                    
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-all ${
+                          isMe 
+                            ? 'bg-white bg-opacity-15 hover:bg-opacity-25' 
+                            : 'bg-slate-50 hover:bg-slate-100 border border-slate-200'
+                        }`}
+                      >
+                        <div className={`flex-shrink-0 w-8 h-8 rounded flex items-center justify-center text-sm font-bold ${
+                          isPdf ? 'bg-red-500 text-white' :
+                          isImage ? 'bg-blue-500 text-white' :
+                          isDoc ? 'bg-blue-600 text-white' :
+                          isSpreadsheet ? 'bg-green-600 text-white' :
+                          isMe ? 'bg-white bg-opacity-20 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {isPdf ? '📄' : isImage ? '🖼️' : isDoc ? '📝' : isSpreadsheet ? '📊' : '📎'}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className={`font-medium truncate ${isMe ? 'text-white' : 'text-slate-800'}`}>
+                            {file.filename}
+                          </div>
+                          <div className={`text-[10px] mt-0.5 ${isMe ? 'text-white text-opacity-70' : 'text-slate-500'}`}>
+                            {(file.size / 1024).toFixed(1)} KB · {ext.toUpperCase()}
+                          </div>
+                        </div>
+                        {canPreview && (
+                          <button
+                            onClick={() => setPreviewFile({ emailId: email.id, filename: file.filename })}
+                            className={`flex-shrink-0 p-2 rounded-lg transition-all hover:scale-110 ${
+                              isMe 
+                                ? 'bg-white bg-opacity-20 hover:bg-opacity-30 text-white' 
+                                : 'bg-blue-100 hover:bg-blue-200 text-blue-700'
+                            }`}
+                            title="Preview"
+                          >
+                            <Eye size={14} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* Preview Modal */}
+      {previewFile && (
+        <AttachmentPreviewModal
+          emailId={previewFile.emailId}
+          filename={previewFile.filename}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
     </div>
   );
 };

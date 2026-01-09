@@ -23,7 +23,9 @@ type VendorType =
   | "logistics"
   | "freight"
   | "courier"
-  | "warehouse";
+  | "warehouse"
+  | "freight_forwarder"
+  | "customs_broker";
 
 // Define the interface for the form state
 interface VendorFormData {
@@ -197,10 +199,10 @@ const Vendors: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
-              Vendors
+              Vendors & Partners
             </h1>
             <p className="text-sm text-gray-500 mt-2 font-medium max-w-md">
-              Manage logistics providers and track their performance history.
+              Manage freight forwarders, customs brokers, and logistics providers.
             </p>
           </div>
           <button
@@ -225,8 +227,7 @@ const Vendors: React.FC = () => {
               No vendors yet
             </h3>
             <p className="text-sm text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed">
-              Add logistics providers to start assigning shipments and tracking
-              quotes.
+              Add freight forwarders, customs brokers, and logistics providers to start managing clearance jobs.
             </p>
             <button
               onClick={() => {

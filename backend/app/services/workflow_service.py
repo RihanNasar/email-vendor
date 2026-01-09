@@ -1,0 +1,808 @@
+"""
+Automatic Email Reply Workflow Service
+
+Handles automatic workflows for:
+1. Freight Forwarding - requests missing information about cargo/shipment
+2. Customs Clearance - requests missing documents (BOL, invoice, packing list)
+"""
+from datetime import datetime
+from typing import Dict, List, Optional, Tuple, Any
+from sqlalchemy.orm import Session
+from langchain_openai import ChatOpenAI
+from langchain.prompts import ChatPromptTemplate
+
+from app.models.models import (
+    Email, ClearanceJob, EmailResponse, JobStatus, EmailCategory
+)
+from app.config import settings
+from app.services.smtp_service import smtp_service
+
+
+class WorkflowService:
+    """Service for handling automatic freight/customs workflows"""
+    
+    # Required fields for freight forwarding
+    FREIGHT_REQUIRED_FIELDS = [
+        'cargo_description',
+        'cargo_weight',
+        'cargo_dimensions',
+        'sender_city',
+        'sender_country',
+        'recipient_city',
+        'recipient_country',
+        'transport_mode'
+    ]
+    
+    # Optional but important freight fields
+    FREIGHT_OPTIONAL_FIELDS = [
+        'cargo_value',
+        'sender_address',
+        'recipient_address',
+        'incoterm',
+        'hs_code',
+        'service_type'
+    ]
+    
+    # Required documents for customs clearance
+    CUSTOMS_REQUIRED_DOCUMENTS = [
+        'Bill of Lading',
+        'Commercial Invoice',
+        'Packing List'
+    ]
+    
+    # Optional customs documents
+    CUSTOMS_OPTIONAL_DOCUMENTS = [
+        'Certificate of Origin',
+        'Import License',
+        'Customs Declaration'
+    ]
+    
+    def __init__(self, db: Session):
+        self.db = db
+        self.smtp_service = smtp_service
+        self.llm = None
+        
+        if settings.openai_api_key:
+            try:
+                self.llm = ChatOpenAI(
+                    model="gpt-4o-mini",
+                    temperature=0.3,
+                    api_key=settings.openai_api_key
+                )
+            except Exception as e:
+                print(f"[WORKFLOW] Failed to initialize LLM: {e}", flush=True)
+    
+    def determine_workflow_type(self, email: Email, job: ClearanceJob) -> str:
+        """
+        Determine if this is freight forwarding or customs clearance workflow
+        
+        Returns:
+            'freight' - Freight forwarding workflow (needs cargo/location details)
+            'customs' - Customs clearance workflow (needs documents)
+            'mixed' - Both freight and customs
+        """
+        # Check email category
+        is_customs = email.category in [
+            EmailCategory.CUSTOMS_INQUIRY,
+            EmailCategory.CLEARANCE_REQUEST,
+            EmailCategory.DOCUMENTATION
+        ]
+        
+        is_freight = email.category == EmailCategory.FREIGHT_QUOTE or email.is_freight_request
+        
+        # Check if customs-related fields are present
+        has_customs_indicators = any([
+            job.customs_status,
+            job.bond_required,
+            job.duties_paid,
+            job.required_documents
+        ])
+        
+        # Check if freight-related fields are present
+        has_freight_indicators = any([
+            job.transport_mode,
+            job.incoterm,
+            job.cargo_description,
+            job.sender_city or job.recipient_city
+        ])
+        
+        if is_customs or has_customs_indicators:
+            if is_freight or has_freight_indicators:
+                return 'mixed'
+            return 'customs'
+        
+        return 'freight'
+    
+    def check_freight_completeness(self, job: ClearanceJob) -> Tuple[bool, List[str]]:
+        """
+        Check if all required freight information is present
+        
+        Returns:
+            (is_complete, missing_fields)
+        """
+        missing = []
+        
+        for field in self.FREIGHT_REQUIRED_FIELDS:
+            value = getattr(job, field, None)
+            
+            # Special handling for location fields (city OR address is acceptable)
+            if field == 'sender_city' and (job.sender_city or job.sender_address):
+                continue
+            if field == 'recipient_city' and (job.recipient_city or job.recipient_address):
+                continue
+            
+            if not value:
+                missing.append(field)
+        
+        return (len(missing) == 0, missing)
+    
+    def check_customs_completeness(self, job: ClearanceJob, email: Email) -> Tuple[bool, List[str]]:
+        """
+        Check if all required customs documents are present
+        
+        Also analyzes document contents and extracts data to update the job
+        
+        Returns:
+            (is_complete, missing_documents)
+        """
+        # Get all attachments for this email thread
+        thread_emails = self.db.query(Email).filter(
+            Email.thread_id == email.thread_id
+        ).all()
+        
+        # Collect all attachment names and full attachment info
+        all_attachments = []
+        all_attachment_details = []
+        for e in thread_emails:
+            if e.attachment_info:
+                # Handle both dict format {'files': [...]} and list format
+                files_list = []
+                if isinstance(e.attachment_info, dict):
+                    files_list = e.attachment_info.get('files', [])
+                elif isinstance(e.attachment_info, list):
+                    files_list = e.attachment_info
+                
+                for att in files_list:
+                    # Handle both dict and string formats
+                    if isinstance(att, dict):
+                        filename = att.get('filename', '').lower()
+                        content_type = att.get('content_type', '')
+                    elif isinstance(att, str):
+                        filename = att.lower()
+                        content_type = ''
+                    else:
+                        continue
+                    
+                    all_attachments.append(filename)
+                    all_attachment_details.append({
+                        'email_id': e.id,
+                        'filename': filename,
+                        'content_type': content_type,
+                        'attachment_data': att
+                    })
+        
+        missing_docs = []
+        found_docs = {}
+        
+        for required_doc in self.CUSTOMS_REQUIRED_DOCUMENTS:
+            # Check if document name appears in any attachment
+            doc_keywords = self._get_document_keywords(required_doc)
+            
+            # Find matching attachments
+            matching_attachments = [
+                att for att in all_attachment_details
+                if any(keyword in att['filename'] for keyword in doc_keywords)
+            ]
+            
+            if matching_attachments:
+                found_docs[required_doc] = matching_attachments[0]
+                print(f"[WORKFLOW CUSTOMS] Found {required_doc}: {matching_attachments[0]['filename']}", flush=True)
+            else:
+                missing_docs.append(required_doc)
+        
+        # If documents are found, analyze them and extract data
+        if found_docs and not missing_docs:
+            print(f"[WORKFLOW CUSTOMS] All documents found, analyzing contents...", flush=True)
+            self._analyze_customs_documents(job, found_docs)
+        
+        return (len(missing_docs) == 0, missing_docs)
+    
+    def _get_document_keywords(self, document_type: str) -> List[str]:
+        """Get keywords to search for in attachment filenames"""
+        keywords_map = {
+            'Bill of Lading': ['bill', 'lading', 'bol', 'b/l', 'bl', 'awb', 'airway'],
+            'Commercial Invoice': ['invoice', 'inv', 'commercial'],
+            'Packing List': ['packing', 'pack list', 'packing list', 'pl', 'pack_list'],
+            'Certificate of Origin': ['certificate', 'origin', 'coo', 'c/o'],
+            'Import License': ['license', 'licence', 'import'],
+            'Customs Declaration': ['declaration', 'customs', 'entry']
+        }
+        return keywords_map.get(document_type, [document_type.lower()])
+    
+    def _analyze_customs_documents(self, job: ClearanceJob, found_docs: Dict[str, Dict]) -> None:
+        """
+        Analyze customs documents and extract data to update the job
+        
+        This uses AI to extract relevant information from:
+        - Bill of Lading: tracking numbers, cargo details, shipper/consignee
+        - Commercial Invoice: cargo value, HS codes, item descriptions
+        - Packing List: cargo dimensions, weights, item quantities
+        """
+        try:
+            # Import attachment service here to avoid circular imports
+            from app.services.attachment_service import AttachmentService
+            attachment_service = AttachmentService()
+            
+            extracted_data = {}
+            
+            for doc_type, attachment_detail in found_docs.items():
+                print(f"[WORKFLOW ANALYZE] Processing {doc_type}: {attachment_detail['filename']}", flush=True)
+                
+                # Determine context for AI analysis
+                context = self._get_document_context(doc_type)
+                
+                # Note: In a real implementation, you would need to fetch the actual file content
+                # For now, we'll log that analysis would happen here
+                # The attachment_service.process_* methods need the raw file bytes
+                
+                # TODO: Implement document content retrieval and analysis
+                # This would involve:
+                # 1. Fetching the email with attachment
+                # 2. Getting the binary content of the attachment
+                # 3. Calling attachment_service.process_* based on file type
+                # 4. Extracting and updating job fields
+                
+                print(f"[WORKFLOW ANALYZE] Would analyze {doc_type} with context: {context}", flush=True)
+                # extracted_info = attachment_service.process_document(
+                #     file_data=attachment_bytes,
+                #     filename=attachment_detail['filename'],
+                #     content_type=attachment_detail['content_type'],
+                #     context=context
+                # )
+            
+            # Update job with extracted data
+            if extracted_data:
+                for field, value in extracted_data.items():
+                    if value and not getattr(job, field, None):
+                        setattr(job, field, value)
+                        print(f"[WORKFLOW ANALYZE] Updated {field} from document", flush=True)
+                
+                self.db.commit()
+        
+        except Exception as e:
+            print(f"[WORKFLOW ANALYZE] Error analyzing documents: {e}", flush=True)
+    
+    def _get_document_context(self, document_type: str) -> str:
+        """Get AI context for document type"""
+        context_map = {
+            'Bill of Lading': 'freight forwarding request',
+            'Commercial Invoice': 'invoice',
+            'Packing List': 'packing list'
+        }
+        return context_map.get(document_type, 'document')
+    
+    def process_workflow(self, email: Email, job: ClearanceJob) -> Optional[EmailResponse]:
+        """
+        Main workflow processing method
+        
+        Checks completeness and sends automatic reply if needed
+        
+        Returns:
+            EmailResponse if reply was sent, None otherwise
+        """
+        workflow_type = self.determine_workflow_type(email, job)
+        print(f"[WORKFLOW] Processing {workflow_type} workflow for job #{job.id}", flush=True)
+        
+        # Check if we've already sent a missing info request recently
+        recent_missing_info = self.db.query(EmailResponse).filter(
+            EmailResponse.email_id == email.id,
+            EmailResponse.response_type.in_(['missing_info', 'missing_documents'])
+        ).first()
+        
+        if recent_missing_info:
+            print(f"[WORKFLOW] Already sent missing info request for email #{email.id}", flush=True)
+            return None
+        
+        if workflow_type == 'freight':
+            return self._process_freight_workflow(email, job)
+        elif workflow_type == 'customs':
+            return self._process_customs_workflow(email, job)
+        elif workflow_type == 'mixed':
+            return self._process_mixed_workflow(email, job)
+        
+        return None
+    
+    def _process_freight_workflow(self, email: Email, job: ClearanceJob) -> Optional[EmailResponse]:
+        """Handle freight forwarding workflow"""
+        is_complete, missing_fields = self.check_freight_completeness(job)
+        
+        if is_complete:
+            print(f"[WORKFLOW FREIGHT] All required fields present for job #{job.id}", flush=True)
+            job.status = JobStatus.DOCUMENTATION_PENDING
+            job.missing_fields = []
+            self.db.commit()
+            return None
+        
+        print(f"[WORKFLOW FREIGHT] Missing fields for job #{job.id}: {missing_fields}", flush=True)
+        
+        # Update job with missing fields
+        job.missing_fields = missing_fields
+        job.missing_info_updated_at = datetime.utcnow()
+        self.db.commit()
+        
+        # Generate and send automatic reply
+        reply_message = self._generate_freight_missing_info_message(missing_fields, job)
+        
+        return self._send_automatic_reply(
+            email=email,
+            job=job,
+            message=reply_message,
+            response_type='missing_info',
+            missing_fields=missing_fields
+        )
+    
+    def _process_customs_workflow(self, email: Email, job: ClearanceJob) -> Optional[EmailResponse]:
+        """Handle customs clearance workflow"""
+        is_complete, missing_docs = self.check_customs_completeness(job, email)
+        
+        if is_complete:
+            print(f"[WORKFLOW CUSTOMS] All required documents present for job #{job.id}", flush=True)
+            job.status = JobStatus.SUBMITTED
+            job.required_documents = self.CUSTOMS_REQUIRED_DOCUMENTS
+            self.db.commit()
+            return None
+        
+        print(f"[WORKFLOW CUSTOMS] Missing documents for job #{job.id}: {missing_docs}", flush=True)
+        
+        # Update job with missing documents
+        job.required_documents = missing_docs
+        job.missing_info_updated_at = datetime.utcnow()
+        self.db.commit()
+        
+        # Generate and send automatic reply
+        reply_message = self._generate_customs_missing_docs_message(missing_docs, job)
+        
+        return self._send_automatic_reply(
+            email=email,
+            job=job,
+            message=reply_message,
+            response_type='missing_documents',
+            missing_fields=missing_docs
+        )
+    
+    def _process_mixed_workflow(self, email: Email, job: ClearanceJob) -> Optional[EmailResponse]:
+        """Handle mixed freight + customs workflow"""
+        freight_complete, missing_fields = self.check_freight_completeness(job)
+        customs_complete, missing_docs = self.check_customs_completeness(job, email)
+        
+        if freight_complete and customs_complete:
+            print(f"[WORKFLOW MIXED] All requirements met for job #{job.id}", flush=True)
+            job.status = JobStatus.SUBMITTED
+            job.missing_fields = []
+            job.required_documents = self.CUSTOMS_REQUIRED_DOCUMENTS
+            self.db.commit()
+            return None
+        
+        # Combine missing items
+        all_missing = []
+        if missing_fields:
+            all_missing.extend(missing_fields)
+        if missing_docs:
+            all_missing.extend([f"Document: {doc}" for doc in missing_docs])
+        
+        print(f"[WORKFLOW MIXED] Missing items for job #{job.id}: {all_missing}", flush=True)
+        
+        # Update job
+        job.missing_fields = missing_fields
+        job.required_documents = missing_docs
+        job.missing_info_updated_at = datetime.utcnow()
+        self.db.commit()
+        
+        # Generate combined message
+        reply_message = self._generate_mixed_missing_info_message(
+            missing_fields, missing_docs, job
+        )
+        
+        return self._send_automatic_reply(
+            email=email,
+            job=job,
+            message=reply_message,
+            response_type='missing_info',
+            missing_fields=all_missing
+        )
+    
+    def _generate_freight_missing_info_message(
+        self, 
+        missing_fields: List[str],
+        job: ClearanceJob
+    ) -> str:
+        """Generate a friendly message requesting missing freight information"""
+        
+        if not self.llm:
+            # Fallback to template-based message
+            return self._generate_template_freight_message(missing_fields)
+        
+        try:
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", """You are a professional freight forwarding customer service representative.
+Generate a clear, professional email requesting missing information for a freight quote or booking.
+
+Guidelines:
+- Use professional, business-appropriate tone
+- Be polite and helpful
+- Keep it concise (2-3 sentences plus the list)
+- List what's missing clearly
+- DO NOT mention what information you already have
+- End naturally without excessive friendliness
+
+DO NOT include signature, closing, or contact info."""),
+                ("human", """Generate a request for missing freight information.
+
+Missing information:
+{missing_fields}
+
+Cargo context: {cargo_desc}
+
+Keep it professional and clear.""")
+            ])
+            
+            formatted_fields = "\n".join([
+                f"- {field.replace('_', ' ').replace('cargo ', '').replace('sender ', 'origin ').replace('recipient ', 'destination ').title()}"
+                for field in missing_fields
+            ])
+            
+            cargo_desc = job.cargo_description or "your shipment"
+            
+            formatted_prompt = prompt.format_messages(
+                missing_fields=formatted_fields,
+                cargo_desc=cargo_desc
+            )
+            
+            response = self.llm.invoke(formatted_prompt)
+            message = response.content
+            
+            # Add signature from config
+            message = self._add_signature(message)
+            
+            return message
+        
+        except Exception as e:
+            print(f"[WORKFLOW] LLM generation failed: {e}", flush=True)
+            return self._generate_template_freight_message(missing_fields)
+    
+    def _generate_customs_missing_docs_message(
+        self,
+        missing_docs: List[str],
+        job: ClearanceJob
+    ) -> str:
+        """Generate a friendly message requesting missing customs documents"""
+        
+        if not self.llm:
+            return self._generate_template_customs_message(missing_docs)
+        
+        try:
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", """You are a professional customs clearance specialist.
+Generate a clear, professional email requesting ONLY the missing customs documents listed below.
+
+CRITICAL INSTRUCTIONS:
+- DO NOT list or request documents that are NOT in the missing list
+- DO NOT mention "Commercial Invoice, Packing List, Certificate of Origin" generically
+- ONLY request the SPECIFIC documents listed in the missing_docs parameter
+- Be precise and accurate about what is missing
+
+Guidelines:
+- Use professional, business-appropriate tone
+- Be polite and direct
+- Keep it concise (2-3 sentences plus the list)
+- List ONLY the missing documents clearly
+- Explain briefly that these are required for customs clearance
+- End naturally
+
+DO NOT include signature, closing, or contact info."""),
+                ("human", """Generate a request for ONLY these missing customs documents. Do not request anything else.
+
+Missing documents that need to be provided:
+{missing_docs}
+
+Shipment reference: {reference}
+
+Be specific - only ask for the documents listed above.""")
+            ])
+            
+            formatted_docs = "\n".join([f"- {doc}" for doc in missing_docs])
+            reference = job.reference_number or job.tracking_number or "your shipment"
+            
+            formatted_prompt = prompt.format_messages(
+                missing_docs=formatted_docs,
+                reference=reference
+            )
+            
+            response = self.llm.invoke(formatted_prompt)
+            message = response.content
+            
+            # Add signature
+            message = self._add_signature(message)
+            
+            return message
+        
+        except Exception as e:
+            print(f"[WORKFLOW] LLM generation failed: {e}", flush=True)
+            return self._generate_template_customs_message(missing_docs)
+    
+    def _generate_mixed_missing_info_message(
+        self,
+        missing_fields: List[str],
+        missing_docs: List[str],
+        job: ClearanceJob
+    ) -> str:
+        """Generate message for both missing fields and documents"""
+        
+        if not self.llm:
+            return self._generate_template_mixed_message(missing_fields, missing_docs)
+        
+        try:
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", """You are a professional freight and customs specialist.
+Generate a clear, professional email requesting ONLY the missing information and documents.
+
+CRITICAL: DO NOT ask for information or documents that are NOT in the missing lists.
+Only request what is explicitly listed below.
+
+Guidelines:
+- Use professional, business-appropriate tone
+- If both information and documents are missing, organize into two sections
+- If only documents are missing, just list the documents
+- If only information is missing, just list the information
+- Keep it concise but complete
+- Be polite and direct
+- End naturally
+- NEVER list items that are marked as "None"
+
+DO NOT include signature, closing, or contact info."""),
+                ("human", """Generate a request for ONLY the missing items below. Do not request anything else.
+
+Missing information needed:
+{missing_fields}
+
+Missing documents needed:
+{missing_docs}
+
+IMPORTANT: Only ask for items that are NOT marked as "None". If a section says "None", completely skip that section.""")
+            ])
+            
+            formatted_fields = "\n".join([
+                f"- {field.replace('_', ' ').title()}"
+                for field in missing_fields
+            ]) if missing_fields else "None"
+            
+            formatted_docs = "\n".join([f"- {doc}" for doc in missing_docs]) if missing_docs else "None"
+            
+            formatted_prompt = prompt.format_messages(
+                missing_fields=formatted_fields,
+                missing_docs=formatted_docs
+            )
+            
+            response = self.llm.invoke(formatted_prompt)
+            message = response.content
+            
+            message = self._add_signature(message)
+            
+            return message
+        
+        except Exception as e:
+            print(f"[WORKFLOW] LLM generation failed: {e}", flush=True)
+            return self._generate_template_mixed_message(missing_fields, missing_docs)
+    
+    def _generate_template_freight_message(self, missing_fields: List[str]) -> str:
+        """Fallback template for freight missing info"""
+        # Format fields in a more natural way
+        field_names = {
+            'cargo_description': 'cargo description',
+            'cargo_weight': 'total weight',
+            'cargo_dimensions': 'dimensions',
+            'sender_city': 'origin city',
+            'sender_country': 'origin country',
+            'sender_address': 'origin address',
+            'recipient_city': 'destination city',
+            'recipient_country': 'destination country',
+            'recipient_address': 'destination address',
+            'transport_mode': 'preferred transport mode (Air/Sea/Road/Rail)',
+            'cargo_value': 'cargo value',
+            'incoterm': 'Incoterm',
+            'hs_code': 'HS code'
+        }
+        
+        formatted_fields = '\n'.join([
+            f"• {field_names.get(field, field.replace('_', ' ').title())}"
+            for field in missing_fields
+        ])
+        
+        message = f"""Thank you for your inquiry!
+
+To prepare an accurate quote for you, I'll need a few additional details:
+
+{formatted_fields}
+
+Once I have this information, I'll provide you with a competitive quote right away."""
+        
+        return self._add_signature(message)
+    
+    def _generate_template_customs_message(self, missing_docs: List[str]) -> str:
+        """Fallback template for customs missing documents"""
+        formatted_docs = "\n".join([f"• {doc}" for doc in missing_docs])
+        
+        message = f"""Thank you for your customs clearance request.
+
+To proceed with the clearance process, please provide the following documents:
+
+{formatted_docs}
+
+You can attach them to your reply email. I'll begin processing as soon as I receive them."""
+        
+        return self._add_signature(message)
+    
+    def _generate_template_mixed_message(
+        self,
+        missing_fields: List[str],
+        missing_docs: List[str]
+    ) -> str:
+        """Fallback template for mixed workflow"""
+        message_parts = ["Thank you for your request."]
+        message_parts.append("\nTo process your freight and customs clearance, I'll need the following:")
+        
+        if missing_fields:
+            # Format fields in a more natural way
+            field_names = {
+                'cargo_description': 'cargo description',
+                'cargo_weight': 'total weight',
+                'cargo_dimensions': 'dimensions',
+                'sender_city': 'origin city',
+                'sender_country': 'origin country',
+                'recipient_city': 'destination city',
+                'recipient_country': 'destination country',
+                'transport_mode': 'preferred transport mode (Air/Sea/Road/Rail)'
+            }
+            
+            formatted_fields = '\n'.join([
+                f"• {field_names.get(field, field.replace('_', ' ').title())}"
+                for field in missing_fields
+            ])
+            message_parts.append(f"\n**Information:**\n{formatted_fields}")
+        
+        if missing_docs:
+            formatted_docs = "\n".join([f"• {doc}" for doc in missing_docs])
+            message_parts.append(f"\n**Documents:**\n{formatted_docs}")
+        
+        message_parts.append("\nPlease provide these details in your reply.")
+        
+        message = "\n".join(message_parts)
+        return self._add_signature(message)
+    
+    def _add_signature(self, message: str) -> str:
+        """Add signature from system config"""
+        try:
+            from app.models.models import SystemConfig
+            config = self.db.query(SystemConfig).first()
+            
+            signature_parts = []
+            if config:
+                if config.user_name:
+                    signature_parts.append(config.user_name)
+                if config.user_position:
+                    signature_parts.append(config.user_position)
+                if config.company_name:
+                    signature_parts.append(config.company_name)
+            
+            if signature_parts:
+                message += f"\n\nBest regards,\n{chr(10).join(signature_parts)}"
+        
+        except Exception as e:
+            print(f"[WORKFLOW] Failed to add signature: {e}", flush=True)
+        
+        return message
+    
+    def _send_automatic_reply(
+        self,
+        email: Email,
+        job: ClearanceJob,
+        message: str,
+        response_type: str,
+        missing_fields: List[str]
+    ) -> Optional[EmailResponse]:
+        """Send automatic reply email"""
+        
+        try:
+            subject = f"Re: {email.subject}" if email.subject else "Re: Your Request"
+            
+            # Convert to professional HTML format
+            from app.utils.email_formatter import text_to_html
+            from app.models.models import SystemConfig
+            
+            config = self.db.query(SystemConfig).first()
+            company_name = config.company_name if config else None
+            
+            # Send via SMTP
+            sent = self.smtp_service.send_reply(
+                to_email=email.sender_email,
+                subject=subject,
+                body_text=message,
+                body_html=text_to_html(message, company_name=company_name),
+                in_reply_to=email.message_id,
+                references=email.message_id,
+                thread_id=email.thread_id
+            )
+            
+            if not sent:
+                print(f"[WORKFLOW] Failed to send reply to {email.sender_email}", flush=True)
+                return None
+            
+            # Create response record
+            response = EmailResponse(
+                email_id=email.id,
+                response_message_id=sent.get('message_id'),
+                subject=subject,
+                body=message,
+                response_type=response_type,
+                missing_fields_requested=missing_fields,
+                sent_at=datetime.utcnow()
+            )
+            
+            self.db.add(response)
+            self.db.commit()
+            
+            print(f"[WORKFLOW] Sent {response_type} reply to {email.sender_email}", flush=True)
+            
+            return response
+        
+        except Exception as e:
+            print(f"[WORKFLOW] Error sending automatic reply: {e}", flush=True)
+            self.db.rollback()
+            return None
+
+    
+    def recheck_completeness(self, job: ClearanceJob) -> bool:
+        """
+        Re-check job completeness after receiving new information
+        
+        Returns:
+            True if status was updated, False otherwise
+        """
+        # Get the original email for this job
+        email = self.db.query(Email).filter(Email.id == job.email_id).first()
+        if not email:
+            return False
+        
+        workflow_type = self.determine_workflow_type(email, job)
+        
+        if workflow_type == 'freight':
+            is_complete, missing = self.check_freight_completeness(job)
+            if is_complete and job.status == JobStatus.DRAFT:
+                job.status = JobStatus.DOCUMENTATION_PENDING
+                job.missing_fields = []
+                self.db.commit()
+                print(f"[WORKFLOW] Job #{job.id} marked as complete", flush=True)
+                return True
+        
+        elif workflow_type == 'customs':
+            is_complete, missing = self.check_customs_completeness(job, email)
+            if is_complete and job.status in [JobStatus.DRAFT, JobStatus.DOCUMENTATION_PENDING]:
+                job.status = JobStatus.SUBMITTED
+                job.required_documents = self.CUSTOMS_REQUIRED_DOCUMENTS
+                self.db.commit()
+                print(f"[WORKFLOW] Job #{job.id} documents complete", flush=True)
+                return True
+        
+        elif workflow_type == 'mixed':
+            freight_complete, freight_missing = self.check_freight_completeness(job)
+            customs_complete, customs_missing = self.check_customs_completeness(job, email)
+            
+            if freight_complete and customs_complete:
+                job.status = JobStatus.SUBMITTED
+                job.missing_fields = []
+                job.required_documents = self.CUSTOMS_REQUIRED_DOCUMENTS
+                self.db.commit()
+                print(f"[WORKFLOW] Job #{job.id} fully complete", flush=True)
+                return True
+        
+        return False

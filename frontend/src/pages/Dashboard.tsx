@@ -14,9 +14,14 @@ import {
   ChevronRight,
   RefreshCw,
   Calendar,
+  Plane,
+  Ship,
+  Truck as TruckIcon,
+  FileCheck,
 } from "lucide-react";
-import { dashboardApi, emailsApi, sessionsApi } from "../services/api";
-import type { DashboardStats, Email, ShipmentSession } from "../types";
+import { dashboardApi, emailsApi, jobsApi } from "../services/api";
+import type { DashboardStats, Email, ClearanceJob } from "../types";
+import { getJobStatusDisplay, getTransportModeIcon } from "../utils/jobUtils";
 
 // ==========================================
 // 1. SUB-COMPONENTS
@@ -118,10 +123,12 @@ const Dashboard: React.FC = () => {
     vendor_replied_sessions: 0,
   });
   const [recentEmails, setRecentEmails] = useState<Email[]>([]);
-  const [recentSessions, setRecentSessions] = useState<ShipmentSession[]>([]);
+  const [recentJobs, setRecentJobs] = useState<ClearanceJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showActivityMenu, setShowActivityMenu] = useState(false);
+  const [transportStats, setTransportStats] = useState<{ mode: string; count: number }[]>([]);
+  const [customsStats, setCustomsStats] = useState<{ status: string; count: number }[]>([]);
 
   // --- Effects ---
   useEffect(() => {
@@ -134,14 +141,32 @@ const Dashboard: React.FC = () => {
   const loadDashboardData = async () => {
     setRefreshing(true);
     try {
-      const [statsRes, emailsRes, sessionsRes] = await Promise.all([
+      const [statsRes, emailsRes, jobsRes] = await Promise.all([
         dashboardApi.getStats(),
         emailsApi.getAll(),
-        sessionsApi.getAll(),
+        jobsApi.getAll(),
       ]);
       setStats(statsRes.data);
       setRecentEmails(emailsRes.data.slice(0, 3));
-      setRecentSessions(sessionsRes.data.slice(0, 3));
+      setRecentJobs(jobsRes.data.slice(0, 5));
+      
+      // Calculate transport mode breakdown
+      const transportCounts = jobsRes.data.reduce((acc: any, job: ClearanceJob) => {
+        if (job.transport_mode) {
+          acc[job.transport_mode] = (acc[job.transport_mode] || 0) + 1;
+        }
+        return acc;
+      }, {});
+      setTransportStats(Object.entries(transportCounts).map(([mode, count]) => ({ mode, count: count as number })));
+      
+      // Calculate customs status breakdown
+      const customsCounts = jobsRes.data.reduce((acc: any, job: ClearanceJob) => {
+        if (job.customs_status) {
+          acc[job.customs_status] = (acc[job.customs_status] || 0) + 1;
+        }
+        return acc;
+      }, {});
+      setCustomsStats(Object.entries(customsCounts).map(([status, count]) => ({ status, count: count as number })));
     } catch (error) {
       console.error("Failed to load dashboard data", error);
     } finally {
@@ -216,11 +241,11 @@ const Dashboard: React.FC = () => {
             trend="Inbound"
           />
           <MetricCard
-            title="Valid Requests"
+            title="Freight Requests"
             value={stats.shipping_requests.toLocaleString()}
             icon={Package}
-            colorClass="bg-blue-600 text-blue-600"
-            trend="Filtered"
+            colorClass="bg-purple-600 text-purple-600"
+            trend="Classified"
           />
           <MetricCard
             title="Active Jobs"
@@ -230,11 +255,11 @@ const Dashboard: React.FC = () => {
             trend="Processing"
           />
           <MetricCard
-            title="Completed"
+            title="Cleared & Delivered"
             value={stats.complete_shipments.toLocaleString()}
             icon={CheckCircle}
-            colorClass="bg-blue-700 text-blue-700"
-            trend="Success"
+            colorClass="bg-emerald-600 text-emerald-600"
+            trend="Complete"
           />
         </div>
 
@@ -299,7 +324,7 @@ const Dashboard: React.FC = () => {
                           className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2"
                         >
                           <Package className="w-4 h-4" />
-                          View Shipments
+                          View Clearance Jobs
                         </button>
                         <button
                           onClick={() => {
@@ -318,7 +343,7 @@ const Dashboard: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                {recentEmails.length === 0 && recentSessions.length === 0 ? (
+                {recentEmails.length === 0 && recentJobs.length === 0 ? (
                   <div className="h-64 flex flex-col items-center justify-center text-gray-400 text-sm border-2 border-dashed border-gray-50 rounded-2xl bg-gray-50/30">
                     <LayoutDashboard className="w-8 h-8 mb-2 opacity-20" />
                     No recent activity detected.
@@ -326,22 +351,26 @@ const Dashboard: React.FC = () => {
                 ) : (
                   <>
                     {/* Combine and map activities */}
-                    {recentSessions.map((session) => (
+                    {recentJobs.map((job) => (
                       <ActivityItem
-                        key={`s-${session.id}`}
+                        key={`j-${job.id}`}
                         title={
-                          session.status === "complete"
-                            ? "Shipment Completed"
-                            : "New Shipment Session"
+                          job.status === "delivered"
+                            ? "✓ Clearance Job Delivered"
+                            : job.status === "cleared"
+                            ? "✓ Customs Cleared"
+                            : `${getTransportModeIcon(job.transport_mode)} ${getJobStatusDisplay(job.status)}`
                         }
-                        subtitle={`Session ID: ${session.id
-                          .toString()
-                          .substring(0, 18)}...`}
-                        time={formatTimeAgo(session.created_at)}
-                        icon={Package}
+                        subtitle={`${job.sender_name || job.sender_city || 'Unknown'} → ${job.recipient_name || job.recipient_city || 'Unknown'} | Job #${job.id.toString().substring(0, 8)}`}
+                        time={formatTimeAgo(job.created_at)}
+                        icon={job.transport_mode === 'Air' ? Plane : job.transport_mode === 'Sea' ? Ship : TruckIcon}
                         colorClass={
-                          session.status === "complete"
-                            ? "bg-blue-700"
+                          job.status === "delivered"
+                            ? "bg-emerald-600"
+                            : job.status === "cleared"
+                            ? "bg-blue-600"
+                            : job.status === "customs_processing"
+                            ? "bg-purple-600"
                             : "bg-blue-500"
                         }
                       />
@@ -351,7 +380,7 @@ const Dashboard: React.FC = () => {
                         key={`e-${email.message_id}`}
                         title={
                           email.is_shipping_request
-                            ? "Shipping Request Detected"
+                            ? "Freight Request Received"
                             : "Email Received"
                         }
                         subtitle={email.subject || "No Subject"}
@@ -359,8 +388,8 @@ const Dashboard: React.FC = () => {
                         icon={Mail}
                         colorClass={
                           email.is_shipping_request
-                            ? "bg-blue-600"
-                            : "bg-blue-500"
+                            ? "bg-purple-600"
+                            : "bg-gray-500"
                         }
                       />
                     ))}
@@ -407,7 +436,7 @@ const Dashboard: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-sm text-gray-400 mt-3 leading-relaxed">
-                    Shipments requiring vendor assignment or data cleanup.
+                    Clearance jobs requiring vendor assignment or customs documentation.
                   </p>
                 </div>
 
@@ -436,17 +465,17 @@ const Dashboard: React.FC = () => {
                 onClick={() => navigate("/emails")}
               />
               <ActionTile
-                title="Shipments"
-                subtitle="Manage Jobs"
+                title="Clearance Jobs"
+                subtitle="Manage"
                 icon={Package}
-                color="bg-blue-500"
+                color="bg-purple-600"
                 onClick={() => navigate("/sessions")}
               />
               <ActionTile
                 title="Vendors"
-                subtitle="Database"
+                subtitle="Partners"
                 icon={Users}
-                color="bg-blue-800"
+                color="bg-blue-600"
                 onClick={() => navigate("/vendors")}
               />
               <ActionTile
@@ -457,6 +486,45 @@ const Dashboard: React.FC = () => {
                 onClick={() => navigate("/config")}
               />
             </div>
+            
+            {/* 3. Transport Mode Breakdown */}
+            {transportStats.length > 0 && (
+              <div className="bg-gradient-to-br from-blue-50 to-purple-50 p-6 rounded-3xl border border-blue-100">
+                <div className="flex items-center gap-2 mb-4">
+                  <TruckIcon className="w-5 h-5 text-blue-600" />
+                  <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Transport Modes</h4>
+                </div>
+                <div className="space-y-3">
+                  {transportStats.map(({ mode, count }) => (
+                    <div key={mode} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{getTransportModeIcon(mode)}</span>
+                        <span className="text-sm font-medium text-gray-700">{mode}</span>
+                      </div>
+                      <span className="text-sm font-bold text-gray-900 bg-white px-3 py-1 rounded-lg">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* 4. Customs Status Summary */}
+            {customsStats.length > 0 && (
+              <div className="bg-gradient-to-br from-purple-50 to-pink-50 p-6 rounded-3xl border border-purple-100">
+                <div className="flex items-center gap-2 mb-4">
+                  <FileCheck className="w-5 h-5 text-purple-600" />
+                  <h4 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Customs Status</h4>
+                </div>
+                <div className="space-y-3">
+                  {customsStats.map(({ status, count }) => (
+                    <div key={status} className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-gray-700 uppercase tracking-wide">{status.replace('_', ' ')}</span>
+                      <span className="text-sm font-bold text-gray-900 bg-white px-3 py-1 rounded-lg">{count}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

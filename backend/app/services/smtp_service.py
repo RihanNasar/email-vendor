@@ -179,15 +179,18 @@ class SMTPService:
         # Combine subject and body for analysis
         content = f"{subject} {body}".lower()
         
-        # Shipping-related keywords
+        # Freight forwarding and customs clearance keywords
         shipping_keywords = [
             'shipment', 'shipping', 'freight', 'cargo', 'delivery',
             'pickup', 'transport', 'logistics', 'container', 'package',
             'sender', 'recipient', 'tracking', 'courier', 'dispatch',
-            'quotation', 'rate', 'customs clearance', 'door to door',
+            'quotation', 'rate', 'customs clearance', 'customs', 'door to door',
             'reefer', 'temperature controlled', 'cntr', 'fcl', 'lcl',
-            'air freight', 'sea freight', 'warehouse', 'forwarding',
-            'bill of lading', 'awb', 'consignment', 'pallet'
+            'air freight', 'sea freight', 'ocean freight', 'warehouse', 'forwarding',
+            'bill of lading', 'awb', 'bol', 'airway bill', 'consignment', 'pallet',
+            'shipper', 'consignee', 'incoterm', 'fob', 'cif', 'exw', 'ddp',
+            'pol', 'pod', 'hs code', 'tariff', 'import', 'export',
+            'bonded', 'duties', 'broker', 'clearance agent'
         ]
         
         # Check if content contains shipping keywords
@@ -516,7 +519,9 @@ class SMTPService:
         html: bool = False,
         plain_text: Optional[str] = None,
         in_reply_to: Optional[str] = None,
-        references: Optional[str] = None
+        references: Optional[str] = None,
+        cc: Optional[List[str]] = None,
+        bcc: Optional[List[str]] = None
     ) -> Optional[str]:
         """Send a reply email with proper threading and save to Sent folder
         
@@ -541,6 +546,12 @@ class SMTPService:
             message['From'] = settings.email_address # Use dynamic setting
             message['To'] = to_email
             message['Subject'] = subject
+            
+            # Add CC and BCC if provided
+            if cc:
+                message['Cc'] = ', '.join(cc)
+            if bcc:
+                message['Bcc'] = ', '.join(bcc)
             
             # Ensure domain exists for message ID
             domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
@@ -586,8 +597,13 @@ class SMTPService:
                 print(f"[SMTP] Sending plain text email", flush=True)
             
             # Send via SMTP
-            self.smtp_connection.sendmail(settings.email_address, [to_email], message.as_string())
-            print(f"[SMTP] Reply sent to {to_email} with Message-ID: {message_id}", flush=True)
+            recipients = [to_email]
+            if cc:
+                recipients.extend(cc)
+            if bcc:
+                recipients.extend(bcc)
+            self.smtp_connection.sendmail(settings.email_address, recipients, message.as_string())
+            print(f"[SMTP] Reply sent to {to_email} (CC: {cc}, BCC: {bcc}) with Message-ID: {message_id}", flush=True)
             
             # Save to Sent folder via IMAP
             self.save_to_sent_folder(message)
@@ -609,7 +625,9 @@ class SMTPService:
         html: bool = False,
         plain_text: Optional[str] = None,
         in_reply_to: Optional[str] = None,
-        references: Optional[str] = None
+        references: Optional[str] = None,
+        cc: Optional[List[str]] = None,
+        bcc: Optional[List[str]] = None
     ) -> Optional[str]:
         """Send a reply email with attachments and proper threading
         
@@ -639,6 +657,12 @@ class SMTPService:
             message['From'] = settings.email_address
             message['To'] = to_email
             message['Subject'] = subject
+            
+            # Add CC and BCC if provided
+            if cc:
+                message['Cc'] = ', '.join(cc)
+            if bcc:
+                message['Bcc'] = ', '.join(bcc)
             
             # Ensure domain exists for message ID
             domain = settings.email_address.split('@')[1] if settings.email_address and '@' in settings.email_address else 'localhost'
@@ -693,8 +717,13 @@ class SMTPService:
                     print(f"[SMTP] Added attachment: {attachment['filename']}", flush=True)
             
             # Send via SMTP
-            self.smtp_connection.sendmail(settings.email_address, [to_email], message.as_string())
-            print(f"[SMTP] Reply with {len(attachments or [])} attachment(s) sent to {to_email} with Message-ID: {message_id}", flush=True)
+            recipients = [to_email]
+            if cc:
+                recipients.extend(cc)
+            if bcc:
+                recipients.extend(bcc)
+            self.smtp_connection.sendmail(settings.email_address, recipients, message.as_string())
+            print(f"[SMTP] Reply with {len(attachments or [])} attachment(s) sent to {to_email} (CC: {cc}, BCC: {bcc}) with Message-ID: {message_id}", flush=True)
             
             # Save to Sent folder
             self.save_to_sent_folder(message)

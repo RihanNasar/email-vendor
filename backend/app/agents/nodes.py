@@ -8,7 +8,10 @@ from functools import wraps
 
 from app.config import settings
 from app.agents.state import EmailAgentState
-from app.models.schemas import EmailClassification, ExtractedShipmentInfo, EmailCategoryEnum
+from app.models.schemas import EmailClassification, ExtractedJobInfo, EmailCategoryEnum
+
+# Legacy alias for backward compatibility
+ExtractedShipmentInfo = ExtractedJobInfo
 
 
 # Simple callback to capture token usage
@@ -117,9 +120,17 @@ class EmailClassificationNode:
         
         # DEFAULT CATEGORIES (fallback if no custom category matches)
         instructions += "**DEFAULT CATEGORIES (Use only if no custom category matches):**\n"
-        instructions += f"\n{category_num}. **shipping_request**: \n"
-        instructions += "   - Generic shipping/freight requests that don't match any custom category above.\n"
-        instructions += "   - ONLY use this if the email is about shipping but doesn't fit custom categories.\n"
+        instructions += f"\n{category_num}. **freight_quote**: \n"
+        instructions += "   - Requests for freight forwarding quotes or rates that don't match custom categories.\n"
+        instructions += "   - ONLY use this if the email is about freight/logistics but doesn't fit custom categories.\n"
+        category_num += 1
+        
+        instructions += f"\n{category_num}. **customs_inquiry**: \n"
+        instructions += "   - Questions about customs clearance, import duties, or documentation requirements.\n"
+        category_num += 1
+        
+        instructions += f"\n{category_num}. **clearance_request**: \n"
+        instructions += "   - Requests to clear goods through customs or handle import/export procedures.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **query**:\n"
@@ -148,15 +159,35 @@ class EmailClassificationNode:
         
         category_instructions = self._build_category_instructions()
         
+        # Build attachment context if available
+        attachment_context = ""
+        attachment_data = state.get('attachment_data')
+        if attachment_data and attachment_data.get('processed_count', 0) > 0:
+            attachment_context = "\n\n**ATTACHED DOCUMENTS:**\n"
+            attachment_context += f"This email has {attachment_data.get('processed_count', 0)} document(s) attached and analyzed:\n\n"
+            
+            for result in attachment_data.get('individual_results', []):
+                if result.get('filename'):
+                    attachment_context += f"📎 **{result['filename']}**\n"
+                    
+                    # Add extracted text if available
+                    if result.get('extracted_text'):
+                        extracted_text = result['extracted_text'][:500]  # Limit to 500 chars
+                        attachment_context += f"Content Summary: {extracted_text}\n\n"
+            
+            attachment_context += "**IMPORTANT:** Consider the attachment content when classifying. Documents like packing lists, invoices, bills of lading, or clearance documents strongly indicate this is a customs/clearance request.\n"
+        
         # DEBUG: Log the category instructions
         print(f"[AI PROMPT] Category Instructions:", flush=True)
         print(category_instructions, flush=True)
         print(f"[AI PROMPT] Email Subject: {state['subject']}", flush=True)
         print(f"[AI PROMPT] Email Body Preview: {state['body'][:200]}...", flush=True)
+        if attachment_context:
+            print(f"[AI PROMPT] Attachments: {attachment_data.get('processed_count', 0)} file(s)", flush=True)
         
         prompt = ChatPromptTemplate.from_messages([
-            ("system", f"""You are an expert email classifier for a logistics company.
-Your job is to analyze incoming emails and categorize them.
+            ("system", f"""You are an expert email classifier for a freight forwarding and customs clearance company.
+Your job is to analyze incoming emails and categorize them by their primary intent.
 
 {category_instructions}
 
@@ -197,28 +228,34 @@ Your job is to analyze incoming emails and categorize them.
 **IMPORTANT:** If the email contains the category name word (ignoring case), YOU MUST select that category!
 
 **Classification Examples:**
-  * "Ship electronics to London" → Category: "Electronics", is_shipping_request: TRUE
-  * "Where are my household materials?" → Category: "Household_Materials", is_shipping_request: FALSE (it's a query)
-  * "I need household items shipped" → Category: "Household_Materials", is_shipping_request: TRUE
-  * "Send payment invoices" → Category: "Payment" (if that category exists), is_shipping_request: TRUE
+  * "Need freight quote for electronics FCL to London" → Category: "freight_quote", is_freight_request: TRUE
+  * "What are customs requirements for household goods?" → Category: "customs_inquiry", is_freight_request: FALSE
+  * "Please clear 500kg electronics, HS 8517.12" → Category: "clearance_request", is_freight_request: TRUE
+  * "Track my shipment AWB-12345" → Category: "query", is_freight_request: FALSE
+  * Email with subject "clearance" + packing bill attached → Category: "clearance_request", is_freight_request: TRUE
 
-**CRITICAL: Distinguish between ENQUIRY (query) and SHIPMENT REQUEST:**
+**CRITICAL: Distinguish between ENQUIRY (query) and FREIGHT/CLEARANCE REQUEST:**
 
-**SET is_shipping_request to FALSE (it's an ENQUIRY/QUERY) if:**
+**SET is_freight_request to FALSE (it's an ENQUIRY/QUERY) if:**
 - Email asks for "rates", "quotes", "options", "services available", "indicative pricing"
 - Email says "please advise", "kindly share", "looking for information", "would like to enquire"
 - Email says "to be confirmed", "to be discussed", "preliminary information"
 - Email is asking questions about services WITHOUT providing specific cargo details
 - Email requests "guidance", "available options", "basic details"
-- Email is just asking questions (tracking, general inquiry, information requests)
+- Email is just asking general questions (tracking, information requests)
 - Email is spam or unrelated
 
-**SET is_shipping_request to TRUE (it's an ACTUAL SHIPMENT REQUEST) if:**
-- Email provides SPECIFIC cargo details (weight, dimensions, quantity, description)
-- Email says "please arrange shipment", "book this shipment", "we need to ship"
-- Email has actual package/cargo information ready to be shipped
-- Email includes tracking numbers, booking references, or existing shipment details
-- Email contains complete origin AND destination addresses with dates
+**SET is_freight_request to TRUE (it's an ACTUAL FREIGHT/CLEARANCE REQUEST) if:**
+- Email provides SPECIFIC cargo details (weight, dimensions, quantity, commodity description)
+- Email says "please arrange forwarding", "book this shipment", "clear these goods", "we need customs clearance"
+- Email has actual cargo information ready to be forwarded or cleared
+- Email includes tracking numbers, booking references, HS codes, or B/L numbers
+- Email contains complete origin AND destination with specific routing details
+- Email mentions incoterms (FOB, CIF, DDP, etc.) or customs procedures
+- **Email has customs/clearance documents attached** (packing list, bill of lading, commercial invoice, certificate of origin)
+- Subject contains "clearance", "customs", "clear goods" combined with documents
+
+{attachment_context}
 
 Provide your classification with a confidence score (0-1) and reasoning.
 
@@ -231,8 +268,9 @@ Body:
 {body}
 
 Step 1: What is the main topic/items in this email?
-Step 2: Go through each custom category description and check alignment.
-Step 3: Classify based on best match.""")
+Step 2: Check if there are relevant attachments (packing lists, invoices, clearance docs).
+Step 3: Go through each custom category description and check alignment.
+Step 4: Classify based on best match.""")
         ])
         
         formatted_prompt = prompt.format_messages(
@@ -240,7 +278,8 @@ Step 3: Classify based on best match.""")
             subject=state['subject'],
             sender_email=state['sender_email'],
             sender_name=state.get('sender_name', 'Unknown'),
-            body=state['body']
+            body=state['body'],
+            attachment_context=attachment_context
         )
         
         try:
@@ -291,7 +330,8 @@ Step 3: Classify based on best match.""")
                 print(f"[AI USAGE DEBUG] No usage data captured for classification", flush=True)
             
             result = {
-                "is_shipping_request": classification.is_shipping_request,
+                "is_freight_request": classification.is_freight_request,
+                "is_shipping_request": classification.is_freight_request,  # Legacy alias
                 "category": category_value,
                 "classification_confidence": classification.confidence,
                 "classification_reasoning": classification.reasoning,
@@ -310,7 +350,8 @@ Step 3: Classify based on best match.""")
             return result
         except Exception as e:
             return {
-                "is_shipping_request": False,
+                "is_freight_request": False,
+                "is_shipping_request": False,  # Legacy alias
                 "category": "other",
                 "classification_confidence": 0.0,
                 "classification_reasoning": f"Error during classification: {str(e)}",
@@ -320,7 +361,7 @@ Step 3: Classify based on best match.""")
 
 
 class InformationExtractionNode:
-    """Node for extracting shipment information from email"""
+    """Node for extracting freight forwarding and customs clearance information from email"""
     
     def __init__(self):
         # Using gpt-4o-mini for processing forwarded threads
@@ -329,13 +370,13 @@ class InformationExtractionNode:
             temperature=0,
             api_key=settings.openai_api_key
         )
-        self.parser = PydanticOutputParser(pydantic_object=ExtractedShipmentInfo)
+        self.parser = PydanticOutputParser(pydantic_object=ExtractedJobInfo)
     
     def __call__(self, state: EmailAgentState) -> Dict[str, Any]:
-        """Extract shipment information from the email"""
+        """Extract freight forwarding and customs clearance information from the email"""
         
-        # Only run extraction if it is a shipping request
-        if not state.get('is_shipping_request'):
+        # Only run extraction if it is a freight/clearance request
+        if not state.get('is_freight_request') and not state.get('is_shipping_request'):  # Check both for compatibility
             return {
                 "extracted_info": {},
                 "current_step": "end",
@@ -366,36 +407,69 @@ class InformationExtractionNode:
             attachment_context += "**IMPORTANT:** Use information from attachments to fill in missing fields or enhance the extracted data.\n"
         
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are an expert at extracting shipping information from complex email threads, enquiries, and attached documents.
+            ("system", """You are an expert at extracting freight forwarding and customs clearance information from complex email threads, enquiries, and attached documents.
 
 **CRITICAL INSTRUCTIONS FOR FORWARDED EMAILS:**
 1. This email likely contains multiple "Forwarded message" headers. 
 2. **IGNORE** the header information of the forwarder (the person sending *this* email).
-3. Look for the **ORIGINAL REQUESTER** signature at the bottom of the deepest message in the thread.
-4. Extract the 'Sender Name' from that original signature.
+3. Look for the **ORIGINAL SHIPPER/EXPORTER** signature at the bottom of the deepest message in the thread.
+4. Extract the 'Sender Name' as the shipper/exporter name.
+
+**PACKAGE/CARGO DESCRIPTION - HIGHEST PRIORITY:**
+- **CRITICAL**: The cargo_description/package_description is THE MOST IMPORTANT field to extract.
+- Look for ANY mention of what is being shipped:
+  * Specific items: "electronics", "mobile phones", "machinery", "textiles", "household goods", "medical equipment"
+  * General categories: "personal effects", "commercial goods", "samples", "spare parts"
+  * Quantities: "10 boxes", "500 units", "2 pallets", "1 container"
+  * Details: "Used electronics", "New laptops", "Cotton fabric rolls", "Industrial machinery parts"
+  * Keywords: "cargo:", "goods:", "items:", "products:", "shipment contains", "we need to ship"
+- **IMPORTANT**: Even if only vague info is provided (e.g., "some goods from China"), extract it!
+- **ATTACHMENTS**: If documents are attached, prioritize cargo descriptions from:
+  * Commercial Invoice (most reliable)
+  * Packing List
+  * Bill of Lading
+  * Any document with itemized lists
+- **EXAMPLES OF EXTRACTION:**
+  * Email: "We need quote for electronics" → cargo_description: "Electronics"
+  * Email: "Shipping 500kg of textiles" → cargo_description: "Textiles, 500kg"
+  * Email: "10 boxes household items China to USA" → cargo_description: "Household items, 10 boxes"
+  * Invoice attached with "Mobile Phones (100 units)" → cargo_description: "Mobile Phones, 100 units"
 
 **LOCATION INTELLIGENCE:**
-- If you see Airport/Port Codes (e.g., IST, RUH, JED, LHR, DXB), map them to their Cities (e.g., IST -> Istanbul, RUH -> Riyadh).
-- "Dry Port" -> Extract as the City/Location.
+- If you see Airport/Port Codes (e.g., IST, RUH, JED, LHR, DXB, PVG, SHA), map them to their Cities (e.g., IST -> Istanbul, RUH -> Riyadh, PVG -> Shanghai).
+- "Dry Port", "CFS", "ICD" -> Extract as the City/Location.
 - For enquiries mentioning "Origin: China", "Destination: Saudi Arabia", extract these as sender_country and recipient_country.
-- Map country names to specific cities if mentioned (e.g., "China" -> "China", "Saudi Arabia" -> "Saudi Arabia").
+- Recognize port names: Jebel Ali (Dubai), Shenzhen, Rotterdam, Singapore, etc.
 
-**DATA EXTRACTION FOR ENQUIRIES:**
-- **IMPORTANT**: Even if this is an enquiry (not a confirmed shipment), extract whatever information IS mentioned.
-- Look for patterns like:
-  * "Origin: [location]" or "From: [location]" -> sender_city/sender_country
-  * "Destination: [location]" or "To: [location]" -> recipient_city/recipient_country
-  * "Mode: Air/Sea" or "Shipment by: Air" -> transport_mode
-  * "Cargo: [description]" or "Goods: [items]" -> package_description
-  * "Shipper: [name]" or "Sender: [name]" -> sender_name
-  * "Consignee: [name]" or "Receiver: [name]" -> recipient_name
+**DATA EXTRACTION FOR FREIGHT FORWARDING:**
+- **IMPORTANT**: Even if this is an enquiry, extract whatever information IS mentioned.
+- Look for patterns:
+  * **Origin/Destination**: "POL: Shanghai", "POD: Hamburg", "From: China", "To: USA"
+  * **Transport Mode**: "Air freight", "Ocean freight", "Sea shipment", "LCL", "FCL", "Truck"
+  * **Cargo**: "500kg electronics", "2x20ft containers", "10 pallets", "1 CBM"
+  * **Incoterms**: "FOB Shanghai", "CIF Dubai", "DDP London", "EXW factory"
+  * **Service**: "Door-to-Door", "Port-to-Port", "Express air", "Consolidation"
+  * **Shipper/Consignee**: Look in signatures and "From:"/"To:" sections
 
-**SHIPMENT REFERENCES:**
-- Extract ALL available information into the correct fields defined in the schema.
-- Combine Commodity, Temperature, and Container Type into 'package_description'.
-- **CRITICAL**: Extract shipment references like HS Code, Tracking Number, Booking Number, Reference Number, Bill of Lading.
-- Look for patterns like \"HS Code: 1234.56.78\", \"Tracking: ABC123456\", \"Ref: XYZ-001\", \"B/L: BLXYZ123\".
-- **IMPORTANT**: If documents are attached, prioritize information from documents over email body text as documents are typically more accurate and complete.
+**CUSTOMS CLEARANCE EXTRACTION:**
+- **HS Code**: Look for 6-10 digit codes (e.g., "8517.12.00", "HS: 9403.60")
+- **Duties**: "Duties paid", "DDP", "Import tax", "Customs fees"
+- **Documents**: "Commercial Invoice", "Packing List", "Certificate of Origin", "Bill of Lading", "AWB"
+- **Customs Status**: "Cleared", "Pending customs", "Held by customs", "Released"
+
+**REFERENCE NUMBERS:**
+- **CRITICAL**: Extract ALL reference numbers for linking follow-up emails:
+  * HS Code: "HS 1234.56.78", "Tariff code: 9403.60"
+  * Tracking: "AWB: 123-45678901", "Tracking: ABC123456"
+  * Booking: "Booking ref: BOOK12345", "Booking #: XYZ-001"
+  * B/L: "B/L: MAEU123456789", "Bill of Lading: COSCO-BL-001"
+  * Reference: "Ref: INV-2024-001", "PO: 123456"
+- **IMPORTANT**: If documents are attached, prioritize information from documents over email body text.
+
+**OUTPUT REQUIREMENTS:**
+- ALWAYS extract cargo_description/package_description if ANY cargo information is mentioned
+- Be comprehensive but concise (don't include unnecessary details)
+- Combine related information (e.g., "Electronics (Mobile phones, 100 units, 50kg)")
 
 {format_instructions}"""),
             ("human", """Subject: {subject}
@@ -407,7 +481,7 @@ Body:
 
 {attachment_context}
 
-Extract all shipping information from this email and any attached documents.""")
+Extract all freight forwarding and customs clearance information from this email and any attached documents. **PRIORITY**: Focus on extracting a detailed cargo/package description first, then extract routing, incoterms, customs data, and reference numbers.""")
         ])
         
         formatted_prompt = prompt.format_messages(
@@ -430,7 +504,7 @@ Extract all shipping information from this email and any attached documents.""")
             try:
                 if callback.total_tokens > 0:
                     usage_data = {
-                        'operation_type': 'shipment_extraction',
+                        'operation_type': 'job_extraction',
                         'model': getattr(self.llm, 'model_name', 'gpt-4o'),
                         'input_tokens': callback.prompt_tokens,
                         'output_tokens': callback.completion_tokens,
@@ -476,30 +550,58 @@ Extract all shipping information from this email and any attached documents.""")
 
 
 class ValidationNode:
-    """Node for validating completeness of extracted information"""
+    """Node for validating completeness of extracted freight/customs information"""
     
-    # We require specific fields to consider a request "complete" enough to process
+    # We require specific fields to consider a freight/clearance request "complete" enough to process
     REQUIRED_FIELDS = [
-        "package_description"
+        "cargo_description"  # Renamed from package_description
     ]
     
     def __call__(self, state: EmailAgentState) -> Dict[str, Any]:
         """Validate extracted information for completeness"""
         
         extracted_info = state.get('extracted_info', {})
+        category = state.get('category', '')
         
         # Logic: We need at least a City OR an Address for Origin and Destination
-        has_origin = extracted_info.get('sender_city') or extracted_info.get('sender_address')
-        has_dest = extracted_info.get('recipient_city') or extracted_info.get('recipient_address')
-        has_package = extracted_info.get('package_description')
+        has_origin = extracted_info.get('sender_city') or extracted_info.get('sender_address') or extracted_info.get('sender_country')
+        has_dest = extracted_info.get('recipient_city') or extracted_info.get('recipient_address') or extracted_info.get('recipient_country')
+        has_cargo = extracted_info.get('cargo_description') or extracted_info.get('package_description')  # Check both
 
         missing_fields = []
         if not has_origin:
-            missing_fields.append("sender_city")
+            missing_fields.append("origin_location")
         if not has_dest:
-            missing_fields.append("recipient_city")
-        if not has_package:
-            missing_fields.append("package_description")
+            missing_fields.append("destination_location")
+        if not has_cargo:
+            missing_fields.append("cargo_description")
+        
+        # Special handling for clearance_request category
+        if category == 'clearance_request':
+            # Check for clearance documents in attachments
+            attachment_data = state.get('attachment_data')
+            if attachment_data and attachment_data.get('processed_count', 0) > 0:
+                # Get list of attached filenames
+                attached_files = [result.get('filename', '').lower() for result in attachment_data.get('individual_results', [])]
+                
+                # Common clearance documents (need typically 3 main documents)
+                # 1. Commercial Invoice
+                # 2. Packing List / Bill of Lading
+                # 3. Certificate of Origin
+                has_invoice = any('invoice' in f for f in attached_files)
+                has_packing_or_bl = any('packing' in f or 'bill' in f or 'b/l' in f or 'bl' in f for f in attached_files)
+                has_certificate = any('certificate' in f or 'origin' in f or 'coo' in f for f in attached_files)
+                
+                print(f"[CLEARANCE DOCS CHECK] Invoice: {has_invoice}, Packing/BL: {has_packing_or_bl}, Certificate: {has_certificate}", flush=True)
+                print(f"[CLEARANCE DOCS CHECK] Attached files: {attached_files}", flush=True)
+                
+                # Add missing document fields
+                if not has_invoice:
+                    missing_fields.append("commercial_invoice_document")
+                if not has_packing_or_bl:
+                    missing_fields.append("packing_list_or_bill_of_lading")
+                if not has_certificate:
+                    missing_fields.append("certificate_of_origin")
 
         is_complete = len(missing_fields) == 0
 
@@ -521,7 +623,7 @@ class ValidationNode:
 
 
 class ResponseGenerationNode:
-    """Node for generating email responses for Shipping Requests"""
+    """Node for generating email responses for Freight Forwarding and Customs Clearance Requests"""
     
     def __init__(self):
         self.llm = ChatOpenAI(
@@ -591,22 +693,24 @@ class ResponseGenerationNode:
         """Generate confirmation message for complete information"""
         
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are a helpful logistics customer service agent.
+            ("system", """You are a helpful freight forwarding and customs clearance customer service agent.
 Generate a professional and friendly email confirming that you received all necessary 
-shipping information and that a shipment session has been created.
+information and that a clearance job has been created.
 
 Include:
 1. Thank them for providing complete information.
-2. Briefly summarize the key details (Origin, Destination, Package) to show you understood.
-3. Mention that their shipment request is being processed.
+2. Briefly summarize the key details (Origin, Destination, Cargo, Service) to show you understood.
+3. Mention that their request is being processed and next steps.
 4. Offer to assist with any questions.
 
 DO NOT include any signature, closing, or contact information at the end. Just end with the message body."""),
-            ("human", """Generate a confirmation email for this shipment request:
+            ("human", """Generate a confirmation email for this freight forwarding/customs clearance request:
 
 Origin: {sender_city}
 Destination: {recipient_city}
-Package: {package_description}
+Cargo: {cargo_description}
+Service: {service_type}
+Transport: {transport_mode}
 
 Extracted information:
 {extracted_info}""")
@@ -615,9 +719,11 @@ Extracted information:
         extracted_info = state.get('extracted_info', {})
         
         formatted_prompt = prompt.format_messages(
-            sender_city=extracted_info.get('sender_city', 'Unknown Origin'),
-            recipient_city=extracted_info.get('recipient_city', 'Unknown Destination'),
-            package_description=extracted_info.get('package_description', 'Package'),
+            sender_city=extracted_info.get('sender_city', extracted_info.get('sender_country', 'Unknown Origin')),
+            recipient_city=extracted_info.get('recipient_city', extracted_info.get('recipient_country', 'Unknown Destination')),
+            cargo_description=extracted_info.get('cargo_description', extracted_info.get('package_description', 'Cargo')),
+            service_type=extracted_info.get('service_type', 'Standard'),
+            transport_mode=extracted_info.get('transport_mode', 'TBD'),
             extracted_info=json.dumps(extracted_info, indent=2)
         )
         
@@ -651,8 +757,8 @@ Extracted information:
         """Generate message requesting missing information"""
         
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are a helpful and friendly logistics customer service agent.
-Generate a warm, sweet, and caring email requesting missing information for a shipping request.
+            ("system", """You are a helpful and friendly freight forwarding and customs clearance customer service agent.
+Generate a warm, sweet, and caring email requesting missing information for a freight/clearance request.
 
 Tone guidelines:
 - Be genuinely warm and caring, show enthusiasm to help

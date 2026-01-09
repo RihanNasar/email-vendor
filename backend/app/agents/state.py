@@ -14,7 +14,7 @@ class EmailAgentState(TypedDict):
     body: str
     received_at: datetime
     
-    # Context & Metadata (ADDED THESE)
+    # Context & Metadata
     thread_context: List[Dict[str, Any]]  # Holds previous emails in the thread
     is_forwarded: bool                    # Helps agent know to look for original sender
     is_reply: bool                        # Helps context understanding
@@ -25,12 +25,12 @@ class EmailAgentState(TypedDict):
     company_name: Optional[str]           # Company name
     
     # Classification results
-    is_shipping_request: bool
+    is_freight_request: bool              # Renamed from is_shipping_request
     category: str
     classification_confidence: float
     classification_reasoning: str
     
-    # Extracted shipment information
+    # Extracted freight forwarding and customs clearance information
     extracted_info: Dict[str, Any]
     
     # Validation results
@@ -46,3 +46,7 @@ class EmailAgentState(TypedDict):
     current_step: str
     errors: List[str]
     agent_logs: List[Dict[str, Any]]
+        # Attachment data
+    attachment_data: Optional[Dict[str, Any]]  # Processed attachment information
+        # Legacy alias for backward compatibility
+    is_shipping_request: bool  # Maps to is_freight_request

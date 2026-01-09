@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo } from "react";
 import type { Email, EmailThread } from "../types";
 import type { CustomCategory } from "../types/email.types";
-import { emailsApi } from "../services/api";
+import { emailsApi, configApi } from "../services/api";
 import api from "../services/api";
 
 interface UseEmailsReturn {
@@ -24,6 +24,7 @@ export const useEmails = (): UseEmailsReturn => {
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
   const [filter, setFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [userEmail, setUserEmail] = useState<string>("support@yourcompany.com");
   const pageSize = 20;
 
   const loadCustomCategories = useCallback(async () => {
@@ -32,6 +33,17 @@ export const useEmails = (): UseEmailsReturn => {
       setCustomCategories(response.data);
     } catch (error) {
       console.error("Failed to load custom categories:", error);
+    }
+  }, []);
+
+  const loadUserEmail = useCallback(async () => {
+    try {
+      const response = await configApi.get();
+      if (response.data?.email_address) {
+        setUserEmail(response.data.email_address);
+      }
+    } catch (error) {
+      console.error("Failed to load user email:", error);
     }
   }, []);
 
@@ -64,10 +76,11 @@ export const useEmails = (): UseEmailsReturn => {
     }
   }, [page, pageSize, filter]);
 
-  // Load custom categories on mount
+  // Load custom categories and user email on mount
   useEffect(() => {
     loadCustomCategories();
-  }, [loadCustomCategories]);
+    loadUserEmail();
+  }, [loadCustomCategories, loadUserEmail]);
 
   // Initial Load & Polling
   useEffect(() => {
@@ -108,7 +121,7 @@ export const useEmails = (): UseEmailsReturn => {
             id: Number(uniqueReplyId.replace(/[^0-9]/g, '')) || Math.floor(Math.random() * 1000000),
             message_id: `reply_${response.id}`,
             thread_id: email.thread_id,
-            sender_email: "support@yourcompany.com",
+            sender_email: userEmail,
             sender_name: "You",
             subject: email.subject,
             body: response.body,
@@ -156,7 +169,7 @@ export const useEmails = (): UseEmailsReturn => {
         new Date(b.latestEmail.received_at).getTime() -
         new Date(a.latestEmail.received_at).getTime()
     );
-  }, [emails]);
+  }, [emails, userEmail]);
 
   return {
     emails,

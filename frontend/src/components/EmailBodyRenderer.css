@@ -5,13 +5,11 @@
   line-height: 1.7;
   word-wrap: break-word;
   overflow-wrap: break-word;
-  color: #1e293b;
   font-size: 14px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  background: #ffffff;
-  padding: 1rem;
-  border-radius: 0.5rem;
+  font-family: inherit;
+  max-width: 100%;
+  /* Allow content to flow naturally */
+  display: block;
 }
 
 /* Typography */
@@ -21,17 +19,16 @@
 .email-html-content h4,
 .email-html-content h5,
 .email-html-content h6 {
-  margin-top: 1em;
+  margin-top: 0.75em;
   margin-bottom: 0.5em;
   font-weight: 600;
-  color: #1e293b;
 }
 
 .email-html-content h1 {
-  font-size: 1.5em;
+  font-size: 1.4em;
 }
 .email-html-content h2 {
-  font-size: 1.3em;
+  font-size: 1.25em;
 }
 .email-html-content h3 {
   font-size: 1.1em;
@@ -39,12 +36,19 @@
 
 .email-html-content p {
   margin: 0.5em 0;
+  max-width: 100%;
+}
+
+/* Section headers (used for lines ending with :) */
+.email-html-content p.section-header {
+  margin: 1em 0 0.5em 0;
+  font-weight: 600;
+  font-size: 1.05em;
 }
 
 .email-html-content strong,
 .email-html-content b {
   font-weight: 600;
-  color: #0f172a;
 }
 
 .email-html-content em,
@@ -56,89 +60,25 @@
   text-decoration: underline;
 }
 
-/* Links */
-.email-html-content a {
-  color: #2563eb;
-  text-decoration: underline;
-  transition: color 0.2s;
-}
-
-.email-html-content a:hover {
-  color: #1d4ed8;
-}
-
-/* Lists */
-.email-html-content ul,
-.email-html-content ol {
-  margin: 0.5em 0;
-  padding-left: 2em;
-}
-
-.email-html-content li {
-  margin: 0.25em 0;
-}
-
-/* Tables */
-.email-html-content table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1.5em 0;
-  background: white;
-  border: 1px solid #cbd5e1;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-}
-
-.email-html-content th,
-.email-html-content td {
-  padding: 0.875rem 1rem;
-  text-align: left;
-  border: 1px solid #e2e8f0;
-}
-
-.email-html-content th {
-  background: #f8fafc;
-  font-weight: 700;
-  color: #0f172a;
-  font-size: 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.email-html-content tr:nth-child(even) {
-  background: #f9fafb;
-}
-
-.email-html-content tr:hover {
-  background: #f1f5f9;
-  transition: background 0.2s;
-}
-
-/* Blockquotes */
-.email-html-content blockquote {
-  margin: 1em 0;
-  padding-left: 1em;
-  border-left: 3px solid #cbd5e1;
-  color: #64748b;
-  font-style: italic;
-}
-
-/* Code blocks */
-.email-html-content pre {
-  background: #f1f5f9;
-  padding: 1em;
-  border-radius: 0.5em;
-  overflow-x: auto;
-  margin: 1em 0;
-}
-
+/* Code elements */
 .email-html-content code {
-  background: #f1f5f9;
-  padding: 0.2em 0.4em;
+  padding: 0.2em 0.5em;
   border-radius: 0.25em;
-  font-family: "Courier New", monospace;
+  font-family: "SF Mono", "Monaco", "Courier New", monospace;
   font-size: 0.9em;
+  background: rgba(0, 0, 0, 0.06);
+  opacity: 0.95;
+}
+
+.email-html-content pre {
+  padding: 0.75em;
+  border-radius: 0.375em;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 1em 0;
+  background: rgba(0, 0, 0, 0.05);
+  max-width: 100%;
 }
 
 .email-html-content pre code {
@@ -146,24 +86,299 @@
   padding: 0;
 }
 
+/* Links */
+.email-html-content a {
+  text-decoration: underline;
+  opacity: 0.9;
+  transition: opacity 0.2s;
+}
+
+.email-html-content a:hover {
+  opacity: 1;
+}
+
+/* Lists */
+.email-html-content ul,
+.email-html-content ol {
+  margin: 0.75em 0;
+  padding-left: 1.5em;
+}
+
+.email-html-content li {
+  margin: 0.4em 0;
+  line-height: 1.6;
+}
+
+/* Lists with spacing between items */
+.email-html-content ul li::marker {
+  opacity: 0.6;
+}
+
+.email-html-content ol li::marker {
+  opacity: 0.6;
+  font-weight: 600;
+}
+
+/* Tables */
+.email-html-content table {
+  border-collapse: collapse;
+  max-width: 100%;
+  margin: 0.5em 0;
+  font-size: inherit;
+}
+
+/* Allow email tables to be layout tables without visible borders */
+.email-html-content table[border="0"],
+.email-html-content table:not([border]) {
+  border: none;
+}
+
+.email-html-content thead,
+.email-html-content tbody,
+.email-html-content tr {
+  /* Allow natural table layout for email HTML */
+}
+
+.email-html-content th,
+.email-html-content td {
+  vertical-align: top;
+  /* Let email tables control their own padding */
+}
+
+/* Only style data tables with visible borders */
+.email-html-content table[border]:not([border="0"]) td,
+.email-html-content table[border]:not([border="0"]) th {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  opacity: 0.3;
+}
+
+.email-html-content table[border]:not([border="0"]) th {
+  font-weight: 700;
+  opacity: 0.5;
+}
+
+/* Blockquotes - for email replies and quotes */
+.email-html-content blockquote {
+  margin: 1em 0;
+  padding: 0.75em 1em;
+  border-left: 3px solid currentColor;
+  opacity: 0.75;
+  font-style: normal;
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 0 0.25em 0.25em 0;
+}
+
+.email-html-content blockquote.email-quote {
+  border-left: 4px solid currentColor;
+  opacity: 0.75;
+  margin: 0.75em 0;
+  padding: 0.75em 1em;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 0 0.375em 0.375em 0;
+  position: relative;
+}
+
+/* Add visual indicator for quoted content */
+.email-html-content blockquote.email-quote::before {
+  content: '❝';
+  position: absolute;
+  left: 0.25em;
+  top: 0.25em;
+  font-size: 1.5em;
+  opacity: 0.2;
+  line-height: 1;
+}
+
+/* Nested blockquotes for reply chains */
+.email-html-content blockquote blockquote {
+  margin: 0.5em 0 0.5em 0.5em;
+  opacity: 0.85;
+  border-left-width: 3px;
+}
+
+.email-html-content blockquote p {
+  margin: 0.25em 0;
+}
+
+.email-html-content blockquote p:first-child {
+  margin-top: 0;
+}
+
+.email-html-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Quote headers (e.g., "On Jan 1 wrote:") */
+.email-html-content .quote-header {
+  margin: 1.25em 0 0.5em 0;
+  padding: 0.5em 0.75em;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 0.375em;
+  font-size: 0.875em;
+  opacity: 0.8;
+  font-weight: 500;
+  border-left: 3px solid currentColor;
+  opacity: 0.65;
+}
+
+/* Quote lines for nested quotes */
+.email-html-content .quote-line {
+  padding: 0.25em 0;
+  opacity: 0.85;
+}
+
+/* Nested quote styling - progressive indentation */
+.email-html-content .quote-line.nested-quote {
+  padding-left: 1em;
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.email-html-content .quote-line[data-level="2"] {
+  padding-left: 1.5em;
+  opacity: 0.65;
+}
+
+.email-html-content .quote-line[data-level="3"] {
+  padding-left: 2em;
+  opacity: 0.6;
+}
+
+/* Forwarded message styling */
+.email-html-content .forwarded-message {
+  margin: 1.5em 0;
+  border: 1px solid currentColor;
+  opacity: 0.3;
+  border-radius: 0.5em;
+  overflow: hidden;
+}
+
+.email-html-content .forwarded-header {
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.75em 1em;
+  font-weight: 600;
+  font-size: 0.9em;
+  border-bottom: 1px solid currentColor;
+  opacity: 0.8;
+}
+
+.email-html-content .forwarded-meta {
+  padding: 0.75em 1em;
+  background: rgba(0, 0, 0, 0.03);
+  font-size: 0.875em;
+  border-bottom: 1px solid currentColor;
+  opacity: 0.7;
+  border-radius: 0.25em;
+  margin: 0.5em 0;
+}
+
+.email-html-content .forwarded-meta div {
+  margin: 0.35em 0;
+}
+
+.email-html-content .forwarded-meta strong {
+  display: inline-block;
+  width: 4em;
+  opacity: 0.7;
+}
+
+.email-html-content .forwarded-content {
+  padding: 1em;
+}
+
+/* Signature separator */
+.email-html-content hr.signature-separator {
+  border: none;
+  border-top: 1px dashed currentColor;
+  opacity: 0.25;
+  margin: 1.5em 0 1em 0;
+}
+
+/* Reply separator (Outlook-style) */
+.email-html-content hr.reply-separator {
+  border: none;
+  border-top: 2px solid currentColor;
+  opacity: 0.15;
+  margin: 1.5em 0;
+}
+
+/* Email signatures - styled beautifully */
+.email-html-content .email-signature {
+  margin: 1.5em 0 0.5em 0;
+  padding: 0.75em 1em;
+  background: rgba(0, 0, 0, 0.03);
+  border-left: 3px solid currentColor;
+  opacity: 0.7;
+  font-size: 0.9em;
+  border-radius: 0 0.375em 0.375em 0;
+}
+
+/* Email extra content (Gmail extra) */
+.email-html-content .email-extra {
+  margin: 0.75em 0;
+  opacity: 0.85;
+}
+
+/* Device signatures (Sent from iPhone, etc.) */
+.email-html-content .device-signature {
+  margin: 1em 0 0.5em 0;
+  padding: 0.5em 0.75em;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 0.375em;
+  font-size: 0.85em;
+  opacity: 0.6;
+  font-style: italic;
+  text-align: center;
+}
+
+/* Reply/Forward blocks (Outlook) */
+.email-html-content .reply-forward-block {
+  margin: 1.5em 0;
+  padding: 1em;
+  background: rgba(0, 0, 0, 0.02);
+  border-radius: 0.5em;
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+
 /* Images */
 .email-html-content img {
   max-width: 100%;
   height: auto;
+  /* Allow inline images to stay inline for email layouts */
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* Block-level images */
+.email-html-content img[width],
+.email-html-content p > img {
+  display: block;
   margin: 0.5em 0;
-  border-radius: 0.25em;
 }
 
 /* Horizontal rules */
 .email-html-content hr {
   border: none;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid currentColor;
+  opacity: 0.2;
   margin: 1.5em 0;
 }
 
-/* Divs and spans */
+/* Divs and spans - let email control layout */
 .email-html-content div {
-  margin: 0.25em 0;
+  max-width: 100%;
+}
+
+.email-html-content span {
+  max-width: 100%;
+  word-wrap: break-word;
+}
+
+.email-html-content span {
+  max-width: 100%;
+  display: inline;
 }
 
 /* Ensure proper spacing */
@@ -173,4 +388,22 @@
 
 .email-html-content > *:last-child {
   margin-bottom: 0;
+}
+
+/* Handle forwarded message styling */
+.email-html-content [style*="border-left"] {
+  padding-left: 1em;
+  margin-left: 0.5em;
+}
+
+/* Responsive tables */
+@media (max-width: 640px) {
+  .email-html-content table {
+    font-size: 0.8em;
+  }
+  
+  .email-html-content th,
+  .email-html-content td {
+    padding: 0.4rem 0.5rem;
+  }
 }

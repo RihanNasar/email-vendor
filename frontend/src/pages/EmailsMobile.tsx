@@ -11,6 +11,7 @@ import {
   Filter,
   HelpCircle,
   Menu,
+  FileText,
 } from "lucide-react";
 import type { Email, EmailThread } from "../types";
 import { ChatBubble } from "../components/ChatBubble";
@@ -191,11 +192,11 @@ const EmailsMobile: React.FC<Props> = ({
 
           <div className="flex-1 min-w-0">
             <h3 className="font-bold text-sm text-slate-900 truncate">
-              {selectedThread.latestEmail.sender_name ||
-                selectedThread.latestEmail.sender_email}
+              {selectedThread.latestEmail.subject || "(No Subject)"}
             </h3>
             <p className="text-xs text-slate-500 truncate">
-              {selectedThread.latestEmail.subject || "(No Subject)"}
+              {selectedThread.latestEmail.sender_name ||
+                selectedThread.latestEmail.sender_email}
             </p>
           </div>
 
@@ -258,7 +259,7 @@ const EmailsMobile: React.FC<Props> = ({
                 <Menu size={20} className="text-slate-600" />
               </button>
             )}
-            <h1 className="text-xl font-bold text-slate-900">Messages</h1>
+            <h1 className="text-xl font-bold text-slate-900">Emails</h1>
           </div>
           <button
             onClick={() => setShowFilterDropdown(!showFilterDropdown)}
@@ -292,6 +293,34 @@ const EmailsMobile: React.FC<Props> = ({
                 </button>
                 <button
                   onClick={() => {
+                    setFilter("freight_quote");
+                    setShowFilterDropdown(false);
+                  }}
+                  className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors flex items-center gap-2 ${
+                    filter === "freight_quote"
+                      ? "bg-blue-50 text-blue-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Truck size={16} className="text-blue-600" />
+                  Freight Forwarding
+                </button>
+                <button
+                  onClick={() => {
+                    setFilter("customs_inquiry");
+                    setShowFilterDropdown(false);
+                  }}
+                  className={`w-full px-4 py-3 text-left text-sm font-medium transition-colors flex items-center gap-2 ${
+                    filter === "customs_inquiry"
+                      ? "bg-green-50 text-green-700"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <FileText size={16} className="text-green-600" />
+                  Customs Clearance
+                </button>
+                <button
+                  onClick={() => {
                     setFilter("shipping_request");
                     setShowFilterDropdown(false);
                   }}
@@ -302,7 +331,7 @@ const EmailsMobile: React.FC<Props> = ({
                   }`}
                 >
                   <Truck size={16} />
-                  Shipping Requests
+                  Shipping (General)
                 </button>
                 <button
                   onClick={() => {
@@ -412,7 +441,7 @@ const EmailsMobile: React.FC<Props> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
                         <h3 className="font-bold text-sm text-slate-900 truncate">
-                          {latestEmail.sender_name || latestEmail.sender_email}
+                          {latestEmail.subject || "(No Subject)"}
                         </h3>
                         <span className="text-xs text-slate-400 ml-2 flex-shrink-0">
                           {formatDate(latestEmail.received_at)}
@@ -420,7 +449,7 @@ const EmailsMobile: React.FC<Props> = ({
                       </div>
 
                       <p className="text-sm text-slate-600 truncate mb-2">
-                        {latestEmail.subject || "(No Subject)"}
+                        {latestEmail.sender_name || latestEmail.sender_email}
                       </p>
 
                       <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-2">

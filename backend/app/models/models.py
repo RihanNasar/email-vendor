@@ -16,24 +16,37 @@ class EmailStatus(str, enum.Enum):
 
 class EmailCategory(str, enum.Enum):
     """Email category classification"""
-    SHIPPING_REQUEST = "shipping_request"
-    LOGISTICS_INQUIRY = "logistics_inquiry"
+    FREIGHT_QUOTE = "freight_quote"
+    CUSTOMS_INQUIRY = "customs_inquiry"
+    CLEARANCE_REQUEST = "clearance_request"
+    DOCUMENTATION = "documentation"
     QUERY = "query"
     SPAM = "spam"
     OTHER = "other"
+    
+    # Legacy values for backward compatibility
+    SHIPPING_REQUEST = "freight_quote"  # Map old to new
+    LOGISTICS_INQUIRY = "query"  # Map old to new
 
 
-class ShipmentStatus(str, enum.Enum):
-    """Shipment session status"""
-    INCOMPLETE = "incomplete"
-    PENDING_INFO = "pending_info"
-    COMPLETE = "complete"
-    CREATED = "created"
-    PENDING = "pending"
-    IN_PROGRESS = "in_progress"
-    COMPLETED = "completed"
-    ASSIGNED = "assigned"
+class JobStatus(str, enum.Enum):
+    """Clearance job status - tracking freight forwarding and customs clearance workflows"""
+    DRAFT = "draft"
+    INCOMPLETE = "draft"  # Alias for backward compatibility
+    DOCUMENTATION_PENDING = "documentation_pending"
+    SUBMITTED = "submitted"
+    IN_TRANSIT = "in_transit"
+    CUSTOMS_PROCESSING = "customs_processing"
+    CUSTOMS_HOLD = "customs_hold"
+    CLEARED = "cleared"
+    RELEASED = "released"
+    DELIVERED = "delivered"
+    COMPLETE = "delivered"  # Alias for backward compatibility
     CANCELLED = "cancelled"
+
+
+# Legacy alias for backward compatibility during migration
+ShipmentStatus = JobStatus
 
 
 class Email(Base):
@@ -60,9 +73,9 @@ class Email(Base):
     attachment_info = Column(JSON, nullable=True)  # Store attachment metadata as JSON
     
     # Classification
-    category = Column(SQLEnum(EmailCategory), default=EmailCategory.OTHER)
+    category = Column(SQLEnum(EmailCategory, values_callable=lambda x: [e.value for e in x]), default=EmailCategory.OTHER)
     custom_category = Column(String(100), nullable=True, index=True)  # For user-defined categories
-    is_shipping_request = Column(Boolean, default=False)
+    is_freight_request = Column(Boolean, default=False)  # Renamed from is_shipping_request
     
     # Processing
     status = Column(SQLEnum(EmailStatus), default=EmailStatus.UNPROCESSED)
@@ -76,29 +89,38 @@ class Email(Base):
     
     # Relationships
     # FIX 1: Use lazy="selectin" to ensure data is loaded for Pydantic
-    shipment_session = relationship("ShipmentSession", back_populates="email", uselist=False, lazy="selectin")
+    clearance_job = relationship("ClearanceJob", back_populates="email", uselist=False, lazy="selectin")
+    
+    # Legacy alias for backward compatibility
+    @property
+    def shipment_session(self):
+        return self.clearance_job
     
     # FIX 2: Use lazy="selectin" here too. This ensures 'responses' are fetched 
     # from the DB when the Email is queried, preventing them from vanishing in the API response.
     responses = relationship("EmailResponse", back_populates="email", lazy="selectin")
 
-    # --- VITAL HELPER PROPERTY ---
-    # This exposes 'session_id' to Pydantic schemas automatically
+    # --- VITAL HELPER PROPERTIES ---
+    @property
+    def job_id(self):
+        return self.clearance_job.id if self.clearance_job else None
+    
+    # Legacy alias for backward compatibility during migration
     @property
     def session_id(self):
-        return self.shipment_session.id if self.shipment_session else None
+        return self.job_id
 
 
-class ShipmentSession(Base):
-    """Model for tracking shipment request sessions"""
-    __tablename__ = "shipment_sessions"
+class ClearanceJob(Base):
+    """Model for tracking freight forwarding and customs clearance jobs"""
+    __tablename__ = "clearance_jobs"
     
     id = Column(Integer, primary_key=True, index=True)
     email_id = Column(Integer, ForeignKey("emails.id"), unique=True, nullable=False)
     vendor_id = Column(Integer, ForeignKey("vendors.id"), nullable=True)
     
-    # Contact Info
-    sender_name = Column(String(255))
+    # Shipper Info (Origin)
+    sender_name = Column(String(255))  # Shipper name
     sender_address = Column(Text)
     sender_city = Column(String(100))
     sender_state = Column(String(100))
@@ -106,7 +128,8 @@ class ShipmentSession(Base):
     sender_country = Column(String(100))
     sender_phone = Column(String(50))
     
-    recipient_name = Column(String(255))
+    # Consignee Info (Destination)
+    recipient_name = Column(String(255))  # Consignee name
     recipient_address = Column(Text)
     recipient_city = Column(String(100))
     recipient_state = Column(String(100))
@@ -114,34 +137,45 @@ class ShipmentSession(Base):
     recipient_country = Column(String(100))
     recipient_phone = Column(String(50))
     
-    # Package details
-    package_weight = Column(String(50))
-    package_dimensions = Column(String(100))
-    package_description = Column(Text)
-    package_value = Column(String(50))
+    # Cargo details (renamed from package)
+    cargo_description = Column(Text)  # Commodity description
+    cargo_weight = Column(String(50))
+    cargo_dimensions = Column(String(100))
+    cargo_value = Column(String(50))
     
-    # Service details
-    service_type = Column(String(100))
-    pickup_date = Column(DateTime)
-    delivery_date = Column(DateTime)
+    # Freight forwarding specific fields
+    transport_mode = Column(String(50))  # Air, Sea, Road, Rail
+    incoterm = Column(String(20))  # EXW, FOB, CIF, DDP, etc.
+    service_type = Column(String(100))  # FCL, LCL, Door-to-Door, Port-to-Port
+    shipment_date = Column(DateTime)  # Cargo ready date (was: pickup_date)
+    estimated_arrival_date = Column(DateTime)  # ETA (was: delivery_date)
     
-    # Status and tracking
-    status = Column(SQLEnum(ShipmentStatus), default=ShipmentStatus.INCOMPLETE)
-    missing_fields = Column(JSON, default=list)
-    extracted_data = Column(JSON, default=dict)
-
-    # Thread tracking
-    thread_id = Column(String(500), nullable=True, index=True)
-    subject = Column(String(500), nullable=True, index=True)
+    # Customs clearance specific fields
+    customs_status = Column(String(50))  # pending, in_progress, cleared, held
+    duties_paid = Column(Boolean, default=False)
+    bond_required = Column(Boolean, default=False)
+    required_documents = Column(JSON, default=list)  # List of required documents
     
-    # Shipment reference tracking - for linking follow-up emails
+    # Reference tracking - for linking follow-up emails
     hs_code = Column(String(100), nullable=True, index=True)  # Harmonized System code
     tracking_number = Column(String(100), nullable=True, index=True)  # Tracking/AWB number
     booking_number = Column(String(100), nullable=True, index=True)  # Booking reference
     reference_number = Column(String(100), nullable=True, index=True)  # General reference ID
     bill_of_lading = Column(String(100), nullable=True, index=True)  # Bill of lading number
     
-    # Vendor tracking
+    # Job status and tracking
+    status = Column(
+        SQLEnum(JobStatus, values_callable=lambda x: [e.value for e in x]),
+        default=JobStatus.DRAFT
+    )
+    missing_fields = Column(JSON, default=list)
+    extracted_data = Column(JSON, default=dict)
+    
+    # Thread tracking
+    thread_id = Column(String(500), nullable=True, index=True)
+    subject = Column(String(500), nullable=True, index=True)
+    
+    # Vendor tracking (broker/forwarder communication)
     vendor_notified_at = Column(DateTime, nullable=True)
     vendor_replied_at = Column(DateTime, nullable=True)
     vendor_reply_message_id = Column(String(255), nullable=True)
@@ -156,8 +190,12 @@ class ShipmentSession(Base):
     completed_at = Column(DateTime, nullable=True)
     
     # Relationships
-    email = relationship("Email", back_populates="shipment_session")
-    vendor = relationship("Vendor", backref="shipment_sessions")
+    email = relationship("Email", back_populates="clearance_job")
+    vendor = relationship("Vendor", backref="clearance_jobs")
+
+
+# Legacy alias for backward compatibility during migration
+ShipmentSession = ClearanceJob
 
 
 class EmailResponse(Base):
@@ -273,7 +311,7 @@ class AIUsageLog(Base):
     __tablename__ = "ai_usage_logs"
 
     id = Column(Integer, primary_key=True, index=True)
-    operation_type = Column(String(100), nullable=False, index=True)  # e.g., "email_classification", "extraction"
+    operation_type = Column(String(100), nullable=False, index=True)  # e.g., "email_classification", "job_extraction"
     model = Column(String(50), nullable=False, index=True)  # e.g., "gpt-4", "gpt-4o-mini"
     input_tokens = Column(Integer, nullable=False)
     output_tokens = Column(Integer, nullable=False)
@@ -282,7 +320,7 @@ class AIUsageLog(Base):
     
     # Optional references
     email_id = Column(Integer, ForeignKey("emails.id"), nullable=True)
-    session_id = Column(Integer, ForeignKey("shipment_sessions.id"), nullable=True)
+    session_id = Column(Integer, ForeignKey("clearance_jobs.id"), nullable=True)
     
     # Additional metadata (JSON)
     extra_metadata = Column(JSON, nullable=True)
@@ -291,4 +329,17 @@ class AIUsageLog(Base):
     
     # Relationships
     email = relationship("Email", backref="ai_usage_logs", foreign_keys=[email_id])
-    session = relationship("ShipmentSession", backref="ai_usage_logs", foreign_keys=[session_id])
+    session = relationship("ClearanceJob", backref="ai_usage_logs", foreign_keys=[session_id])
+    
+    # Alias for clarity (session_id refers to clearance job)
+    @property
+    def job_id(self):
+        return self.session_id
+    
+    @job_id.setter
+    def job_id(self, value):
+        self.session_id = value
+    
+    @property
+    def job(self):
+        return self.session

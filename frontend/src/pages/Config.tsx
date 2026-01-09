@@ -163,104 +163,100 @@ const Config: React.FC = () => {
 
   // --- Render ---
   return (
-    <div className="min-h-screen bg-[#F8F9FB] p-8 font-poppins text-[#1A1C21]">
+    <div className="min-h-screen bg-[#F8F9FB] px-4 py-6 md:p-8 font-poppins text-[#1A1C21] pb-24 md:pb-8">
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap'); .font-poppins { font-family: 'Poppins', sans-serif; }`}</style>
 
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-3xl mx-auto">
         {/* Header Navigation */}
         <button
           onClick={() => navigate("/")}
-          className="flex items-center text-sm font-semibold text-gray-400 hover:text-[#1A1C21] transition-colors mb-8 group"
+          className="flex items-center text-sm font-semibold text-gray-400 hover:text-[#1A1C21] transition-colors mb-6 group"
         >
           <ArrowLeft className="w-4 h-4 mr-1 group-hover:-translate-x-1 transition-transform" />
           Back to Dashboard
         </button>
 
-        <div className="flex flex-col md:flex-row justify-between items-start mb-8 gap-4">
+        <div className="flex flex-col gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-[#1A1C21] tracking-tight">
-              System Configuration
+            <h1 className="text-2xl md:text-3xl font-bold text-[#1A1C21] tracking-tight mb-2">
+              Configuration
             </h1>
-            <p className="text-sm text-gray-500 mt-2 font-medium">
-              Manage email provider settings and connection protocols.
+            <p className="text-sm text-gray-500 font-medium leading-relaxed max-w-xl">
+              Manage your email provider settings and server connection protocols.
             </p>
           </div>
 
           {/* Status Banner */}
           {status.type !== "idle" && (
             <div
-              className={`px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-semibold shadow-sm animate-in fade-in slide-in-from-right-4 duration-300 ${
+              className={`p-3 rounded-xl flex items-start gap-3 text-sm font-semibold shadow-sm animate-in fade-in slide-in-from-top-2 duration-300 ${
                 status.type === "success"
                   ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
                   : "bg-red-50 text-red-700 border border-red-100"
               }`}
             >
               {status.type === "success" ? (
-                <CheckCircle2 className="w-5 h-5" />
+                <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
               ) : (
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
               )}
-              {status.message}
+              <span className="leading-snug">{status.message}</span>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column: Info & Presets (4 Cols) */}
-          <div className="lg:col-span-4 space-y-6">
-            {/* Presets Card */}
-            <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-blue-600" /> Quick Setup
-              </h3>
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => applyPreset("gmail")}
-                  className="w-full flex items-center justify-between p-4 rounded-2xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-300 group bg-gray-50/50"
-                >
-                  <span className="font-semibold text-gray-700 group-hover:text-blue-700">
-                    Gmail
-                  </span>
-                  <div className="w-2 h-2 rounded-full bg-red-500 shadow-sm"></div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyPreset("hostinger")}
-                  className="w-full flex items-center justify-between p-4 rounded-2xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-300 group bg-gray-50/50"
-                >
-                  <span className="font-semibold text-gray-700 group-hover:text-blue-700">
-                    Hostinger
-                  </span>
-                  <div className="w-2 h-2 rounded-full bg-violet-600 shadow-sm"></div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyPreset("outlook")}
-                  className="w-full flex items-center justify-between p-4 rounded-2xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-300 group bg-gray-50/50"
-                >
-                  <span className="font-semibold text-gray-700 group-hover:text-blue-700">
-                    Outlook
-                  </span>
-                  <div className="w-2 h-2 rounded-full bg-blue-500 shadow-sm"></div>
-                </button>
-              </div>
+        <div className="space-y-6">
+          {/* Quick Setup Card */}
+          <div className="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm">
+            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Zap className="w-4 h-4 text-blue-600" /> Quick Setup
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => applyPreset("gmail")}
+                className="flex items-center justify-between p-3 rounded-xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 group bg-gray-50/50"
+              >
+                <span className="font-semibold text-gray-700 group-hover:text-blue-700 text-sm">
+                  Gmail
+                </span>
+                <div className="w-2 h-2 rounded-full bg-red-500 shadow-sm"></div>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset("hostinger")}
+                className="flex items-center justify-between p-3 rounded-xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 group bg-gray-50/50"
+              >
+                <span className="font-semibold text-gray-700 group-hover:text-blue-700 text-sm">
+                  Hostinger
+                </span>
+                <div className="w-2 h-2 rounded-full bg-violet-600 shadow-sm"></div>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset("outlook")}
+                className="flex items-center justify-between p-3 rounded-xl border border-gray-100 hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 group bg-gray-50/50"
+              >
+                <span className="font-semibold text-gray-700 group-hover:text-blue-700 text-sm">
+                  Outlook
+                </span>
+                <div className="w-2 h-2 rounded-full bg-blue-500 shadow-sm"></div>
+              </button>
             </div>
           </div>
 
-          {/* Right Column: The Form (8 Cols) */}
-          <div className="lg:col-span-8">
-            <form
-              onSubmit={handleSave}
-              className="bg-white p-8 rounded-3xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] relative"
-            >
-              <div className="space-y-8">
-                {/* Section 0: Personal Information */}
+          {/* Form */}
+          <form
+            onSubmit={handleSave}
+            className="bg-white p-5 md:p-8 rounded-2xl border border-gray-100 shadow-sm relative"
+          >
+            <div className="space-y-8">
+              {/* Section 0: Personal Information */}
                 <div>
-                  <h3 className="text-lg font-bold text-[#1A1C21] mb-6 flex items-center gap-2">
-                    <User className="w-5 h-5 text-gray-400" /> Personal Information
+                  <h3 className="text-base md:text-lg font-bold text-[#1A1C21] mb-4 md:mb-6 flex items-center gap-2">
+                    <User className="w-4 h-4 md:w-5 md:h-5 text-gray-400" /> Personal Information
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-gray-500 uppercase tracking-wide ml-1 flex items-center gap-1.5">
                         <User className="w-3 h-3" />
@@ -272,7 +268,7 @@ const Config: React.FC = () => {
                         value={config.user_name || ""}
                         onChange={handleChange}
                         placeholder="John Doe"
-                        className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-4 py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
+                        className="w-full bg-[#F8F9FB] border border-gray-200 rounded-xl px-3 md:px-4 py-3 md:py-3.5 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-gray-400"
                       />
                     </div>
                     <div className="space-y-2">
@@ -434,13 +430,13 @@ const Config: React.FC = () => {
                 </div>
 
                 {/* Footer Action */}
-                <div className="pt-8 mt-4 border-t border-gray-50 flex items-center justify-between">
+                <div className="pt-6 md:pt-8 mt-6 border-t border-gray-100 flex flex-col-reverse sm:flex-row items-center justify-between gap-4">
                   {/* Test Connection Button */}
                   <button
                     type="button"
                     onClick={handleTestConnection}
                     disabled={testing || loading}
-                    className="px-6 py-3 rounded-xl text-sm font-bold text-gray-600 bg-gray-50 hover:bg-gray-100 hover:text-gray-900 transition-all flex items-center gap-2 disabled:opacity-50"
+                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold text-gray-600 bg-gray-50 hover:bg-gray-100 hover:text-gray-900 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {testing ? (
                       <>
@@ -455,18 +451,18 @@ const Config: React.FC = () => {
                   </button>
 
                   {/* Save Button */}
-                  <div className="flex gap-3">
+                  <div className="flex gap-3 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => navigate("/")}
-                      className="px-6 py-3 rounded-xl text-sm font-bold text-gray-400 hover:text-gray-600 transition-all"
+                      className="flex-1 sm:flex-none px-6 py-3 rounded-xl text-sm font-bold text-gray-400 hover:text-gray-600 transition-all"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={loading || testing}
-                      className="px-8 py-3 bg-[#1A1C21] hover:bg-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-gray-200 hover:shadow-blue-200 transition-all duration-300 flex items-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed transform hover:-translate-y-0.5"
+                      className="flex-1 sm:flex-none px-8 py-3 bg-[#1A1C21] hover:bg-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-gray-200 hover:shadow-blue-200 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed transform hover:-translate-y-0.5"
                     >
                       {loading ? (
                         <>
@@ -475,7 +471,7 @@ const Config: React.FC = () => {
                         </>
                       ) : (
                         <>
-                          <Save className="w-4 h-4" /> Save Configuration
+                          <Save className="w-4 h-4" /> Save Changes
                         </>
                       )}
                     </button>
@@ -486,7 +482,6 @@ const Config: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
   );
 };
 

@@ -11,13 +11,14 @@ from langchain.prompts import ChatPromptTemplate
 
 # App Models & Config
 from app.models.models import (
-    Email, ShipmentSession, EmailResponse, AgentLog, Vendor,
-    EmailStatus, EmailCategory, ShipmentStatus,
+    Email, ClearanceJob, ShipmentSession, EmailResponse, AgentLog, Vendor,
+    EmailStatus, EmailCategory, JobStatus, ShipmentStatus,
     SystemConfig, CustomCategory
 )
 from app.models.schemas import EmailCreate, EmailCategoryEnum
 from app.services.smtp_service import smtp_service
 from app.services.query_service import QueryService
+from app.services.workflow_service import WorkflowService
 from app.agents.graph import email_agent, create_email_agent
 from app.config import settings
 from app.utils.email_formatter import text_to_html
@@ -30,6 +31,7 @@ class EmailService:
         self.db = db
         self.email_service = smtp_service
         self.query_service = QueryService(db)
+        self.workflow_service = WorkflowService(db)
         
         # --- CRITICAL FIX: LAZY LOAD LLM ---
         # Don't crash if API key is missing. Initialize as None.
@@ -54,14 +56,30 @@ class EmailService:
         
         # Apply category filter if provided
         if category:
-            if category == "shipping":
+            if category == "freight_quote":
                 query = query.filter(
-                    (Email.category == EmailCategory.SHIPPING_REQUEST) | 
-                    (Email.is_shipping_request == True)
+                    (Email.category == EmailCategory.FREIGHT_QUOTE) | 
+                    (Email.is_freight_request == True)
                 )
-            elif category == "query":
-                query = query.filter(Email.category == EmailCategory.LOGISTICS_INQUIRY)
-                
+            elif category == "customs_inquiry":
+                query = query.filter(
+                    (Email.category == EmailCategory.CUSTOMS_INQUIRY) |
+                    (Email.category == EmailCategory.CLEARANCE_REQUEST)
+                )
+            elif category == "shipping" or category == "freight":
+                # Legacy support for old "shipping" filter
+                query = query.filter(
+                    (Email.category == EmailCategory.FREIGHT_QUOTE) | 
+                    (Email.is_freight_request == True)
+                )
+            elif category == "shipping_request":
+                # Generic shipping requests (not specifically freight or customs)
+                query = query.filter(Email.is_freight_request == True)
+            elif category == "query" or category == "logistics_inquiry":
+                query = query.filter(
+                    (Email.category == EmailCategory.QUERY) |
+                    (Email.category == EmailCategory.LOGISTICS_INQUIRY)
+                )
             elif category == "spam":
                 query = query.filter(
                     (Email.category == EmailCategory.SPAM) |
@@ -261,21 +279,27 @@ class EmailService:
             else:
                 raise e
 
-    def _is_shipping_heuristic(self, subject: str, body: str) -> bool:
+    def _is_freight_heuristic(self, subject: str, body: str) -> bool:
         """
-        Hard rule check to catch Shipping Requests that AI might miss due to formatting.
-        Updated to catch Forwarding and Airport Codes.
+        Hard rule check to catch Freight Forwarding Requests that AI might miss due to formatting.
+        Checks for freight, customs, incoterms, and transport mode indicators.
         """
         keywords = [
             r"request for (?:rate|quote|quotation)",
-            r"freight quote",
-            r"shipping request",
-            r"customs clearance",
+            r"freight (?:quote|forwarding|booking)",
+            r"shipping request",  # Legacy support
+            r"customs (?:clearance|documentation|declaration)",
+            r"\b(?:fcl|lcl)\b",  # Container types
+            r"\b(?:20ft|40ft|20'|40')\b",  # Container sizes
+            r"\b(?:air|sea|ocean|road|rail) (?:freight|cargo|shipment)",
+            r"\b(?:fob|cif|exw|ddp|ddu|dap)\b",  # Incoterms
+            r"\b(?:b/l|awb|bol|bill of lading|airway bill)\b",  # Shipping docs
+            r"\bhs code\b",  # Customs codes
             r"container",
             r"reefer",
             r"commodity:",
             r"door to door",
-            r"\bist\b", r"\bruh\b", r"\bdxb\b", r"\blhr\b", r"\bjed\b",
+            r"\bist\b", r"\bruh\b", r"\bdxb\b", r"\blhr\b", r"\bjed\b",  # Airport codes
             r"fwd:", r"fw:" 
         ]
         
@@ -309,21 +333,26 @@ class EmailService:
                 from app.services.attachment_service import attachment_service
                 
                 print(f"[ATTACHMENT PROCESSING] Processing {len(attachments)} attachments for email {email.id}", flush=True)
+                
+                # ALWAYS store attachment metadata in email (for frontend display)
+                email.attachment_count = len(attachments)
+                email.attachment_info = {
+                    'files': [{'filename': att['filename'], 'size': att['size']} for att in attachments]
+                }
+                self.db.commit()
+                print(f"[ATTACHMENT INFO] Stored {len(attachments)} attachment(s) metadata in email {email.id}", flush=True)
+                
+                # Process attachments with AI for context extraction
                 attachment_results = attachment_service.process_multiple_attachments(
                     attachments=attachments,
-                    context="shipment request"
+                    context="freight forwarding request"
                 )
                 
                 if attachment_results['processed_count'] > 0:
                     attachment_data = attachment_results
-                    print(f"[ATTACHMENT PROCESSING] Successfully processed {attachment_results['processed_count']} attachments", flush=True)
-                    
-                    # Store attachment metadata in email
-                    email.attachment_count = len(attachments)
-                    email.attachment_info = {
-                        'files': [{'filename': att['filename'], 'size': att['size']} for att in attachments]
-                    }
-                    self.db.commit()
+                    print(f"[ATTACHMENT PROCESSING] Successfully processed {attachment_results['processed_count']} attachments with AI", flush=True)
+                else:
+                    print(f"[ATTACHMENT PROCESSING] AI processing not available, but metadata saved", flush=True)
             
             # Fetch custom categories for classification
             custom_categories = self.db.query(CustomCategory).filter(
@@ -351,12 +380,13 @@ class EmailService:
                         'sender_email': te.sender_email,
                         'body': te.body[:500],
                         'category': te.category.value if te.category else None,
-                        'is_shipping_request': te.is_shipping_request
+                        'is_freight_request': getattr(te, 'is_freight_request', te.is_shipping_request),  # Use new field with legacy fallback
+                        'is_shipping_request': te.is_shipping_request  # Keep for backward compatibility
                     })
             
             # Check heuristics
-            heuristic_shipping = self._is_shipping_heuristic(email.subject, email.body)
-            final_is_shipping_related = is_shipping_related or heuristic_shipping
+            heuristic_freight = self._is_freight_heuristic(email.subject, email.body)
+            final_is_freight_related = is_shipping_related or heuristic_freight  # Keep is_shipping_related param for backward compatibility
 
             # Prepare email data for agent (now includes attachment data)
             email_data = {
@@ -369,7 +399,8 @@ class EmailService:
                 "body": email.body,
                 "received_at": email.received_at,
                 "thread_context": thread_context,
-                "is_shipping_related": final_is_shipping_related,
+                "is_freight_related": final_is_freight_related,
+                "is_shipping_related": final_is_freight_related,  # Legacy alias
                 "is_forwarded": getattr(email, 'is_forwarded', False),
                 "is_reply": getattr(email, 'is_reply', False),
                 "user_name": settings.user_name,
@@ -437,12 +468,18 @@ class EmailService:
                 email.is_shipping_request = False
                 print(f"[ROUTER] Email #{email.id} TYPE: SPAM. Ignoring.", flush=True)
             
-            # SHIPPING REQUEST (can have custom category)
-            elif result['is_shipping_request'] or category_str == "shipping_request" or (heuristic_shipping and category_str == "other"):
-                email.category = EmailCategory.SHIPPING_REQUEST
-                email.is_shipping_request = True
-                print(f"[ROUTER] Email #{email.id} TYPE: SHIPPING REQUEST.", flush=True)
-                self._handle_shipping_request(email, result)
+            # FREIGHT REQUEST (can have custom category)
+            elif result.get('is_freight_request') or result.get('is_shipping_request') or category_str in ["freight_quote", "customs_inquiry", "clearance_request", "shipping_request"] or (heuristic_freight and category_str == "other"):
+                # Map category_str to appropriate EmailCategory
+                if category_str in ["customs_inquiry", "clearance_request"]:
+                    email.category = EmailCategory.CUSTOMS_INQUIRY if category_str == "customs_inquiry" else EmailCategory.CLEARANCE_REQUEST
+                else:
+                    email.category = EmailCategory.FREIGHT_QUOTE
+                
+                email.is_freight_request = True
+                email.is_shipping_request = True  # Keep for backward compatibility
+                print(f"[ROUTER] Email #{email.id} TYPE: FREIGHT/CUSTOMS REQUEST (category={email.category.value}).", flush=True)
+                self._handle_freight_request(email, result)
             
             # QUERY (general question - can have custom category)
             # Detect both explicit "query" category and question patterns in content
@@ -506,9 +543,9 @@ class EmailService:
                 "error": str(e)
             }
 
-    def _refine_package_description(self, current_desc: str, new_info: str) -> str:
+    def _refine_cargo_description(self, current_desc: str, new_info: str) -> str:
         """
-        Uses AI to intelligently merge package descriptions.
+        Uses AI to intelligently merge cargo descriptions for freight forwarding.
         """
         if not self.llm:
              # Fallback if AI not available
@@ -516,15 +553,16 @@ class EmailService:
 
         try:
             prompt = ChatPromptTemplate.from_messages([
-                ("system", """You are a logistics data cleaning agent.
-                Your job is to merge a 'Current Description' and 'New Information' into a single, clean, professional package description.
+                ("system", """You are a freight forwarding and customs clearance data cleaning agent.
+                Your job is to merge a 'Current Description' and 'New Information' into a single, clean, professional cargo description.
                 
                 Rules:
-                1. Remove redundant or duplicate information (e.g. "20' Reefer" and "20 ft container" -> "20' Reefer").
+                1. Remove redundant or duplicate information (e.g. "20' FCL" and "20 ft container" -> "20' FCL").
                 2. Consolidate items into a clean list.
-                3. Keep specific quantities (e.g. "1kg Dates").
-                4. Maintain temperature requirements if mentioned.
-                5. Output ONLY the final string. No explanations.
+                3. Keep specific quantities (e.g. "500kg Electronics").
+                4. Maintain HS codes, temperature requirements, and dangerous goods indicators if mentioned.
+                5. Preserve incoterms, transport modes (Air/Sea/Road), and container types (FCL/LCL/Reefer).
+                6. Output ONLY the final string. No explanations.
                 """),
                 ("human", f"Current Description: {current_desc}\nNew Information: {new_info}\n\nMerged Description:")
             ])
@@ -535,8 +573,8 @@ class EmailService:
             print(f"[AI REFINE ERROR] {e}", flush=True)
             return f"{current_desc} + {new_info}"
 
-    def _handle_shipping_request(self, email: Email, result: Dict[str, Any]):
-        """Helper to handle the creation/update logic for shipping requests"""
+    def _handle_freight_request(self, email: Email, result: Dict[str, Any]):
+        """Helper to handle the creation/update logic for freight forwarding and customs clearance requests"""
         
         # 1. EXTRACT regex fields
         simple_extracted = self._extract_simple_fields(email.body)
@@ -550,21 +588,21 @@ class EmailService:
         print(f"[MERGE] Regex found: {list(simple_extracted.keys())}", flush=True)
         print(f"[MERGE] AI found: {list(agent_extracted.keys())}", flush=True)
         
-        # 4. FIND EXISTING SHIPMENT - Try multiple strategies
-        existing_shipment = self._find_related_shipment(email, merged_info)
+        # 4. FIND EXISTING JOB - Try multiple strategies
+        existing_job = self._find_related_job(email, merged_info)
         
         should_send_reply = True
         
-        if existing_shipment:
-            print(f"[SHIPMENT] Found existing shipment #{existing_shipment.id} for thread {email.thread_id}", flush=True)
-            self._update_existing_shipment(existing_shipment, {"extracted_info": merged_info})
+        if existing_job:
+            print(f"[CLEARANCE JOB] Found existing job #{existing_job.id} for thread {email.thread_id}", flush=True)
+            self._update_existing_job(existing_job, {"extracted_info": merged_info})
             
             # Check if we've already sent an acknowledgment to this thread
             # Only send reply if:
             # 1. Missing info was requested (response_type = "missing_info")
             # 2. This is a new follow-up providing that info
             existing_responses = self.db.query(EmailResponse).filter(
-                EmailResponse.email_id == existing_shipment.email_id
+                EmailResponse.email_id == existing_job.email_id
             ).all()
             
             if existing_responses:
@@ -577,56 +615,69 @@ class EmailService:
                     # Already sent confirmation, this is a follow-up with more info
                     # Don't send another auto-reply unless explicitly needed
                     should_send_reply = False
-                    print(f"[AUTO-REPLY SKIP] Shipment #{existing_shipment.id} already acknowledged, skipping auto-reply for follow-up", flush=True)
+                    print(f"[AUTO-REPLY SKIP] Job #{existing_job.id} already acknowledged, skipping auto-reply for follow-up", flush=True)
                 elif has_missing_info_request:
                     # Missing info was requested, and sender is providing it
                     # Send a thank you/confirmation only if status changed to complete
                     if not result['is_complete']:
                         should_send_reply = False
-                        print(f"[AUTO-REPLY SKIP] Still missing info for shipment #{existing_shipment.id}, not sending duplicate request", flush=True)
+                        print(f"[AUTO-REPLY SKIP] Still missing info for job #{existing_job.id}, not sending duplicate request", flush=True)
+            
+            # Re-check completeness after update
+            self.workflow_service.recheck_completeness(existing_job)
+            job = existing_job
         else:
-            print(f"[SHIPMENT] Creating new shipment for thread {email.thread_id}", flush=True)
-            self.create_shipment_session(
+            print(f"[CLEARANCE JOB] Creating new clearance job for thread {email.thread_id}", flush=True)
+            job = self.create_clearance_job(
                 email=email,
                 extracted_info=merged_info,
                 missing_fields=result['missing_fields'],
                 is_complete=result['is_complete']
             )
-            # Always send reply for new shipments
+            # Always send reply for new jobs
             should_send_reply = True
         
-        # Send response email only if appropriate
-        if should_send_reply and result.get('response_message'):
-            self.send_response_email(
-                email=email,
-                message=result['response_message'],
-                response_type="missing_info" if not result['is_complete'] else "confirmation",
-                missing_fields=result['missing_fields']
-            )
+        # Use workflow service to check completeness and send automatic replies
+        if should_send_reply:
+            print(f"[WORKFLOW] Processing automatic workflow for job #{job.id}", flush=True)
+            workflow_response = self.workflow_service.process_workflow(email, job)
+            
+            if workflow_response:
+                print(f"[WORKFLOW] Sent automatic reply: {workflow_response.response_type}", flush=True)
+            else:
+                # No automatic reply needed (all info complete) or already sent
+                # Fall back to original response logic if provided
+                if result.get('response_message'):
+                    self.send_response_email(
+                        email=email,
+                        message=result['response_message'],
+                        response_type="missing_info" if not result['is_complete'] else "confirmation",
+                        missing_fields=result['missing_fields']
+                    )
         elif not should_send_reply:
             print(f"[AUTO-REPLY SKIP] Conditional check prevented auto-reply for email #{email.id}", flush=True)
         
         email.status = EmailStatus.COMPLETED
 
-    def _find_related_shipment(self, email: Email, extracted_info: Dict[str, Any]) -> Optional[ShipmentSession]:
+    def _find_related_job(self, email: Email, extracted_info: Dict[str, Any]) -> Optional[ClearanceJob]:
         """
-        Find existing shipment using multiple strategies:
+        Find existing clearance job using multiple strategies:
         1. Thread ID matching (existing behavior)
-        2. Shipment reference numbers (HS code, tracking number, booking number, etc.)
+        2. Job reference numbers (HS code, tracking number, booking number, B/L, AWB, etc.)
         3. Subject line similarity (for follow-up emails with similar subjects)
         """
         from sqlalchemy import or_
         
         # Strategy 1: Thread ID match (most reliable)
         if email.thread_id:
-            shipment = self.db.query(ShipmentSession).filter(
-                ShipmentSession.thread_id == email.thread_id
+            job = self.db.query(ClearanceJob).filter(
+                ClearanceJob.thread_id == email.thread_id
             ).first()
-            if shipment:
-                print(f"[SHIPMENT MATCH] Found by thread_id: {email.thread_id}", flush=True)
-                return shipment
+            if job:
+                print(f"[JOB MATCH] Found by thread_id: {email.thread_id}", flush=True)
+                return job
         
-        # Strategy 2: Shipment reference numbers (HS code, tracking, booking, etc.)
+        # Strategy 2: Job reference numbers (HS code, tracking, booking, B/L, AWB, etc.)
         reference_fields = {
             'hs_code': extracted_info.get('hs_code'),
             'tracking_number': extracted_info.get('tracking_number'),
@@ -639,28 +690,28 @@ class EmailService:
         conditions = []
         for field_name, field_value in reference_fields.items():
             if field_value and len(str(field_value).strip()) > 3:  # Minimum length check
-                conditions.append(getattr(ShipmentSession, field_name) == field_value)
+                conditions.append(getattr(ClearanceJob, field_name) == field_value)
         
         if conditions:
-            shipment = self.db.query(ShipmentSession).filter(or_(*conditions)).first()
-            if shipment:
+            job = self.db.query(ClearanceJob).filter(or_(*conditions)).first()
+            if job:
                 matched_field = next((k for k, v in reference_fields.items() if v), None)
-                print(f"[SHIPMENT MATCH] Found by reference field '{matched_field}': {reference_fields.get(matched_field)}", flush=True)
-                return shipment
+                print(f"[JOB MATCH] Found by reference field '{matched_field}': {reference_fields.get(matched_field)}", flush=True)
+                return job
         
         # Strategy 3: Subject line similarity (for same vendor follow-ups)
-        # Look for shipments with similar subject from same sender within last 30 days
+        # Look for jobs with similar subject from same sender within last 30 days
         if email.subject and len(email.subject) > 10:
             # Extract key parts of subject (remove Re:, Fwd:, etc.)
             subject_clean = re.sub(r'^(re|fwd|fw):\s*', '', email.subject.lower()).strip()
             
-            # Find recent shipments from same sender with similar subject
+            # Find recent jobs from same sender with similar subject
             from datetime import timedelta
             recent_date = datetime.utcnow() - timedelta(days=30)
             
-            potential_matches = self.db.query(ShipmentSession).join(Email).filter(
+            potential_matches = self.db.query(ClearanceJob).join(Email).filter(
                 Email.sender_email == email.sender_email,
-                ShipmentSession.created_at >= recent_date
+                ClearanceJob.created_at >= recent_date
             ).all()
             
             for potential in potential_matches:
@@ -672,71 +723,74 @@ class EmailService:
                     if words1 and words2:
                         similarity = len(words1 & words2) / max(len(words1), len(words2))
                         if similarity > 0.5:
-                            print(f"[SHIPMENT MATCH] Found by subject similarity ({similarity:.2f}): {potential.subject}", flush=True)
+                            print(f"[JOB MATCH] Found by subject similarity ({similarity:.2f}): {potential.subject}", flush=True)
                             return potential
         
-        print(f"[SHIPMENT MATCH] No existing shipment found, will create new", flush=True)
+        print(f"[JOB MATCH] No existing job found, will create new", flush=True)
         return None
 
-    def _update_existing_shipment(self, shipment: ShipmentSession, result: Dict[str, Any]):
-        """Update existing shipment with new information from forwarded/reply emails"""
+    def _update_existing_job(self, job: ClearanceJob, result: Dict[str, Any]):
+        """Update existing clearance job with new information from forwarded/reply emails"""
         extracted = result.get('extracted_info', {})
         
         for field, value in extracted.items():
             if value:
-                current_value = getattr(shipment, field, None)
+                current_value = getattr(job, field, None)
                 
-                if field == 'package_description' and current_value:
+                # Handle cargo_description (renamed from package_description)
+                if field in ['cargo_description', 'package_description'] and current_value:
                     # --- SMART AI MERGE ---
-                    if value.lower() not in current_value.lower():
-                        refined_desc = self._refine_package_description(current_value, value)
-                        setattr(shipment, field, refined_desc)
-                        print(f"[SHIPMENT UPDATE] Refined {field}: {refined_desc}", flush=True)
+                    # Use cargo_description field in the job
+                    current_cargo = getattr(job, 'cargo_description', None)
+                    if current_cargo and value.lower() not in current_cargo.lower():
+                        refined_desc = self._refine_cargo_description(current_cargo, value)
+                        job.cargo_description = refined_desc
+                        print(f"[JOB UPDATE] Refined cargo_description: {refined_desc}", flush=True)
                 
                 elif field in ['sender_city', 'sender_address', 'sender_country', 'sender_name',
                                'recipient_city', 'recipient_address', 'recipient_country', 'recipient_name'] and current_value:
                      # Protect existing location info from being overwritten by subject line parsing
-                     print(f"[SESSION PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
+                     print(f"[JOB PROTECT] Keeping existing {field}: {current_value}. Ignoring new value: {value}", flush=True)
                      pass
                 
                 elif field in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading']:
                     # Always update reference fields if they're empty or if new value is different
                     if not current_value or current_value != value:
-                        setattr(shipment, field, value)
-                        print(f"[SHIPMENT UPDATE] Updated reference {field}: {value}", flush=True)
+                        setattr(job, field, value)
+                        print(f"[JOB UPDATE] Updated reference {field}: {value}", flush=True)
                 
                 elif value != current_value:
                     # Default update behavior for other fields
-                    setattr(shipment, field, value)
-                    print(f"[SHIPMENT UPDATE] Updated {field} with value: {value}", flush=True)
+                    setattr(job, field, value)
+                    print(f"[JOB UPDATE] Updated {field} with value: {value}", flush=True)
         
         # Recalculate missing fields
-        required_fields = ['package_description']
-        if not (shipment.sender_city or shipment.sender_address): required_fields.append('sender_city')
-        if not (shipment.recipient_city or shipment.recipient_address): required_fields.append('recipient_city')
+        required_fields = ['cargo_description']
+        if not (job.sender_city or job.sender_address): required_fields.append('sender_city')
+        if not (job.recipient_city or job.recipient_address): required_fields.append('recipient_city')
         
-        missing = [f for f in required_fields if not getattr(shipment, f, None)]
-        shipment.missing_fields = missing
+        missing = [f for f in required_fields if not getattr(job, f, None)]
+        job.missing_fields = missing
         
         if not missing:
-            shipment.status = ShipmentStatus.COMPLETE
-            shipment.completed_at = datetime.now()
+            job.status = JobStatus.COMPLETE
+            job.completed_at = datetime.now()
         
-        shipment.updated_at = datetime.now()
+        job.updated_at = datetime.now()
         self.db.commit()
     
-    def create_shipment_session(
+    def create_clearance_job(
         self,
         email: Email,
         extracted_info: Dict[str, Any],
         missing_fields: List[str],
         is_complete: bool
-    ) -> ShipmentSession:
-        """Create a shipment session from extracted information"""
+    ) -> ClearanceJob:
+        """Create a clearance job from extracted freight forwarding/customs information"""
         
-        status = ShipmentStatus.COMPLETE if is_complete else ShipmentStatus.INCOMPLETE
+        status = JobStatus.COMPLETE if is_complete else JobStatus.INCOMPLETE
         
-        shipment = ShipmentSession(
+        job = ClearanceJob(
             email_id=email.id,
             thread_id=email.thread_id,
             subject=email.subject,
@@ -754,12 +808,18 @@ class EmailService:
             recipient_zipcode=extracted_info.get('recipient_zipcode'),
             recipient_country=extracted_info.get('recipient_country'),
             recipient_phone=extracted_info.get('recipient_phone'),
-            package_weight=extracted_info.get('package_weight'),
-            package_dimensions=extracted_info.get('package_dimensions'),
-            package_description=extracted_info.get('package_description'),
-            package_value=extracted_info.get('package_value'),
+            # Use cargo fields (with fallback to package fields for backward compatibility)
+            cargo_weight=extracted_info.get('cargo_weight') or extracted_info.get('package_weight'),
+            cargo_dimensions=extracted_info.get('cargo_dimensions') or extracted_info.get('package_dimensions'),
+            cargo_description=extracted_info.get('cargo_description') or extracted_info.get('package_description'),
+            cargo_value=extracted_info.get('cargo_value') or extracted_info.get('package_value'),
+            # Freight forwarding specific fields
+            transport_mode=extracted_info.get('transport_mode'),
+            incoterm=extracted_info.get('incoterm'),
+            customs_status=extracted_info.get('customs_status'),
+            required_documents=extracted_info.get('required_documents'),
             service_type=extracted_info.get('service_type'),
-            # Shipment reference fields
+            # Job reference fields
             hs_code=extracted_info.get('hs_code'),
             tracking_number=extracted_info.get('tracking_number'),
             booking_number=extracted_info.get('booking_number'),
@@ -772,23 +832,35 @@ class EmailService:
             completed_at=datetime.utcnow() if is_complete else None
         )
         
-        self.db.add(shipment)
+        self.db.add(job)
         self.db.commit()
-        self.db.refresh(shipment)
+        self.db.refresh(job)
         
-        print(f"[SHIPMENT CREATED] ID: {shipment.id}, Status: {status}, Missing: {missing_fields}", flush=True)
+        print(f"[JOB CREATED] ID: {job.id}, Status: {status}, Missing: {missing_fields}", flush=True)
         if any([extracted_info.get(f) for f in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading']]):
             refs = {k: extracted_info.get(k) for k in ['hs_code', 'tracking_number', 'booking_number', 'reference_number', 'bill_of_lading'] if extracted_info.get(k)}
-            print(f"[SHIPMENT CREATED] References: {refs}", flush=True)
+            print(f"[JOB CREATED] References: {refs}", flush=True)
         
-        return shipment
+        return job
+    
+    def create_shipment_session(
+        self,
+        email: Email,
+        extracted_info: Dict[str, Any],
+        missing_fields: List[str],
+        is_complete: bool
+    ) -> ShipmentSession:
+        """Legacy method: Create a shipment session (redirects to create_clearance_job)"""
+        return self.create_clearance_job(email, extracted_info, missing_fields, is_complete)
     
     def send_response_email(
         self,
         email: Email,
         message: str,
         response_type: str,
-        missing_fields: Optional[List[str]] = None
+        missing_fields: Optional[List[str]] = None,
+        cc: Optional[List[str]] = None,
+        bcc: Optional[List[str]] = None
     ) -> Optional[EmailResponse]:
         """Send a response email with proper threading"""
         
@@ -853,7 +925,9 @@ class EmailService:
                 html=True,  # Enable HTML email
                 plain_text=message,  # Include plain text fallback
                 in_reply_to=email.message_id,
-                references=references_header
+                references=references_header,
+                cc=cc,
+                bcc=bcc
             )
             
             if sent_message_id:
@@ -899,19 +973,38 @@ class EmailService:
         self.db.add(log)
         return log
     
+    def get_clearance_jobs(
+        self,
+        status: Optional[JobStatus] = None,
+        limit: int = 100
+    ) -> List[ClearanceJob]:
+        """Get clearance jobs with optional status filter"""
+        
+        query = self.db.query(ClearanceJob)
+        
+        if status:
+            query = query.filter(ClearanceJob.status == status)
+        
+        return query.order_by(ClearanceJob.created_at.desc()).limit(limit).all()
+    
     def get_shipment_sessions(
         self,
         status: Optional[ShipmentStatus] = None,
         limit: int = 100
     ) -> List[ShipmentSession]:
-        """Get shipment sessions with optional status filter"""
-        
-        query = self.db.query(ShipmentSession)
-        
+        """Legacy method: Get shipment sessions (redirects to get_clearance_jobs)"""
+        # Convert ShipmentStatus to JobStatus if needed
+        job_status = None
         if status:
-            query = query.filter(ShipmentSession.status == status)
+            # Map legacy status to new status
+            status_mapping = {
+                ShipmentStatus.INCOMPLETE: JobStatus.DRAFT,
+                ShipmentStatus.COMPLETE: JobStatus.COMPLETE,
+                ShipmentStatus.PENDING: JobStatus.DOCUMENTATION_PENDING,
+            }
+            job_status = status_mapping.get(status, JobStatus.DRAFT)
         
-        return query.order_by(ShipmentSession.created_at.desc()).limit(limit).all()
+        return self.get_clearance_jobs(status=job_status, limit=limit)
     
     def get_email_by_id(self, email_id: int) -> Optional[Email]:
         """Get email by ID"""
@@ -930,17 +1023,17 @@ class EmailService:
         
         print(f"[VENDOR CHECK] Found vendor: {vendor.name} (ID: {vendor.id})", flush=True)
         
-        session = self.db.query(ShipmentSession).filter(
-            ShipmentSession.vendor_id == vendor.id,
-            ShipmentSession.vendor_replied_at == None,
-            ShipmentSession.vendor_notified_at != None
-        ).order_by(ShipmentSession.vendor_notified_at.desc()).first()
+        job = self.db.query(ClearanceJob).filter(
+            ClearanceJob.vendor_id == vendor.id,
+            ClearanceJob.vendor_replied_at == None,
+            ClearanceJob.vendor_notified_at != None
+        ).order_by(ClearanceJob.vendor_notified_at.desc()).first()
         
-        if not session:
-            print(f"[VENDOR CHECK] No pending sessions found for vendor {vendor.name}", flush=True)
+        if not job:
+            print(f"[VENDOR CHECK] No pending jobs found for vendor {vendor.name}", flush=True)
             return None
         
-        print(f"[VENDOR CHECK] Found session #{session.id} to update", flush=True)
+        print(f"[VENDOR CHECK] Found job #{job.id} to update", flush=True)
         
         email = self.create_email(
             message_id=msg_data['id'],
@@ -955,14 +1048,14 @@ class EmailService:
         email.category = EmailCategory.OTHER
         email.status = EmailStatus.COMPLETED
         
-        session.vendor_replied_at = datetime.now()
-        session.vendor_reply_message_id = email.message_id
-        session.vendor_reply_content = msg_data['body']
-        session.updated_at = datetime.now()
+        job.vendor_replied_at = datetime.now()
+        job.vendor_reply_message_id = email.message_id
+        job.vendor_reply_content = msg_data['body']
+        job.updated_at = datetime.now()
         
         self.db.commit()
         
-        print(f"[VENDOR REPLY] Vendor {vendor.name} replied to session #{session.id}", flush=True)
+        print(f"[VENDOR REPLY] Vendor {vendor.name} replied to job #{job.id}", flush=True)
         
         return email
     
@@ -1044,37 +1137,37 @@ class EmailService:
             return None
         
         # Try to match by thread_id first
-        session = self.db.query(ShipmentSession).filter(
-            ShipmentSession.thread_id == thread_id,
-        ).order_by(ShipmentSession.created_at.desc()).first()
+        job = self.db.query(ClearanceJob).filter(
+            ClearanceJob.thread_id == thread_id,
+        ).order_by(ClearanceJob.created_at.desc()).first()
         
         # If not found, try subject matching
-        if not session and msg_data.get('subject', '').lower().startswith('re:'):
+        if not job and msg_data.get('subject', '').lower().startswith('re:'):
             original_subject = msg_data.get('subject', '').lower().replace('re:', '').strip()
-            session = self.db.query(ShipmentSession).filter(
-                ShipmentSession.subject.ilike(f'%{original_subject}%')
-            ).order_by(ShipmentSession.created_at.desc()).first()
+            job = self.db.query(ClearanceJob).filter(
+                ClearanceJob.subject.ilike(f'%{original_subject}%')
+            ).order_by(ClearanceJob.created_at.desc()).first()
         
-        if not session:
-            # Fallback: Try to find ANY session by thread_id
-            session = self.db.query(ShipmentSession).filter(
-                ShipmentSession.thread_id == thread_id
-            ).order_by(ShipmentSession.created_at.desc()).first()
+        if not job:
+            # Fallback: Try to find ANY job by thread_id
+            job = self.db.query(ClearanceJob).filter(
+                ClearanceJob.thread_id == thread_id
+            ).order_by(ClearanceJob.created_at.desc()).first()
 
-        if not session:
-            print(f"[MISSING INFO CHECK] No matching session found. Not a missing info reply.", flush=True)
+        if not job:
+            print(f"[MISSING INFO CHECK] No matching job found. Not a missing info reply.", flush=True)
             return None
         
-        print(f"[MISSING INFO CHECK] Found matching session #{session.id}", flush=True)
+        print(f"[MISSING INFO CHECK] Found matching job #{job.id}", flush=True)
         
-        # Check if we've already sent a missing_info request to this session
+        # Check if we've already sent a missing_info request to this job
         existing_missing_info_request = self.db.query(EmailResponse).filter(
-            EmailResponse.email_id == session.email_id,
+            EmailResponse.email_id == job.email_id,
             EmailResponse.response_type == "missing_info"
         ).first()
         
         if not existing_missing_info_request:
-            print(f"[MISSING INFO CHECK] No missing info request was sent for session #{session.id}, treating as regular follow-up", flush=True)
+            print(f"[MISSING INFO CHECK] No missing info request was sent for job #{job.id}, treating as regular follow-up", flush=True)
             # This is a follow-up but we didn't ask for missing info
             # Let it fall through to regular processing but mark it
             return None
@@ -1098,23 +1191,23 @@ class EmailService:
             )
         
         # If not found, try subject matching
-        if not session and msg_data.get('subject', '').lower().startswith('re:'):
+        if not job and msg_data.get('subject', '').lower().startswith('re:'):
             original_subject = msg_data.get('subject', '').lower().replace('re:', '').strip()
-            session = self.db.query(ShipmentSession).filter(
-                ShipmentSession.subject.ilike(f'%{original_subject}%')
-            ).order_by(ShipmentSession.created_at.desc()).first()
+            job = self.db.query(ClearanceJob).filter(
+                ClearanceJob.subject.ilike(f'%{original_subject}%')
+            ).order_by(ClearanceJob.created_at.desc()).first()
         
-        if not session:
-            # Fallback: Try to find ANY session by thread_id
-            session = self.db.query(ShipmentSession).filter(
-                ShipmentSession.thread_id == thread_id
-            ).order_by(ShipmentSession.created_at.desc()).first()
+        if not job:
+            # Fallback: Try to find ANY job by thread_id
+            job = self.db.query(ClearanceJob).filter(
+                ClearanceJob.thread_id == thread_id
+            ).order_by(ClearanceJob.created_at.desc()).first()
 
-        if not session:
-            print(f"[MISSING INFO CHECK] No matching session found. Not a missing info reply.", flush=True)
+        if not job:
+            print(f"[MISSING INFO CHECK] No matching job found. Not a missing info reply.", flush=True)
             return None
         
-        print(f"[MISSING INFO CHECK] Found matching session #{session.id}", flush=True)
+        print(f"[MISSING INFO CHECK] Found matching job #{job.id}", flush=True)
         
         # Check for duplicate
         existing_email = self.db.query(Email).filter(Email.message_id == msg_data['id']).first()
@@ -1143,27 +1236,29 @@ class EmailService:
             "body": email.body,
             "received_at": email.received_at,
             "is_follow_up": True,
-            "missing_fields": session.missing_fields,
+            "missing_fields": job.missing_fields,
             "existing_session_data": {
-                "sender_name": session.sender_name,
-                "sender_address": session.sender_address,
-                "sender_city": session.sender_city,
-                "sender_state": session.sender_state,
-                "sender_zipcode": session.sender_zipcode,
-                "sender_country": session.sender_country,
-                "sender_phone": session.sender_phone,
-                "recipient_name": session.recipient_name,
-                "recipient_address": session.recipient_address,
-                "recipient_city": session.recipient_city,
-                "recipient_state": session.recipient_state,
-                "recipient_zipcode": session.recipient_zipcode,
-                "recipient_country": session.recipient_country,
-                "recipient_phone": session.recipient_phone,
-                "package_description": session.package_description,
-                "package_weight": session.package_weight,
-                "package_dimensions": session.package_dimensions,
-                "package_value": session.package_value,
-                "service_type": session.service_type,
+                "sender_name": job.sender_name,
+                "sender_address": job.sender_address,
+                "sender_city": job.sender_city,
+                "sender_state": job.sender_state,
+                "sender_zipcode": job.sender_zipcode,
+                "sender_country": job.sender_country,
+                "sender_phone": job.sender_phone,
+                "recipient_name": job.recipient_name,
+                "recipient_address": job.recipient_address,
+                "recipient_city": job.recipient_city,
+                "recipient_state": job.recipient_state,
+                "recipient_zipcode": job.recipient_zipcode,
+                "recipient_country": job.recipient_country,
+                "recipient_phone": job.recipient_phone,
+                "cargo_description": job.cargo_description,
+                "cargo_weight": job.cargo_weight,
+                "cargo_dimensions": job.cargo_dimensions,
+                "cargo_value": job.cargo_value,
+                "transport_mode": job.transport_mode,
+                "incoterm": job.incoterm,
+                "service_type": job.service_type,
             },
             "user_name": settings.user_name,
             "user_position": settings.user_position,
@@ -1184,26 +1279,27 @@ class EmailService:
             # MERGE Priority: Agent > Simple
             newly_extracted = {**simple_extracted, **agent_extracted}
             
-            # Merge with existing session data (WITH PROTECTION LOGIC)
-            self._update_existing_shipment(session, {"extracted_info": newly_extracted})
+            # Merge with existing job data (WITH PROTECTION LOGIC)
+            self._update_existing_job(job, {"extracted_info": newly_extracted})
             
-            email.category = EmailCategory.SHIPPING_REQUEST
-            email.is_shipping_request = True
+            email.category = EmailCategory.FREIGHT_QUOTE  # Updated category
+            email.is_freight_request = True
+            email.is_shipping_request = True  # Keep for backward compatibility
             email.status = EmailStatus.COMPLETED
             email.processed_at = datetime.now()
             
             # Send response
-            actual_missing = session.missing_fields
-            if session.status == ShipmentStatus.COMPLETE:
+            actual_missing = job.missing_fields
+            if job.status == JobStatus.COMPLETE:
                 # Custom message if we just appended new items
-                if newly_extracted.get('package_description') and " + " in str(getattr(session, 'package_description', '')):
+                if newly_extracted.get('cargo_description') and " + " in str(getattr(job, 'cargo_description', '')):
                     response_message = (
-                        "Received! We've added the new items to your shipment request. "
-                        "We'll proceed with the updated details. Thanks! 😊"
+                        "Received! We've added the new cargo details to your freight forwarding request. "
+                        "We'll proceed with the updated information. Thanks! 😊"
                     )
                 else:
                     response_message = (
-                        "Thank you so much for providing the details! 😊 Your shipment request is confirmed. "
+                        "Thank you so much for providing the details! 😊 Your freight forwarding request is confirmed. "
                         "We'll process it and get back to you soon!"
                     )
             elif actual_missing:
@@ -1214,12 +1310,12 @@ class EmailService:
                     "\n\nPlease reply with these details. Thanks! 😊"
                 )
             else:
-                response_message = "Thank you for your update! We've updated your shipment details."
+                response_message = "Thank you for your update! We've updated your freight forwarding request."
             
             self.send_response_email(
                 email=email,
                 message=response_message,
-                response_type="confirmation" if session.status == ShipmentStatus.COMPLETE else "missing_info",
+                response_type="confirmation" if job.status == JobStatus.COMPLETE else "missing_info",
                 missing_fields=actual_missing
             )
             
@@ -1235,6 +1331,10 @@ class EmailService:
             self.db.rollback()
             return None
 
+    def get_clearance_job_by_id(self, job_id: int) -> Optional[ClearanceJob]:
+        """Get clearance job by ID"""
+        return self.db.query(ClearanceJob).filter(ClearanceJob.id == job_id).first()
+    
     def get_shipment_by_id(self, shipment_id: int) -> Optional[ShipmentSession]:
-        """Get shipment session by ID"""
-        return self.db.query(ShipmentSession).filter(ShipmentSession.id == shipment_id).first()
+        """Legacy method: Get shipment session by ID (redirects to get_clearance_job_by_id)"""
+        return self.get_clearance_job_by_id(shipment_id)

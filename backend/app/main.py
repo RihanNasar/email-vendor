@@ -107,6 +107,18 @@ app.add_middleware(
 )
 
 # --- 5. REGISTER ROUTES ---
+# Import all routers
+from app.api.jobs_routes import router as jobs_router
+from app.api.legacy_routes import sessions_router, shipments_router
+
+# Register new primary routes
+app.include_router(jobs_router, prefix="/api/v1", tags=["Clearance Jobs"])
+
+# Register legacy routes for backward compatibility
+app.include_router(sessions_router, prefix="/api/v1", tags=["Sessions (Legacy)"])
+app.include_router(shipments_router, prefix="/api/v1", tags=["Shipments (Legacy)"])
+
+# Register other routes (emails, vendors, config, categories, etc.)
 app.include_router(router, prefix="/api/v1", tags=["Email Agent"])
 app.include_router(auth_router, prefix="/api/v1", tags=["Authentication"])
 

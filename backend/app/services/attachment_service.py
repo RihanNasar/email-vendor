@@ -117,7 +117,7 @@ class AttachmentService:
         image_data: bytes, 
         filename: str,
         content_type: str,
-        context: str = "shipment request"
+        context: str = "freight forwarding request"
     ) -> Optional[Dict[str, Any]]:
         """
         Process an image attachment using ChatGPT Vision API
@@ -126,7 +126,7 @@ class AttachmentService:
             image_data: Raw binary data of the image
             filename: Name of the attachment file
             content_type: MIME type of the attachment
-            context: Context for AI processing (e.g., "shipment request", "invoice", "packing list")
+            context: Context for AI processing (e.g., "freight forwarding request", "invoice", "packing list")
         
         Returns:
             Dictionary with extracted information or None if processing fails
@@ -203,41 +203,53 @@ class AttachmentService:
     def _create_vision_prompt(self, context: str) -> str:
         """Create appropriate prompt based on context"""
         
-        if context == "shipment request":
-            return """Analyze this image and extract ALL shipment-related information you can find.
+        if context in ["freight forwarding request", "shipment request"]:
+            return """Analyze this image and extract ALL freight forwarding and customs clearance information you can find.
 Look for and extract:
 
-1. **Sender Information:**
-   - Sender name, company name
-   - Sender address (full address, city, state, country, postal code)
-   - Sender contact details (phone, email)
+1. **Shipper/Sender Information:**
+   - Shipper name, company name
+   - Shipper address (full address, city, state, country, postal code)
+   - Shipper contact details (phone, email)
 
-2. **Recipient Information:**
-   - Recipient name, company name
-   - Recipient address (full address, city, state, country, postal code)
-   - Recipient contact details
+2. **Consignee/Recipient Information:**
+   - Consignee name, company name
+   - Consignee address (full address, city, state, country, postal code)
+   - Consignee contact details
 
-3. **Package/Cargo Details:**
-   - Package description (what is being shipped)
-   - Quantity and weight
+3. **Cargo Details:**
+   - Cargo description (commodity being shipped)
+   - Quantity, weight (gross/net)
    - Dimensions (length, width, height)
-   - Package value
-   - HS Code (harmonized system code)
+   - Cargo value
+   - HS Code (harmonized system code) or Tariff Code
+   - Country of origin
 
-4. **Shipment Details:**
-   - Service type (air freight, sea freight, express, standard, etc.)
-   - Pickup date/time
-   - Delivery date/time
+4. **Freight Forwarding & Shipping Details:**
+   - Transport mode (Air, Sea, Road, Rail)
+   - Service type (FCL, LCL, Express, Standard)
+   - Incoterms (FOB, CIF, EXW, DDP, etc.)
+   - Port of loading (POL)
+   - Port of discharge (POD)
+   - Estimated departure/arrival dates
    - Tracking number
    - Booking number
+   - Container number
+   - Bill of Lading (B/L) or Airway Bill (AWB) number
    - Reference number
-   - Bill of lading number
-   - Any special instructions
 
-5. **Additional Information:**
+5. **Customs Clearance Information:**
+   - Customs status
+   - Duties and taxes
+   - Required documents (commercial invoice, packing list, certificate of origin, etc.)
+   - Customs broker details
+   - Bonded warehouse information
+
+6. **Additional Information:**
    - Invoice numbers
    - Any handwritten notes
    - Stamps or official markings
+   - Special instructions or handling requirements
 
 Please extract ALL visible information in a clear, structured format. If any field is not visible or not applicable, indicate that clearly.
 Be thorough and extract even partially visible information."""
@@ -308,7 +320,7 @@ Extract all relevant information including text, numbers, addresses, and any str
         
         return parsed
     
-    def process_document(self, data: bytes, filename: str, content_type: str, context: str = "shipment request") -> Optional[Dict[str, Any]]:
+    def process_document(self, data: bytes, filename: str, content_type: str, context: str = "freight forwarding request") -> Optional[Dict[str, Any]]:
         """Process document files (PDF, Word, Excel, CSV) with full text extraction and AI analysis"""
         try:
             file_type = self.get_file_type(content_type, filename)

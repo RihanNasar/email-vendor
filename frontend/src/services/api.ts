@@ -1,9 +1,11 @@
 import axios from "axios";
 import type {
   Vendor,
+  ClearanceJob,
   ShipmentSession,
   Email,
   DashboardStats,
+  ClearanceJobCreate,
   ShipmentSessionCreate,
   EmailConfig,
 } from "../types";
@@ -96,7 +98,49 @@ export const vendorsApi = {
 };
 
 // ==========================================
-// SESSIONS API
+// JOBS API (NEW - Freight Forwarding & Customs Clearance)
+// ==========================================
+export const jobsApi = {
+  getAll: (
+    status?: string,
+    vendorId?: string,
+    jobType?: string,
+    limit: number = 20,
+    offset: number = 0
+  ) =>
+    api.get<ClearanceJob[]>("/jobs/", {
+      params: { 
+        status, 
+        vendor_id: vendorId,
+        job_type: jobType,
+        limit, 
+        offset 
+      },
+    }),
+
+  getById: (id: number) => api.get<ClearanceJob>(`/jobs/${id}`),
+
+  create: (data: ClearanceJobCreate) =>
+    api.post<ClearanceJob>("/jobs/", data),
+
+  update: (jobId: number, data: Partial<ClearanceJob>) =>
+    api.put<ClearanceJob>(`/jobs/${jobId}`, data),
+
+  assignVendor: (jobId: number, vendorId: number) =>
+    api.post<ClearanceJob>(`/jobs/${jobId}/assign`, { vendor_id: vendorId }),
+
+  updateStatus: (jobId: number, status: string) =>
+    api.put<ClearanceJob>(`/jobs/${jobId}/status`, { status }),
+
+  getIncomplete: (limit: number = 50) =>
+    api.get<ClearanceJob[]>("/jobs/incomplete/list", { params: { limit } }),
+
+  getComplete: (limit: number = 50) =>
+    api.get<ClearanceJob[]>("/jobs/complete/list", { params: { limit } }),
+};
+
+// ==========================================
+// SESSIONS API (LEGACY - Backward Compatibility)
 // ==========================================
 export const sessionsApi = {
   getAll: (
@@ -137,22 +181,32 @@ export const emailsApi = {
 
   getById: (id: number) => api.get<Email>(`/emails/${id}`),
 
-  reply: (emailId: number, content: string) =>
+  reply: (emailId: number, content: string, cc?: string[], bcc?: string[]) =>
     api.post<{ success: boolean; messageId?: string; email?: Email }>(
       `/emails/${emailId}/reply`,
-      { content }
+      { content, cc, bcc }
     ),
 
   replyWithAttachments: async (
     emailId: number,
     content: string,
-    files: File[]
+    files: File[],
+    cc?: string[],
+    bcc?: string[]
   ) => {
     const formData = new FormData();
     formData.append("content", content);
     files.forEach((file) => {
       formData.append("files", file);
     });
+    
+    // Add cc and bcc as comma-separated strings
+    if (cc && cc.length > 0) {
+      formData.append("cc", cc.join(","));
+    }
+    if (bcc && bcc.length > 0) {
+      formData.append("bcc", bcc.join(","));
+    }
 
     return api.post<{
       success: boolean;
@@ -174,6 +228,16 @@ export const emailsApi = {
       suggestions: Record<string, string>;
       is_complete: boolean;
     }>(`/emails/${emailId}/extract-shipment-info`),
+
+  // Alias for new endpoint name
+  extractJobInfo: (emailId: number) =>
+    api.post<{
+      success: boolean;
+      extracted_info: Record<string, any>;
+      missing_fields: string[];
+      suggestions: Record<string, string>;
+      is_complete: boolean;
+    }>(`/emails/${emailId}/extract-job-info`),
 
   generateReply: (emailId: number, threadContext: any[]) =>
     api.post<{ generated_reply: string }>(`/emails/${emailId}/generate-reply`, {
