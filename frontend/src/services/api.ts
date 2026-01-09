@@ -10,7 +10,8 @@ import type {
   EmailConfig,
 } from "../types";
 
-const API_BASE_URL = "http://localhost:8000/api/v1";
+const API_BASE_URL =
+  "https://emailvendor-backend-ev.whitestone-5ed98667.eastus.azurecontainerapps.io/api/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -109,19 +110,18 @@ export const jobsApi = {
     offset: number = 0
   ) =>
     api.get<ClearanceJob[]>("/jobs/", {
-      params: { 
-        status, 
+      params: {
+        status,
         vendor_id: vendorId,
         job_type: jobType,
-        limit, 
-        offset 
+        limit,
+        offset,
       },
     }),
 
   getById: (id: number) => api.get<ClearanceJob>(`/jobs/${id}`),
 
-  create: (data: ClearanceJobCreate) =>
-    api.post<ClearanceJob>("/jobs/", data),
+  create: (data: ClearanceJobCreate) => api.post<ClearanceJob>("/jobs/", data),
 
   update: (jobId: number, data: Partial<ClearanceJob>) =>
     api.put<ClearanceJob>(`/jobs/${jobId}`, data),
@@ -199,7 +199,7 @@ export const emailsApi = {
     files.forEach((file) => {
       formData.append("files", file);
     });
-    
+
     // Add cc and bcc as comma-separated strings
     if (cc && cc.length > 0) {
       formData.append("cc", cc.join(","));
