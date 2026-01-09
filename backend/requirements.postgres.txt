@@ -1,0 +1,10 @@
+# Additional requirements for PostgreSQL on Azure
+
+# PostgreSQL driver
+psycopg2-binary==2.9.9
+
+# Optional: Database migration tool
+alembic==1.13.1
+
+# Connection pooling (optional, for better performance)
+# psycopg2-pool==1.1
