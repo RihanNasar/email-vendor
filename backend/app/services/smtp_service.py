@@ -99,13 +99,14 @@ class SMTPService:
         
         return ''.join(decoded_parts)
     
-    def get_unread_messages(self, max_results: int = 10, folder: str = "INBOX") -> List[Dict]:
+    def get_unread_messages(self, max_results: int = 10, folder: str = "INBOX", db = None) -> List[Dict]:
         """
         Get unread messages from email account via IMAP
         
         Args:
             max_results: Maximum number of messages to retrieve
             folder: Email folder to check (default: INBOX)
+            db: Optional database session for thread detection
             
         Returns:
             List of message dictionaries
@@ -136,7 +137,7 @@ class SMTPService:
                 
                 email_message = email.message_from_bytes(msg_data[0][1])
                 # We decode msg_id for the parser, but keep raw bytes for IMAP operations if needed
-                message_dict = self._parse_email_message(email_message, msg_id.decode())
+                message_dict = self._parse_email_message(email_message, msg_id.decode(), db)
                 result.append(message_dict)
             
             return result
@@ -203,10 +204,15 @@ class SMTPService:
         
         return False
     
-    def _extract_thread_id(self, email_message, body: str) -> str:
+    def _extract_thread_id(self, email_message, body: str, db = None) -> str:
         """
         Extract thread ID from email headers and body content.
         For forwarded emails, also extracts original message IDs from body.
+        
+        Args:
+            email_message: Email message object
+            body: Plain text body of the email
+            db: Optional database session for bot response lookup
         """
         message_id = email_message.get('Message-ID', '').strip()
         in_reply_to = email_message.get('In-Reply-To', '').strip()
@@ -228,6 +234,35 @@ class SMTPService:
                 print(f"[THREAD DETECTION] All forwarded IDs found: {forwarded_ids}", flush=True)
                 return thread_id
         
+        # Check if this is a reply to one of our automated responses
+        # If so, find the original thread from the EmailResponse table
+        all_refs = []
+        if in_reply_to:
+            all_refs.append(in_reply_to.strip())
+        if references:
+            all_refs.extend([ref.strip() for ref in references.strip().split()])
+        
+        if all_refs and db:
+            from app.models.models import EmailResponse as DbEmailResponse, Email
+            
+            # Check each referenced Message-ID to see if it's one of our bot replies
+            for ref_msg_id in all_refs:
+                # Query to find if this Message-ID is from our bot's response
+                bot_response = db.query(DbEmailResponse).filter(
+                    DbEmailResponse.response_message_id == ref_msg_id
+                ).first()
+                
+                if bot_response:
+                    # Found it! Get the original email's thread_id
+                    original_email = db.query(Email).filter(
+                        Email.id == bot_response.email_id
+                    ).first()
+                    
+                    if original_email:
+                        thread_id = original_email.thread_id
+                        print(f"[THREAD DETECTION] Reply to bot message {ref_msg_id}, using original thread: {thread_id}", flush=True)
+                        return thread_id
+        
         # Standard threading logic
         if references:
             ref_list = references.strip().split()
@@ -246,7 +281,7 @@ class SMTPService:
         print(f"[THREAD DETECTION] New thread, using Message-ID as thread_id: {thread_id}", flush=True)
         return thread_id
     
-    def _parse_email_message(self, email_message, message_id: str) -> Dict:
+    def _parse_email_message(self, email_message, message_id: str, db = None) -> Dict:
         """Parse email message to standard format with enhanced thread detection"""
         
         # Get sender info
@@ -280,7 +315,7 @@ class SMTPService:
         body_html = body_data['html']
         
         # Extract thread ID with body content analysis for forwarded emails
-        thread_id = self._extract_thread_id(email_message, body_plain)
+        thread_id = self._extract_thread_id(email_message, body_plain, db)
         
         # Extract all related message IDs for tracking
         related_message_ids = self._extract_forwarded_message_ids(body_plain)
@@ -449,8 +484,15 @@ class SMTPService:
     def save_to_sent_folder(self, message: MIMEMultipart, folder: str = "Sent") -> bool:
         """Save a sent message to the Sent folder via IMAP"""
         try:
-            # Try common Sent folder names (Gmail uses [Gmail]/Sent Mail)
-            sent_folder_names = ["[Gmail]/Sent Mail", "Sent", "Sent Items", "Sent Messages"]
+            # Try common Sent folder names (various email providers)
+            sent_folder_names = [
+                "Sent",              # Most common (Hostinger, generic)
+                "Sent Items",        # Outlook
+                "Sent Messages",     # Some providers
+                "[Gmail]/Sent Mail", # Gmail
+                "INBOX.Sent",        # Some IMAP servers
+                "INBOX/Sent",        # Alternative format
+            ]
             
             # Connect to IMAP if not already connected
             if not self.imap_connection:
@@ -458,49 +500,93 @@ class SMTPService:
                     print("[IMAP] Failed to connect for saving to Sent folder", flush=True)
                     return False
             
-            # Try to append to each folder name until one works
-            for folder_name in sent_folder_names:
-                try:
-                    # Wrap folder name in quotes if it contains special chars
-                    # Gmail folders like [Gmail]/Sent Mail need quoting
-                    if '[' in folder_name or ' ' in folder_name:
-                        quoted_folder = f'"{folder_name}"'
-                    else:
-                        quoted_folder = folder_name
-                    
-                    print(f"[IMAP DEBUG] Attempting append to {quoted_folder} (server will set timestamp)", flush=True)
-                    
-                    status, response = self.imap_connection.append(
-                        quoted_folder,
-                        None,  # No flags
-                        None,  # Let server set timestamp
-                        message.as_bytes()
-                    )
-                    
-                    print(f"[IMAP DEBUG] Append result: status={status}, response={response}", flush=True)
-                    
-                    if status == 'OK':
-                        print(f"[IMAP] Successfully saved message to {folder_name}", flush=True)
-                        return True
-                    else:
-                        print(f"[IMAP] Failed to append to {folder_name}: {status}", flush=True)
-                        continue
-                        
-                except Exception as e:
-                    # This folder doesn't exist, try next one
-                    print(f"[IMAP] Folder {folder_name} not accessible: {e}", flush=True)
-                    continue
-            
-            # If we get here, none of the folders worked
-            # List available folders for debugging
+            # First, list all folders to find the exact Sent folder name
             try:
                 status, folders = self.imap_connection.list()
                 if status == 'OK':
-                    print(f"[IMAP] Available folders: {folders}", flush=True)
+                    print(f"[IMAP DEBUG] Listing all available folders to find Sent folder...", flush=True)
+                    # Parse folder list and look for Sent folder
+                    for folder_info in folders:
+                        if isinstance(folder_info, bytes):
+                            folder_info = folder_info.decode('utf-8', errors='ignore')
+                        folder_str = str(folder_info)
+                        print(f"[IMAP DEBUG] Found folder: {folder_str}", flush=True)
+                        
+                        # Check if this looks like a Sent folder
+                        if 'sent' in folder_str.lower():
+                            # Extract the folder name from the LIST response
+                            # Format is usually: (\\Flags) "delimiter" "folder_name"
+                            parts = folder_str.split('"')
+                            if len(parts) >= 3:
+                                potential_sent_folder = parts[-2]  # Get the folder name
+                                if potential_sent_folder not in sent_folder_names:
+                                    sent_folder_names.insert(0, potential_sent_folder)  # Try this first
+                                    print(f"[IMAP DEBUG] Detected Sent folder: {potential_sent_folder}", flush=True)
+            except Exception as e:
+                print(f"[IMAP DEBUG] Could not list folders: {e}", flush=True)
+            
+            # Try to append to each folder name until one works
+            for folder_name in sent_folder_names:
+                try:
+                    print(f"[IMAP DEBUG] Attempting to save to folder: {folder_name}", flush=True)
+                    
+                    # Try without quotes first (most servers prefer this)
+                    try:
+                        status, response = self.imap_connection.append(
+                            folder_name,
+                            None,  # No flags
+                            None,  # Let server set timestamp
+                            message.as_bytes()
+                        )
+                        
+                        if status == 'OK':
+                            print(f"[IMAP] ✓ Successfully saved message to '{folder_name}'", flush=True)
+                            return True
+                        else:
+                            print(f"[IMAP] Failed to append to '{folder_name}': {status} - {response}", flush=True)
+                    except Exception as e:
+                        # If unquoted failed, try with quotes (for folders with special chars)
+                        if '[' in folder_name or ' ' in folder_name:
+                            quoted_folder = f'"{folder_name}"'
+                            print(f"[IMAP DEBUG] Retrying with quoted name: {quoted_folder}", flush=True)
+                            
+                            status, response = self.imap_connection.append(
+                                quoted_folder,
+                                None,
+                                None,
+                                message.as_bytes()
+                            )
+                            
+                            if status == 'OK':
+                                print(f"[IMAP] ✓ Successfully saved message to {quoted_folder}", flush=True)
+                                return True
+                            else:
+                                print(f"[IMAP] Failed with quoted name: {status}", flush=True)
+                        else:
+                            raise e
+                        
+                except Exception as e:
+                    # This folder doesn't work, try next one
+                    print(f"[IMAP] Folder '{folder_name}' not accessible: {e}", flush=True)
+                    continue
+            
+            # If we get here, none of the folders worked
+            print(f"[IMAP] ✗ Could not save to any Sent folder. Tried: {sent_folder_names}", flush=True)
+            print("[IMAP] Email was sent successfully but not saved to Sent folder.", flush=True)
+            print("[IMAP] Check your email provider's IMAP settings and folder names.", flush=True)
+            
+            # List all available folders for debugging
+            try:
+                status, folders = self.imap_connection.list()
+                if status == 'OK':
+                    print(f"[IMAP] All available folders on server:", flush=True)
+                    for folder in folders:
+                        if isinstance(folder, bytes):
+                            folder = folder.decode('utf-8', errors='ignore')
+                        print(f"  - {folder}", flush=True)
             except:
                 pass
             
-            print("[IMAP] Could not save to any Sent folder", flush=True)
             return False
                 
         except Exception as e:

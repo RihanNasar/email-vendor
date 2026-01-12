@@ -133,10 +133,11 @@
   border: none;
 }
 
+/* Natural table layout for email HTML */
 .email-html-content thead,
 .email-html-content tbody,
 .email-html-content tr {
-  /* Allow natural table layout for email HTML */
+  display: table-row-group; /* Preserve table layout */
 }
 
 .email-html-content th,
@@ -161,44 +162,39 @@
 /* Blockquotes - for email replies and quotes */
 .email-html-content blockquote {
   margin: 1em 0;
-  padding: 0.75em 1em;
-  border-left: 3px solid currentColor;
-  opacity: 0.75;
-  font-style: normal;
-  background: rgba(0, 0, 0, 0.03);
-  border-radius: 0 0.25em 0.25em 0;
+  padding: 0.5em 0 0.5em 1em;
+  border-left: 2px solid #ccc;
+  font-style: italic;
+  color: #666;
+  font-size: 0.95em;
+  line-height: 1.6;
 }
 
 .email-html-content blockquote.email-quote {
-  border-left: 4px solid currentColor;
-  opacity: 0.75;
-  margin: 0.75em 0;
-  padding: 0.75em 1em;
-  background: rgba(0, 0, 0, 0.04);
-  border-radius: 0 0.375em 0.375em 0;
+  border-left: 2px solid #ccc;
+  margin: 0.5em 0;
+  padding: 0.5em 0 0.5em 1em;
+  background: transparent;
   position: relative;
+  color: #666;
+  font-style: italic;
 }
 
-/* Add visual indicator for quoted content */
+/* Remove visual indicator */
 .email-html-content blockquote.email-quote::before {
-  content: '❝';
-  position: absolute;
-  left: 0.25em;
-  top: 0.25em;
-  font-size: 1.5em;
-  opacity: 0.2;
-  line-height: 1;
+  display: none;
 }
 
 /* Nested blockquotes for reply chains */
 .email-html-content blockquote blockquote {
   margin: 0.5em 0 0.5em 0.5em;
-  opacity: 0.85;
-  border-left-width: 3px;
+  border-left-width: 2px;
+  border-left-color: #ddd;
 }
 
 .email-html-content blockquote p {
-  margin: 0.25em 0;
+  margin: 0.35em 0;
+  line-height: 1.65;
 }
 
 .email-html-content blockquote p:first-child {
@@ -211,28 +207,36 @@
 
 /* Quote headers (e.g., "On Jan 1 wrote:") */
 .email-html-content .quote-header {
-  margin: 1.25em 0 0.5em 0;
-  padding: 0.5em 0.75em;
-  background: rgba(0, 0, 0, 0.05);
-  border-radius: 0.375em;
+  margin: 1em 0 0.5em 0;
+  padding: 0;
   font-size: 0.875em;
-  opacity: 0.8;
-  font-weight: 500;
-  border-left: 3px solid currentColor;
-  opacity: 0.65;
+  font-weight: normal;
+  color: #999;
+  font-style: italic;
+}
+
+/* Make blockquote right after quote-header have small top margin */
+.email-html-content .quote-header + blockquote {
+  margin-top: 0.25em;
 }
 
 /* Quote lines for nested quotes */
 .email-html-content .quote-line {
-  padding: 0.25em 0;
-  opacity: 0.85;
+  padding: 0.2em 0;
+  line-height: 1.65;
+  color: inherit;
+}
+
+/* Preserve spacing between quote lines */
+.email-html-content .quote-line:not(:last-child) {
+  margin-bottom: 0.15em;
 }
 
 /* Nested quote styling - progressive indentation */
 .email-html-content .quote-line.nested-quote {
-  padding-left: 1em;
-  opacity: 0.7;
+  padding-left: 1.25em;
   font-style: italic;
+  opacity: 0.85;
 }
 
 .email-html-content .quote-line[data-level="2"] {

@@ -37,19 +37,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
   const [bccInput, setBccInput] = useState("");
 
   // --- Refs ---
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // --- Helpers ---
-
-  // Auto-scroll to bottom
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [thread?.emails, showAISuccess]);
 
   // Handle Sending Message
   const handleSend = async () => {
@@ -254,8 +244,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
           <div className="flex flex-col">
             <h2 className="text-[17px] font-bold text-slate-900 leading-tight">
-              {latestEmail.sender_name || latestEmail.sender_email}
+              {latestEmail.subject || "(No Subject)"}
             </h2>
+            <p className="text-[13px] text-slate-500">
+              {latestEmail.sender_name || latestEmail.sender_email}
+            </p>
           </div>
         </div>
 
@@ -321,8 +314,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             </div>
           </div>
         )}
-
-        <div ref={messagesEndRef} className="h-2" />
       </div>
 
       {/* ================= COMPOSER AREA ================= */}

@@ -25,6 +25,9 @@ export const getCategoryDisplay = (
 ): { label: string; color: string } => {
   const categoryMap: { [key: string]: { label: string; color: string } } = {
     shipping_request: { label: "Shipping", color: "#3b82f6" },
+    freight_quote: { label: "Freight Quote", color: "#3b82f6" },
+    clearance_request: { label: "Customs Clearance", color: "#10b981" },
+    customs_inquiry: { label: "Customs Inquiry", color: "#8b5cf6" },
     logistics_inquiry: { label: "Inquiry", color: "#8b5cf6" },
     query: { label: "Query", color: "#8b5cf6" },
     spam: { label: "Spam", color: "#6b7280" },

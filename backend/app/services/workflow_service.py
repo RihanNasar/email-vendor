@@ -45,9 +45,9 @@ class WorkflowService:
     
     # Required documents for customs clearance
     CUSTOMS_REQUIRED_DOCUMENTS = [
-        'Bill of Lading',
         'Commercial Invoice',
-        'Packing List'
+        'Packing List',
+        'Bill of Lading',
     ]
     
     # Optional customs documents
@@ -81,24 +81,42 @@ class WorkflowService:
             'customs' - Customs clearance workflow (needs documents)
             'mixed' - Both freight and customs
         """
-        # Check email category
-        is_customs = email.category in [
-            EmailCategory.CUSTOMS_INQUIRY,
+        # Check email category - category takes priority
+        is_clearance_request = email.category in [
             EmailCategory.CLEARANCE_REQUEST,
             EmailCategory.DOCUMENTATION
         ]
         
-        is_freight = email.category == EmailCategory.FREIGHT_QUOTE or email.is_freight_request
+        is_customs_inquiry = email.category == EmailCategory.CUSTOMS_INQUIRY
         
-        # Check if customs-related fields are present
+        is_freight_quote = email.category == EmailCategory.FREIGHT_QUOTE
+        
+        # For clearance_request, prioritize customs workflow (documents)
+        # even if some freight fields are missing
+        if is_clearance_request:
+            # Check if documents are attached
+            has_documents = email.attachment_count and email.attachment_count > 0
+            if has_documents:
+                return 'customs'  # Focus on documents first
+            return 'customs'  # Still customs even without documents
+        
+        # For customs inquiry, it's purely customs
+        if is_customs_inquiry:
+            return 'customs'
+        
+        # For freight quote, it's purely freight
+        if is_freight_quote:
+            return 'freight'
+        
+        # For other cases, check indicators
         has_customs_indicators = any([
             job.customs_status,
             job.bond_required,
             job.duties_paid,
-            job.required_documents
+            job.required_documents,
+            email.attachment_count and email.attachment_count > 0
         ])
         
-        # Check if freight-related fields are present
         has_freight_indicators = any([
             job.transport_mode,
             job.incoterm,
@@ -106,12 +124,12 @@ class WorkflowService:
             job.sender_city or job.recipient_city
         ])
         
-        if is_customs or has_customs_indicators:
-            if is_freight or has_freight_indicators:
-                return 'mixed'
+        if has_customs_indicators and has_freight_indicators:
+            return 'mixed'
+        elif has_customs_indicators:
             return 'customs'
-        
-        return 'freight'
+        else:
+            return 'freight'
     
     def check_freight_completeness(self, job: ClearanceJob) -> Tuple[bool, List[str]]:
         """
@@ -140,7 +158,7 @@ class WorkflowService:
         """
         Check if all required customs documents are present
         
-        Also analyzes document contents and extracts data to update the job
+        Uses both filename patterns AND AI-identified document types from content analysis
         
         Returns:
             (is_complete, missing_documents)
@@ -167,9 +185,15 @@ class WorkflowService:
                     if isinstance(att, dict):
                         filename = att.get('filename', '').lower()
                         content_type = att.get('content_type', '')
+                        # Get AI analysis if available
+                        analysis = att.get('analysis', {})
+                        ai_doc_type = None
+                        if isinstance(analysis, dict):
+                            ai_doc_type = analysis.get('document_type', '').lower()
                     elif isinstance(att, str):
                         filename = att.lower()
                         content_type = ''
+                        ai_doc_type = None
                     else:
                         continue
                     
@@ -178,6 +202,7 @@ class WorkflowService:
                         'email_id': e.id,
                         'filename': filename,
                         'content_type': content_type,
+                        'ai_doc_type': ai_doc_type,
                         'attachment_data': att
                     })
         
@@ -185,20 +210,64 @@ class WorkflowService:
         found_docs = {}
         
         for required_doc in self.CUSTOMS_REQUIRED_DOCUMENTS:
-            # Check if document name appears in any attachment
-            doc_keywords = self._get_document_keywords(required_doc)
-            
-            # Find matching attachments
-            matching_attachments = [
-                att for att in all_attachment_details
-                if any(keyword in att['filename'] for keyword in doc_keywords)
-            ]
-            
-            if matching_attachments:
-                found_docs[required_doc] = matching_attachments[0]
-                print(f"[WORKFLOW CUSTOMS] Found {required_doc}: {matching_attachments[0]['filename']}", flush=True)
+            # Special handling for "Bill of Lading / Packing List" - either one satisfies the requirement
+            if '/' in required_doc:
+                alternatives = [alt.strip() for alt in required_doc.split('/')]
+                found_alternative = False
+                
+                for alt_doc in alternatives:
+                    # Check AI-identified type
+                    ai_matches = [
+                        att for att in all_attachment_details
+                        if att.get('ai_doc_type') and self._is_document_type_match(alt_doc, att['ai_doc_type'])
+                    ]
+                    
+                    if ai_matches:
+                        found_docs[required_doc] = ai_matches[0]
+                        print(f"[WORKFLOW CUSTOMS] Found {alt_doc} (satisfies '{required_doc}'): {ai_matches[0]['filename']} (AI-identified)", flush=True)
+                        found_alternative = True
+                        break
+                    
+                    # Fallback to filename keywords
+                    doc_keywords = self._get_document_keywords(alt_doc)
+                    filename_matches = [
+                        att for att in all_attachment_details
+                        if any(keyword in att['filename'] for keyword in doc_keywords)
+                    ]
+                    
+                    if filename_matches:
+                        found_docs[required_doc] = filename_matches[0]
+                        print(f"[WORKFLOW CUSTOMS] Found {alt_doc} (satisfies '{required_doc}'): {filename_matches[0]['filename']} (filename pattern)", flush=True)
+                        found_alternative = True
+                        break
+                
+                if not found_alternative:
+                    missing_docs.append(required_doc)
             else:
-                missing_docs.append(required_doc)
+                # Normal single document requirement
+                # First, try to match by AI-identified document type (more accurate)
+                ai_matches = [
+                    att for att in all_attachment_details
+                    if att.get('ai_doc_type') and self._is_document_type_match(required_doc, att['ai_doc_type'])
+                ]
+                
+                if ai_matches:
+                    found_docs[required_doc] = ai_matches[0]
+                    print(f"[WORKFLOW CUSTOMS] Found {required_doc}: {ai_matches[0]['filename']} (AI-identified)", flush=True)
+                    continue
+                
+                # Fallback to filename keyword matching
+                doc_keywords = self._get_document_keywords(required_doc)
+                filename_matches = [
+                    att for att in all_attachment_details
+                    if any(keyword in att['filename'] for keyword in doc_keywords)
+                ]
+                
+                if filename_matches:
+                    found_docs[required_doc] = filename_matches[0]
+                    print(f"[WORKFLOW CUSTOMS] Found {required_doc}: {filename_matches[0]['filename']} (filename pattern)", flush=True)
+                else:
+                    missing_docs.append(required_doc)
         
         # If documents are found, analyze them and extract data
         if found_docs and not missing_docs:
@@ -207,13 +276,38 @@ class WorkflowService:
         
         return (len(missing_docs) == 0, missing_docs)
     
+    def _is_document_type_match(self, required_doc: str, ai_doc_type: str) -> bool:
+        """Check if AI-identified document type matches required document"""
+        # Normalize strings for comparison
+        required = required_doc.lower().replace(' ', '').replace('_', '')
+        ai_type = ai_doc_type.lower().replace(' ', '').replace('_', '')
+        
+        # Direct match
+        if required in ai_type or ai_type in required:
+            return True
+        
+        # Specific mappings
+        mappings = {
+            'commercialinvoice': ['invoice', 'commercial', 'commercialinvoice'],
+            'packinglist': ['packing', 'packinglist', 'packlist'],
+            'billoflading': ['bill', 'lading', 'billoflading', 'bol', 'b/l'],
+            'certificateoforigin': ['certificate', 'origin', 'certificateoforigin', 'coo'],
+            'airwaybill': ['airway', 'awb', 'airwaybill']
+        }
+        
+        for required_key, variations in mappings.items():
+            if required_key in required:
+                return any(v in ai_type for v in variations)
+        
+        return False
+    
     def _get_document_keywords(self, document_type: str) -> List[str]:
-        """Get keywords to search for in attachment filenames"""
+        """Get keywords to search for in attachment filenames (fallback method)"""
         keywords_map = {
             'Bill of Lading': ['bill', 'lading', 'bol', 'b/l', 'bl', 'awb', 'airway'],
-            'Commercial Invoice': ['invoice', 'inv', 'commercial'],
-            'Packing List': ['packing', 'pack list', 'packing list', 'pl', 'pack_list'],
-            'Certificate of Origin': ['certificate', 'origin', 'coo', 'c/o'],
+            'Commercial Invoice': ['invoice', 'inv', 'commercial', '-ci', '_ci', 'ci-', 'ci_', 'ci.', ' ci'],
+            'Packing List': ['packing', 'pack list', 'packing list', 'pl', 'pack_list', '-pl', '_pl', 'pl-', 'pl_', 'pl.', ' pl'],
+            'Certificate of Origin': ['certificate', 'origin', 'coo', 'c/o', '-co', '_co', 'co-', 'co_'],
             'Import License': ['license', 'licence', 'import'],
             'Customs Declaration': ['declaration', 'customs', 'entry']
         }
@@ -350,7 +444,16 @@ class WorkflowService:
             job.status = JobStatus.SUBMITTED
             job.required_documents = self.CUSTOMS_REQUIRED_DOCUMENTS
             self.db.commit()
-            return None
+            
+            # Send thank you confirmation message
+            thank_you_message = self._generate_completion_message(job)
+            return self._send_automatic_reply(
+                email=email,
+                job=job,
+                message=thank_you_message,
+                response_type='confirmation',
+                missing_fields=[]
+            )
         
         print(f"[WORKFLOW CUSTOMS] Missing documents for job #{job.id}: {missing_docs}", flush=True)
         
@@ -430,26 +533,33 @@ Generate a clear, professional email requesting missing information for a freigh
 Guidelines:
 - Use professional, business-appropriate tone
 - Be polite and helpful
-- Keep it concise (2-3 sentences plus the list)
-- List what's missing clearly
+- Keep it concise (2-3 sentences)
+- List missing items naturally in a sentence (e.g., "origin city, destination, and cargo weight")
+- DO NOT use bullet points, markdown formatting, or numbered lists
 - DO NOT mention what information you already have
 - End naturally without excessive friendliness
 
 DO NOT include signature, closing, or contact info."""),
                 ("human", """Generate a request for missing freight information.
 
-Missing information:
-{missing_fields}
+Missing information: {missing_fields}
 
 Cargo context: {cargo_desc}
 
-Keep it professional and clear.""")
+Write it as a natural email paragraph without any special formatting.""")
             ])
             
-            formatted_fields = "\n".join([
-                f"- {field.replace('_', ' ').replace('cargo ', '').replace('sender ', 'origin ').replace('recipient ', 'destination ').title()}"
+            field_list = [
+                field.replace('_', ' ').replace('cargo ', '').replace('sender ', 'origin ').replace('recipient ', 'destination ').title()
                 for field in missing_fields
-            ])
+            ]
+            
+            if len(field_list) == 1:
+                formatted_fields = field_list[0]
+            elif len(field_list) == 2:
+                formatted_fields = f"{field_list[0]} and {field_list[1]}"
+            else:
+                formatted_fields = ', '.join(field_list[:-1]) + f", and {field_list[-1]}"
             
             cargo_desc = job.cargo_description or "your shipment"
             
@@ -494,23 +604,29 @@ CRITICAL INSTRUCTIONS:
 Guidelines:
 - Use professional, business-appropriate tone
 - Be polite and direct
-- Keep it concise (2-3 sentences plus the list)
-- List ONLY the missing documents clearly
+- Keep it concise (2-3 sentences)
+- List missing documents naturally in a sentence (e.g., "Commercial Invoice and Packing List")
+- DO NOT use bullet points, markdown formatting, or numbered lists
 - Explain briefly that these are required for customs clearance
 - End naturally
 
 DO NOT include signature, closing, or contact info."""),
                 ("human", """Generate a request for ONLY these missing customs documents. Do not request anything else.
 
-Missing documents that need to be provided:
-{missing_docs}
+Missing documents: {missing_docs}
 
 Shipment reference: {reference}
 
-Be specific - only ask for the documents listed above.""")
+Write it as a natural email without special formatting.""")
             ])
             
-            formatted_docs = "\n".join([f"- {doc}" for doc in missing_docs])
+            if len(missing_docs) == 1:
+                formatted_docs = missing_docs[0]
+            elif len(missing_docs) == 2:
+                formatted_docs = f"{missing_docs[0]} and {missing_docs[1]}"
+            else:
+                formatted_docs = ', '.join(missing_docs[:-1]) + f", and {missing_docs[-1]}"
+            
             reference = job.reference_number or job.tracking_number or "your shipment"
             
             formatted_prompt = prompt.format_messages(
@@ -551,10 +667,9 @@ Only request what is explicitly listed below.
 
 Guidelines:
 - Use professional, business-appropriate tone
-- If both information and documents are missing, organize into two sections
-- If only documents are missing, just list the documents
-- If only information is missing, just list the information
-- Keep it concise but complete
+- Keep it concise (2-3 sentences)
+- List items naturally in sentences, not as bullet points or markdown
+- If both information and documents are missing, mention both in a natural flow
 - Be polite and direct
 - End naturally
 - NEVER list items that are marked as "None"
@@ -562,21 +677,35 @@ Guidelines:
 DO NOT include signature, closing, or contact info."""),
                 ("human", """Generate a request for ONLY the missing items below. Do not request anything else.
 
-Missing information needed:
-{missing_fields}
+Missing information: {missing_fields}
 
-Missing documents needed:
-{missing_docs}
+Missing documents: {missing_docs}
 
-IMPORTANT: Only ask for items that are NOT marked as "None". If a section says "None", completely skip that section.""")
+Write as a natural email without bullet points or special formatting. If a section says "None", completely skip that section.""")
             ])
             
-            formatted_fields = "\n".join([
-                f"- {field.replace('_', ' ').title()}"
-                for field in missing_fields
-            ]) if missing_fields else "None"
+            # Format fields naturally
+            if missing_fields:
+                field_list = [field.replace('_', ' ').title() for field in missing_fields]
+                if len(field_list) == 1:
+                    formatted_fields = field_list[0]
+                elif len(field_list) == 2:
+                    formatted_fields = f"{field_list[0]} and {field_list[1]}"
+                else:
+                    formatted_fields = ', '.join(field_list[:-1]) + f", and {field_list[-1]}"
+            else:
+                formatted_fields = "None"
             
-            formatted_docs = "\n".join([f"- {doc}" for doc in missing_docs]) if missing_docs else "None"
+            # Format docs naturally
+            if missing_docs:
+                if len(missing_docs) == 1:
+                    formatted_docs = missing_docs[0]
+                elif len(missing_docs) == 2:
+                    formatted_docs = f"{missing_docs[0]} and {missing_docs[1]}"
+                else:
+                    formatted_docs = ', '.join(missing_docs[:-1]) + f", and {missing_docs[-1]}"
+            else:
+                formatted_docs = "None"
             
             formatted_prompt = prompt.format_messages(
                 missing_fields=formatted_fields,
@@ -613,16 +742,18 @@ IMPORTANT: Only ask for items that are NOT marked as "None". If a section says "
             'hs_code': 'HS code'
         }
         
-        formatted_fields = '\n'.join([
-            f"• {field_names.get(field, field.replace('_', ' ').title())}"
-            for field in missing_fields
-        ])
+        field_list = [field_names.get(field, field.replace('_', ' ').title()) for field in missing_fields]
+        
+        if len(field_list) == 1:
+            formatted_fields = field_list[0]
+        elif len(field_list) == 2:
+            formatted_fields = f"{field_list[0]} and {field_list[1]}"
+        else:
+            formatted_fields = ', '.join(field_list[:-1]) + f", and {field_list[-1]}"
         
         message = f"""Thank you for your inquiry!
 
-To prepare an accurate quote for you, I'll need a few additional details:
-
-{formatted_fields}
+To prepare an accurate quote for you, I'll need a few additional details: {formatted_fields}.
 
 Once I have this information, I'll provide you with a competitive quote right away."""
         
@@ -630,13 +761,16 @@ Once I have this information, I'll provide you with a competitive quote right aw
     
     def _generate_template_customs_message(self, missing_docs: List[str]) -> str:
         """Fallback template for customs missing documents"""
-        formatted_docs = "\n".join([f"• {doc}" for doc in missing_docs])
+        if len(missing_docs) == 1:
+            formatted_docs = missing_docs[0]
+        elif len(missing_docs) == 2:
+            formatted_docs = f"{missing_docs[0]} and {missing_docs[1]}"
+        else:
+            formatted_docs = ', '.join(missing_docs[:-1]) + f", and {missing_docs[-1]}"
         
         message = f"""Thank you for your customs clearance request.
 
-To proceed with the clearance process, please provide the following documents:
-
-{formatted_docs}
+To proceed with the clearance process, please provide the following documents: {formatted_docs}.
 
 You can attach them to your reply email. I'll begin processing as soon as I receive them."""
         
@@ -664,15 +798,23 @@ You can attach them to your reply email. I'll begin processing as soon as I rece
                 'transport_mode': 'preferred transport mode (Air/Sea/Road/Rail)'
             }
             
-            formatted_fields = '\n'.join([
-                f"• {field_names.get(field, field.replace('_', ' ').title())}"
-                for field in missing_fields
-            ])
-            message_parts.append(f"\n**Information:**\n{formatted_fields}")
+            field_list = [field_names.get(field, field.replace('_', ' ').title()) for field in missing_fields]
+            if len(field_list) == 1:
+                formatted_fields = field_list[0]
+            elif len(field_list) == 2:
+                formatted_fields = f"{field_list[0]} and {field_list[1]}"
+            else:
+                formatted_fields = ', '.join(field_list[:-1]) + f", and {field_list[-1]}"
+            message_parts.append(f"\nInformation needed: {formatted_fields}")
         
         if missing_docs:
-            formatted_docs = "\n".join([f"• {doc}" for doc in missing_docs])
-            message_parts.append(f"\n**Documents:**\n{formatted_docs}")
+            if len(missing_docs) == 1:
+                formatted_docs = missing_docs[0]
+            elif len(missing_docs) == 2:
+                formatted_docs = f"{missing_docs[0]} and {missing_docs[1]}"
+            else:
+                formatted_docs = ', '.join(missing_docs[:-1]) + f", and {missing_docs[-1]}"
+            message_parts.append(f"\nDocuments needed: {formatted_docs}")
         
         message_parts.append("\nPlease provide these details in your reply.")
         
@@ -702,6 +844,16 @@ You can attach them to your reply email. I'll begin processing as soon as I rece
         
         return message
     
+    def _generate_completion_message(self, job: ClearanceJob) -> str:
+        """Generate thank you message when all documents are received"""
+        message = """Thank you for providing all the required documents!
+
+We have received your Commercial Invoice, Packing List, and Bill of Lading. Your customs clearance request is now being processed.
+
+We will review the documents and get back to you shortly with the next steps."""
+        
+        return self._add_signature(message)
+    
     def _send_automatic_reply(
         self,
         email: Email,
@@ -715,32 +867,24 @@ You can attach them to your reply email. I'll begin processing as soon as I rece
         try:
             subject = f"Re: {email.subject}" if email.subject else "Re: Your Request"
             
-            # Convert to professional HTML format
-            from app.utils.email_formatter import text_to_html
-            from app.models.models import SystemConfig
-            
-            config = self.db.query(SystemConfig).first()
-            company_name = config.company_name if config else None
-            
-            # Send via SMTP
+            # Send as plain text (no HTML formatting)
             sent = self.smtp_service.send_reply(
                 to_email=email.sender_email,
                 subject=subject,
-                body_text=message,
-                body_html=text_to_html(message, company_name=company_name),
+                body=message,
+                html=False,  # Send as plain text
                 in_reply_to=email.message_id,
                 references=email.message_id,
-                thread_id=email.thread_id
             )
             
             if not sent:
                 print(f"[WORKFLOW] Failed to send reply to {email.sender_email}", flush=True)
                 return None
             
-            # Create response record
+            # Create response record (sent is the message_id string)
             response = EmailResponse(
                 email_id=email.id,
-                response_message_id=sent.get('message_id'),
+                response_message_id=sent,
                 subject=subject,
                 body=message,
                 response_type=response_type,

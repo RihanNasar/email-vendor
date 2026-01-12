@@ -6,6 +6,7 @@ import {
   Truck,
   User,
   Search,
+  Bot,
 } from "lucide-react";
 
 import type { EmailThread } from "../types";
@@ -59,8 +60,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const badgeBaseClass =
       "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-semibold uppercase tracking-wide leading-none shrink-0";
 
-    // 1. SHIPPING
-    if (catLower.includes("ship") || catLower.includes("deliver")) {
+    // 1. CLEARANCE/CUSTOMS
+    if (catLower.includes("clearance") || catLower.includes("customs")) {
+      return (
+        <span className={`${badgeBaseClass} bg-emerald-50 text-emerald-600`}>
+          <Truck size={8} /> {catLower.includes("clearance") ? "Clearance" : "Customs"}
+        </span>
+      );
+    }
+
+    // 2. SHIPPING/FREIGHT
+    if (catLower.includes("ship") || catLower.includes("deliver") || catLower.includes("freight")) {
       return (
         <span className={`${badgeBaseClass} bg-blue-50 text-blue-600`}>
           <Truck size={8} /> Shipping
@@ -68,7 +78,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       );
     }
 
-    // 2. INQUIRY
+    // 3. INQUIRY
     if (
       catLower.includes("inquir") ||
       catLower.includes("query") ||
@@ -81,7 +91,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       );
     }
 
-    // 3. SPAM
+    // 4. SPAM
     if (catLower === "spam") {
       return (
         <span className={`${badgeBaseClass} bg-red-50 text-red-600`}>
@@ -90,7 +100,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       );
     }
 
-    // 4. CUSTOM / OTHER
+    // 5. CUSTOM / OTHER
     const display = getCategoryDisplay(rawCat, customCategories);
     return (
       <span
@@ -109,13 +119,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   return (
     <div className="flex flex-col h-full bg-white font-sans">
       {/* --- THREAD LIST --- */}
-      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
+      <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1 scrollbar-hide">
         {threads.map((thread) => {
           const isSelected = selectedThreadId === thread.threadId;
           const { latestEmail, firstEmail } = thread;
           
           // Always show the original contact's name (from first email in thread)
           const contactName = firstEmail.sender_name || firstEmail.sender_email;
+
+          // Check if we have replied to this email
+          const hasReplies = thread.emails.some(email => email.responses && email.responses.length > 0);
+          const allResponses = thread.emails.flatMap(email => email.responses || []);
+          const hasManualReply = allResponses.some(response => 
+            response.response_type?.includes('manual')
+          );
+          const hasAutoReply = allResponses.some(response => 
+            response.response_type && !response.response_type.includes('manual')
+          );
 
           return (
             <div
@@ -156,14 +176,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                 {/* Content */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center h-12">
-                  {/* Row 1: Subject & Date */}
+                  {/* Row 1: Sender Name & Date */}
                   <div className="flex justify-between items-baseline mb-0.5">
                     <h3
                       className={`text-[15px] truncate pr-2 font-bold ${
                         isSelected ? "text-slate-900" : "text-slate-800"
                       }`}
                     >
-                      {latestEmail.subject || "(No Subject)"}
+                      {contactName}
                     </h3>
                     <span
                       className={`text-[11px] whitespace-nowrap font-medium ${
@@ -174,19 +194,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     </span>
                   </div>
 
-                  {/* Row 2: Sender Name & Badges */}
+                  {/* Row 2: Subject & Badges */}
                   <div className="flex items-center justify-between gap-2">
                     <p
                       className={`text-[13px] truncate leading-tight ${
                         isSelected ? "text-slate-600" : "text-slate-500"
                       }`}
                     >
-                      {latestEmail.is_reply && (
-                        <span className="text-slate-800 font-medium mr-1">
-                          You replied to
-                        </span>
-                      )}
-                      {contactName}
+                      {latestEmail.subject || "(No Subject)"}
                     </p>
 
                     {/* Badge Container */}
@@ -194,6 +209,25 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       {renderCategoryBadge(
                         latestEmail.category as string,
                         latestEmail.custom_category
+                      )}
+
+                      {/* Reply Indicators */}
+                      {hasManualReply && (
+                        <span 
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wide leading-none bg-green-50 text-green-600"
+                          title="Manually replied"
+                        >
+                          <User size={10} />
+                        </span>
+                      )}
+                      
+                      {hasAutoReply && !hasManualReply && (
+                        <span 
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wide leading-none bg-blue-50 text-blue-600"
+                          title="Auto-replied"
+                        >
+                          <Bot size={10} />
+                        </span>
                       )}
 
                       {/* Unread Dot */}

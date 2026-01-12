@@ -9,13 +9,69 @@ interface EmailBodyRendererProps {
 }
 
 /**
+ * Clean up Gmail-style quote wrapping where lines have > markers mid-line or at the end
+ * Example: "> text > more text >" should be treated as a single quoted paragraph
+ */
+function cleanupGmailQuoteWrapping(text: string): string {
+  const lines = text.split('\n');
+  const cleaned: string[] = [];
+  
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    const trimmed = line.trim();
+    
+    // Check if line starts with > (quoted line)
+    if (trimmed.startsWith('>')) {
+      // This is a quoted line, but it might have > scattered throughout due to Gmail wrapping
+      // Remove the leading > first
+      let quotedContent = trimmed.substring(1).trim();
+      
+      // Now remove all standalone > characters that are Gmail's wrap markers
+      // These appear as " > " in the middle of text or " >" at the end
+      // Use a more aggressive approach: replace any > that's surrounded by spaces or at end
+      quotedContent = quotedContent.replace(/\s*>\s*/g, ' '); // " > " or " >" becomes single space
+      quotedContent = quotedContent.trim();
+      
+      // Add back as properly formatted quote line
+      cleaned.push('> ' + quotedContent);
+    } else {
+      // Not a quoted line, keep as-is
+      cleaned.push(line);
+    }
+  }
+  
+  return cleaned.join('\n');
+}
+
+/**
  * Process markdown-style text into HTML
  */
 function markdownToHtml(text: string): string {
   let html = text;
   
-  // Escape HTML first
+  // Pre-process Gmail-style quote wrapping where > appears mid-line or at line ends
+  // Pattern: "> text > more text >" becomes proper quote lines
+  html = cleanupGmailQuoteWrapping(html);
+  
+  // Escape HTML - but we need to preserve our quote markers temporarily
+  // Replace > at start of lines (our quote markers) with a placeholder first
+  const quotePlaceholder = '###QUOTE###';
+  const lines = html.split('\n');
+  const escapedLines = lines.map(line => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('> ')) {
+      // This is our quote line, preserve the >
+      return line.replace(/^(\s*)>\s/, `$1${quotePlaceholder} `);
+    }
+    return line;
+  });
+  html = escapedLines.join('\n');
+  
+  // Now escape HTML
   html = html.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  
+  // Restore quote markers
+  html = html.replace(new RegExp(quotePlaceholder, 'g'), '&gt;');
   
   // Headers (### Header, ## Header, # Header)
   html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
@@ -37,21 +93,32 @@ function markdownToHtml(text: string): string {
   html = html.replace(/\[([^\]]+)\]\(([^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   
   // Bullet lists (- item, * item, • item)
-  const lines = html.split('\n');
+  const htmlLines = html.split('\n');
   const processed: string[] = [];
   let inList = false;
   let listType = '';
   let inBlockquote = false;
   let blockquoteLines: string[] = [];
   
-  for (const line of lines) {
+  for (const line of htmlLines) {
     const trimmed = line.trim();
+    const rawLine = line; // Keep original for checking leading spaces
     
-      // Handle blockquote blocks (multiple > lines) with nesting support
-    if (trimmed.startsWith('&gt;') || trimmed.startsWith('>')) {
+    // Handle blockquote blocks (multiple > lines) with nesting support
+    // Also handle lines that start with > even if they have leading spaces
+    const hasQuoteMarker = trimmed.startsWith('&gt;') || trimmed.startsWith('>') || 
+                          rawLine.match(/^\s*>/);
+    
+    if (hasQuoteMarker) {
       // Count quote levels (>, >>, >>>, etc.)
-      const quoteLevel = (trimmed.match(/^(&gt;|>)+/)?.[0].length || 1) / (trimmed.startsWith('&gt;') ? 4 : 1);
-      const content = trimmed.replace(/^(&gt;|>)+\s*/, '');
+      const quoteMatch = trimmed.match(/^(&gt;|>)+/);
+      const quoteLevel = quoteMatch ? 
+        (quoteMatch[0].length / (trimmed.startsWith('&gt;') ? 4 : 1)) : 1;
+      
+      // Remove quote markers from content
+      let content = trimmed.replace(/^(&gt;|>)+\s*/, '');
+      // Also remove trailing > if it exists (from line breaks in quoted text)
+      content = content.replace(/\s*>$/, '');
       
       if (!inBlockquote) {
         if (inList) {
@@ -61,11 +128,10 @@ function markdownToHtml(text: string): string {
         inBlockquote = true;
       }
       
-      if (content) {
-        // Add nested quote class for multiple levels
-        const nestedClass = quoteLevel > 1 ? ' nested-quote' : '';
-        blockquoteLines.push(`<div class="quote-line${nestedClass}" data-level="${quoteLevel}">${content}</div>`);
-      }
+      // Even if content is empty, preserve the line break in the quote
+      const nestedClass = quoteLevel > 1 ? ' nested-quote' : '';
+      blockquoteLines.push(`<div class="quote-line${nestedClass}" data-level="${quoteLevel}">${content || '&nbsp;'}</div>`);
+      
       continue;
     } else if (inBlockquote) {
       if (blockquoteLines.length > 0) {
@@ -179,7 +245,23 @@ function formatEmailArtifacts(text: string): string {
   // Mark forwarded messages for special formatting
   text = formatForwardedMessage(text);
   
+  // FIRST: Clean up Gmail quote wrapping BEFORE any other processing
+  text = cleanupGmailQuoteWrapping(text);
+  
   // Pattern 1: "On ... wrote:" - Standard reply header
+  // Also wrap any following > quoted lines into a blockquote
+  text = text.replace(/On (.+?) wrote:\s*((?:^>.*$\n?)+)/gim, (match, datePart, quotedLines) => {
+    // Convert the quoted lines to blockquote
+    const cleanedQuotes = quotedLines
+      .split('\n')
+      .filter(line => line.trim())
+      .map(line => line.replace(/^>\s*/, '').trim())
+      .join('<br>');
+    
+    return `<div class="quote-header">💬 On ${datePart} wrote:</div>\n<blockquote class="email-quote">${cleanedQuotes}</blockquote>`;
+  });
+  
+  // Fallback: If "On ... wrote:" exists but no quoted lines immediately follow, just format the header
   text = text.replace(/On (.+?) wrote:/gi, '<div class="quote-header">💬 On $1 wrote:</div>');
   
   // Pattern 2: "From: ... Sent: ... To: ... Subject:" - Outlook style reply

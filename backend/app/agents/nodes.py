@@ -123,14 +123,18 @@ class EmailClassificationNode:
         instructions += f"\n{category_num}. **freight_quote**: \n"
         instructions += "   - Requests for freight forwarding quotes or rates that don't match custom categories.\n"
         instructions += "   - ONLY use this if the email is about freight/logistics but doesn't fit custom categories.\n"
+        instructions += "   - **NOT for customs clearance** - that goes under clearance_request.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **customs_inquiry**: \n"
         instructions += "   - Questions about customs clearance, import duties, or documentation requirements.\n"
+        instructions += "   - Asking for information or guidance about customs procedures.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **clearance_request**: \n"
         instructions += "   - Requests to clear goods through customs or handle import/export procedures.\n"
+        instructions += "   - Emails that include shipping documents (packing list, invoice, BOL) for customs clearance.\n"
+        instructions += "   - **CRITICAL:** If email mentions 'customs clearance' AND has attachments OR cargo details, choose this category.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **query**:\n"
@@ -231,8 +235,10 @@ Your job is to analyze incoming emails and categorize them by their primary inte
   * "Need freight quote for electronics FCL to London" → Category: "freight_quote", is_freight_request: TRUE
   * "What are customs requirements for household goods?" → Category: "customs_inquiry", is_freight_request: FALSE
   * "Please clear 500kg electronics, HS 8517.12" → Category: "clearance_request", is_freight_request: TRUE
+  * "Please find attached shipping documents for customs clearance" → Category: "clearance_request", is_freight_request: TRUE
   * "Track my shipment AWB-12345" → Category: "query", is_freight_request: FALSE
   * Email with subject "clearance" + packing bill attached → Category: "clearance_request", is_freight_request: TRUE
+  * "Kindly keep us updated on the progress of this shipment" + customs docs attached → Category: "clearance_request", is_freight_request: TRUE
 
 **CRITICAL: Distinguish between ENQUIRY (query) and FREIGHT/CLEARANCE REQUEST:**
 
@@ -255,6 +261,12 @@ Your job is to analyze incoming emails and categorize them by their primary inte
 - **Email has customs/clearance documents attached** (packing list, bill of lading, commercial invoice, certificate of origin)
 - Subject contains "clearance", "customs", "clear goods" combined with documents
 
+**IMPORTANT: CUSTOMS CLEARANCE vs FREIGHT FORWARDING:**
+- If email says "customs clearance" OR "clear goods" OR "clearance documents" → Use **clearance_request**, NOT freight_quote
+- If email has shipping documents attached (invoice, packing list, BOL) → Use **clearance_request**, NOT freight_quote
+- If email asks to "keep updated on shipment" with clearance docs → Use **clearance_request**
+- freight_quote is ONLY for transport/shipping quotes, NOT for customs procedures
+
 {attachment_context}
 
 Provide your classification with a confidence score (0-1) and reasoning.
@@ -269,8 +281,9 @@ Body:
 
 Step 1: What is the main topic/items in this email?
 Step 2: Check if there are relevant attachments (packing lists, invoices, clearance docs).
-Step 3: Go through each custom category description and check alignment.
-Step 4: Classify based on best match.""")
+Step 3: Does the email mention "customs clearance" or "clear goods"? If YES + has attachments → clearance_request
+Step 4: Go through each custom category description and check alignment.
+Step 5: Classify based on best match.""")
         ])
         
         formatted_prompt = prompt.format_messages(
@@ -406,6 +419,22 @@ class InformationExtractionNode:
             
             attachment_context += "**IMPORTANT:** Use information from attachments to fill in missing fields or enhance the extracted data.\n"
         
+        # Build thread context for better understanding
+        thread_context_str = ""
+        thread_context = state.get('thread_context', [])
+        if thread_context and len(thread_context) > 0:
+            thread_context_str = "\n\n**PREVIOUS EMAILS IN THIS THREAD:**\n"
+            thread_context_str += "This is a follow-up email. Here are the previous messages in this conversation:\n\n"
+            
+            for idx, prev_email in enumerate(thread_context[:5], 1):  # Limit to 5 previous emails
+                sender = prev_email.get('sender_email', 'Unknown')
+                body_preview = prev_email.get('body', '')[:300]  # First 300 chars
+                thread_context_str += f"**Previous Email #{idx}**\n"
+                thread_context_str += f"From: {sender}\n"
+                thread_context_str += f"Content: {body_preview}...\n\n"
+            
+            thread_context_str += "**IMPORTANT:** Use context from previous emails to understand what has already been provided and what might still be missing.\n"
+        
         prompt = ChatPromptTemplate.from_messages([
             ("system", """You are an expert at extracting freight forwarding and customs clearance information from complex email threads, enquiries, and attached documents.
 
@@ -476,12 +505,14 @@ class InformationExtractionNode:
 
 From: {sender_email} ({sender_name})
 
-Body:
+{thread_context}
+
+Current Email Body:
 {body}
 
 {attachment_context}
 
-Extract all freight forwarding and customs clearance information from this email and any attached documents. **PRIORITY**: Focus on extracting a detailed cargo/package description first, then extract routing, incoterms, customs data, and reference numbers.""")
+Extract all freight forwarding and customs clearance information from this email thread and any attached documents. **PRIORITY**: Focus on extracting a detailed cargo/package description first, then extract routing, incoterms, customs data, and reference numbers. Use information from previous emails in the thread to understand context and avoid asking for information that was already provided.""")
         ])
         
         formatted_prompt = prompt.format_messages(
@@ -490,6 +521,7 @@ Extract all freight forwarding and customs clearance information from this email
             sender_email=state['sender_email'],
             sender_name=state.get('sender_name', 'Unknown'),
             body=state['body'],
+            thread_context=thread_context_str,
             attachment_context=attachment_context
         )
         
@@ -581,19 +613,60 @@ class ValidationNode:
             # Check for clearance documents in attachments
             attachment_data = state.get('attachment_data')
             if attachment_data and attachment_data.get('processed_count', 0) > 0:
-                # Get list of attached filenames
-                attached_files = [result.get('filename', '').lower() for result in attachment_data.get('individual_results', [])]
+                # Get individual results with AI analysis
+                individual_results = attachment_data.get('individual_results', [])
+                attached_files = [result.get('filename', '').lower() for result in individual_results]
                 
-                # Common clearance documents (need typically 3 main documents)
-                # 1. Commercial Invoice
-                # 2. Packing List / Bill of Lading
-                # 3. Certificate of Origin
-                has_invoice = any('invoice' in f for f in attached_files)
-                has_packing_or_bl = any('packing' in f or 'bill' in f or 'b/l' in f or 'bl' in f for f in attached_files)
-                has_certificate = any('certificate' in f or 'origin' in f or 'coo' in f for f in attached_files)
+                # Check AI-identified document types (more accurate than filenames)
+                ai_doc_types = []
+                for result in individual_results:
+                    if result.get('analysis') and isinstance(result['analysis'], dict):
+                        doc_type = result['analysis'].get('document_type', '').lower()
+                        if doc_type:
+                            ai_doc_types.append(doc_type)
+                
+                print(f"[CLEARANCE DOCS CHECK] AI-identified types: {ai_doc_types}", flush=True)
+                print(f"[CLEARANCE DOCS CHECK] Attached files: {attached_files}", flush=True)
+                
+                # Common clearance documents (need 2 main documents)
+                # 1. Commercial Invoice (CI)
+                # 2. Packing List (PL) OR Bill of Lading (BL) - either one satisfies requirement
+                
+                # Check for Commercial Invoice
+                has_invoice = any('invoice' in doc_type or 'commercial' in doc_type for doc_type in ai_doc_types)
+                if not has_invoice:
+                    # Fallback to filename check
+                    has_invoice = any(
+                        'invoice' in f or 'inv' in f or '-ci' in f or '_ci' in f or 
+                        'ci-' in f or 'ci_' in f or 'ci.' in f or ' ci' in f 
+                        for f in attached_files
+                    )
+                
+                # Check for Packing List OR Bill of Lading (either satisfies)
+                has_packing_or_bl = any(
+                    'packing' in doc_type or 'bill' in doc_type or 'lading' in doc_type 
+                    for doc_type in ai_doc_types
+                )
+                if not has_packing_or_bl:
+                    # Fallback to filename check
+                    has_packing_or_bl = any(
+                        'packing' in f or 'pack' in f or 'bill' in f or 'lading' in f or 
+                        'b/l' in f or 'bol' in f or 'awb' in f or '-pl' in f or '_pl' in f or 
+                        'pl-' in f or 'pl_' in f or 'pl.' in f or ' pl' in f or ' bl' in f 
+                        for f in attached_files
+                    )
+                
+                # Check for Certificate of Origin (optional but good to have)
+                has_certificate = any('certificate' in doc_type or 'origin' in doc_type for doc_type in ai_doc_types)
+                if not has_certificate:
+                    # Fallback to filename check
+                    has_certificate = any(
+                        'certificate' in f or 'origin' in f or 'coo' in f or 'c/o' in f or 
+                        '-co' in f or '_co' in f or 'co-' in f or 'co_' in f 
+                        for f in attached_files
+                    )
                 
                 print(f"[CLEARANCE DOCS CHECK] Invoice: {has_invoice}, Packing/BL: {has_packing_or_bl}, Certificate: {has_certificate}", flush=True)
-                print(f"[CLEARANCE DOCS CHECK] Attached files: {attached_files}", flush=True)
                 
                 # Add missing document fields
                 if not has_invoice:
@@ -756,9 +829,21 @@ Extracted information:
     def _generate_missing_info_message(self, state: EmailAgentState) -> str:
         """Generate message requesting missing information"""
         
+        # Determine if this is customs clearance or freight forwarding based on category
+        category = state.get('category', '').lower()
+        is_customs = 'clearance' in category or 'customs' in category or 'documentation' in category
+        
+        # Determine request type for the prompt
+        if is_customs:
+            request_type = "customs clearance request"
+            context_hint = "These documents are required to process the customs clearance."
+        else:
+            request_type = "freight request"
+            context_hint = "This information will help prepare an accurate quote for your shipment."
+        
         prompt = ChatPromptTemplate.from_messages([
-            ("system", """You are a helpful and friendly freight forwarding and customs clearance customer service agent.
-Generate a warm, sweet, and caring email requesting missing information for a freight/clearance request.
+            ("system", f"""You are a helpful and friendly freight forwarding and customs clearance customer service agent.
+Generate a warm, sweet, and caring email requesting missing information for a {request_type}.
 
 Tone guidelines:
 - Be genuinely warm and caring, show enthusiasm to help
@@ -769,23 +854,42 @@ Tone guidelines:
 - Use natural, sweet language - like talking to someone you genuinely care about
 - Keep it short - 2-3 sentences maximum
 - Add a positive, encouraging note
+- Specifically mention "{request_type}" in your response (not "freight request" if this is customs clearance)
 
 DO NOT include any signature, closing, or contact information at the end. Just end with the message body."""),
             ("human", """Generate a request for missing information.
 
+Request type: {request_type}
 Missing information needed:
 {missing_fields}
+
+Context: {context_hint}
 
 Make it warm, sweet, and genuinely helpful.""")
         ])
         
         missing_fields = state.get('missing_fields', [])
         
-        # Format missing fields nicely
-        formatted_missing = "\n".join([f"- {field.replace('_', ' ').title()}" for field in missing_fields])
+        # Format missing fields nicely - check if they're documents or data fields
+        formatted_items = []
+        for field in missing_fields:
+            # Clean up the field name
+            clean_field = field.replace('_', ' ').strip()
+            
+            # Check if it's a document (contains "Document:" prefix or common document names)
+            if clean_field.lower().startswith('document:'):
+                # Remove "Document:" prefix
+                clean_field = clean_field[9:].strip()
+            
+            # Capitalize properly
+            formatted_items.append(f"- {clean_field.title()}")
+        
+        formatted_missing = "\n".join(formatted_items)
         
         formatted_prompt = prompt.format_messages(
-            missing_fields=formatted_missing
+            request_type=request_type,
+            missing_fields=formatted_missing,
+            context_hint=context_hint
         )
         
         callback = TokenUsageCallback()

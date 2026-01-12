@@ -600,8 +600,8 @@ Extract all relevant information including text, numbers, addresses, and any str
                 'error': f'CSV processing failed: {str(e)}'
             }
     
-    def _analyze_text_with_ai(self, text: str, filename: str, context: str) -> Optional[str]:
-        """Analyze extracted text using GPT-4 to understand context"""
+    def _analyze_text_with_ai(self, text: str, filename: str, context: str) -> Optional[Dict[str, Any]]:
+        """Analyze extracted text using GPT-4 to understand context and identify document type"""
         if not self.client:
             return None
         
@@ -610,14 +610,28 @@ Extract all relevant information including text, numbers, addresses, and any str
             if len(text) > 15000:
                 text = text[:15000] + "\n\n[... text truncated for analysis ...]"
             
-            prompt = f"""Analyze this document in the context of: {context}
+            prompt = f"""Analyze this document and identify its type and extract relevant information.
 
 Document: {filename}
+Context: {context}
 
 Content:
 {text}
 
-Extract and summarize ALL relevant information including:
+**Step 1: IDENTIFY DOCUMENT TYPE**
+First, determine what type of document this is. Choose ONE from:
+- Commercial Invoice
+- Packing List
+- Bill of Lading
+- Certificate of Origin
+- Customs Declaration
+- Airway Bill (AWB)
+- Booking Confirmation
+- Delivery Order
+- Other (specify)
+
+**Step 2: EXTRACT INFORMATION**
+Then extract and summarize ALL relevant information including:
 - Sender/shipper details (name, address, contact)
 - Recipient/consignee details (name, address, contact)  
 - Package/cargo details (description, quantity, weight, dimensions)
@@ -626,18 +640,48 @@ Extract and summarize ALL relevant information including:
 - Special instructions or notes
 - Any other important details
 
-Provide a structured summary with clear sections."""
+**Output Format (JSON):**
+{{
+  "document_type": "...",
+  "confidence": 0.95,
+  "summary": "Brief summary here",
+  "extracted_data": {{
+    "sender": {{}},
+    "recipient": {{}},
+    "cargo": {{}},
+    "shipment": {{}},
+    "financial": {{}}
+  }}
+}}"""
 
             response = self.client.chat.completions.create(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=1000,
-                temperature=0.0
+                max_tokens=1500,
+                temperature=0.0,
+                response_format={"type": "json_object"}
             )
             
-            analysis = response.choices[0].message.content
-            print(f"[ATTACHMENT SERVICE] AI analysis completed for {filename}", flush=True)
-            return analysis
+            analysis_text = response.choices[0].message.content
+            
+            # Parse JSON response
+            import json
+            try:
+                analysis = json.loads(analysis_text)
+                doc_type = analysis.get('document_type', 'Unknown')
+                confidence = analysis.get('confidence', 0.0)
+                
+                print(f"[ATTACHMENT SERVICE] AI identified {filename} as: {doc_type} (confidence: {confidence})", flush=True)
+                return analysis
+            except json.JSONDecodeError:
+                # Fallback to text response
+                print(f"[ATTACHMENT SERVICE] AI analysis completed for {filename} (non-JSON response)", flush=True)
+                return {
+                    "document_type": "Unknown",
+                    "confidence": 0.5,
+                    "summary": analysis_text,
+                    "extracted_data": {}
+                }
             
         except Exception as e:
             print(f"[ATTACHMENT SERVICE] AI analysis error: {e}", flush=True)

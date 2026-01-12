@@ -231,6 +231,7 @@ export interface EmailReply {
   id: string; // IDs are serialized as strings in JSON
   body: string;
   sent_at: string;
+  response_type?: string; // e.g., 'manual_reply', 'missing_info', 'confirmation', etc.
   attachment_count?: number;
   attachment_info?: {
     files: Array<{

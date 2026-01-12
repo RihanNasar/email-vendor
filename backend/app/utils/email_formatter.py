@@ -29,6 +29,7 @@ def text_to_html(text: str, company_name: Optional[str] = None) -> str:
     html_lines = []
     in_list = False
     list_type = None
+    in_quote = False  # Track if we're inside a quoted message block
     paragraph_lines = []  # Buffer for accumulating regular text lines
     
     def flush_paragraph():
@@ -110,13 +111,28 @@ def text_to_html(text: str, company_name: Optional[str] = None) -> str:
             html_lines.append(f'<p style="margin: 16px 0 8px 0; font-weight: 600; color: #1f2937; font-size: 15px;">{stripped}</p>')
             continue
         
-        # Blockquotes (> text)
+        # Blockquotes (> text) - handle email quotes properly
         if stripped.startswith('>'):
-            flush_paragraph()
+            
+            # Start quote block if not already in one
+            if not in_quote:
+                if in_list:
+                    html_lines.append(f'</{list_type}>')
+                    in_list = False
+                    list_type = None
+                html_lines.append('<div class="quoted-message" style="margin: 16px 0; padding: 16px; border-left: 4px solid #94a3b8; background-color: #f8fafc; border-radius: 4px;">')
+                in_quote = True
+            
+            # Extract content after '>'
             content = stripped[1:].strip()
-            content = format_inline_markdown(content)
-            html_lines.append(f'<blockquote style="margin: 12px 0; padding: 12px 16px; border-left: 4px solid #3b82f6; background-color: #eff6ff; color: #1e40af; font-style: italic;">{content}</blockquote>')
+            if content:
+                content = format_inline_markdown(content)
+                html_lines.append(f'<p style="margin: 6px 0; color: #64748b; line-height: 1.6;">{content}</p>')
             continue
+        elif in_quote:
+            # Close quote block when we hit non-quoted content
+            html_lines.append('</div>')
+            in_quote = False
         
         # Code blocks (```language ... ```)
         if stripped.startswith('```'):
@@ -134,6 +150,10 @@ def text_to_html(text: str, company_name: Optional[str] = None) -> str:
     # Close any open lists
     if in_list:
         html_lines.append(f'</{list_type}>')
+    
+    # Close any open quoted message block
+    if in_quote:
+        html_lines.append('</div>')
     
     # Combine body content
     body_html = '\n'.join(html_lines)

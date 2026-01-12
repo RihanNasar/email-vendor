@@ -174,6 +174,7 @@ class EmailReplySchema(BaseModel):
     id: int
     body: str
     sent_at: datetime
+    response_type: Optional[str] = None  # e.g., 'manual_reply', 'missing_info', 'confirmation', etc.
     attachment_count: int = 0
     attachment_info: Optional[Dict[str, Any]] = None
     

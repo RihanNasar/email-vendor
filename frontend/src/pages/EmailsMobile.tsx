@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Menu,
   FileText,
+  Bot,
 } from "lucide-react";
 import type { Email, EmailThread } from "../types";
 import { ChatBubble } from "../components/ChatBubble";
@@ -72,7 +73,6 @@ const EmailsMobile: React.FC<Props> = ({
   extractionSuggestions,
 }) => {
   const replyBoxRef = useRef<HTMLTextAreaElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [selectedThread, setSelectedThread] = useState<EmailThread | null>(
     null
@@ -212,7 +212,6 @@ const EmailsMobile: React.FC<Props> = ({
           {selectedThread.emails.map((msg) => (
             <ChatBubble key={msg.id} email={msg} isMe={msg.is_reply || false} />
           ))}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Area */}
@@ -420,8 +419,21 @@ const EmailsMobile: React.FC<Props> = ({
         ) : (
           <div className="divide-y divide-slate-100">
             {threads.map((thread) => {
-              const { latestEmail } = thread;
+              const { latestEmail, firstEmail } = thread;
               const hasSession = (latestEmail as any).session_id;
+
+              // Check if we have replied to this email
+              const hasReplies = thread.emails.some(email => email.responses && email.responses.length > 0);
+              const allResponses = thread.emails.flatMap(email => email.responses || []);
+              const hasManualReply = allResponses.some(response => 
+                response.response_type?.includes('manual')
+              );
+              const hasAutoReply = allResponses.some(response => 
+                response.response_type && !response.response_type.includes('manual')
+              );
+
+              // Always show the original contact's name (from first email in thread)
+              const contactName = firstEmail.sender_name || firstEmail.sender_email;
 
               return (
                 <div
@@ -441,7 +453,7 @@ const EmailsMobile: React.FC<Props> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
                         <h3 className="font-bold text-sm text-slate-900 truncate">
-                          {latestEmail.subject || "(No Subject)"}
+                          {contactName}
                         </h3>
                         <span className="text-xs text-slate-400 ml-2 flex-shrink-0">
                           {formatDate(latestEmail.received_at)}
@@ -449,7 +461,7 @@ const EmailsMobile: React.FC<Props> = ({
                       </div>
 
                       <p className="text-sm text-slate-600 truncate mb-2">
-                        {latestEmail.sender_name || latestEmail.sender_email}
+                        {latestEmail.subject || "(No Subject)"}
                       </p>
 
                       <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-2">
@@ -472,6 +484,17 @@ const EmailsMobile: React.FC<Props> = ({
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200">
                             <MessageSquare size={9} />
                             {thread.emails.length}
+                          </span>
+                        )}
+                        {/* Reply Indicators */}
+                        {hasManualReply && (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold uppercase bg-green-50 text-green-700 border border-green-200">
+                            <User size={10} />
+                          </span>
+                        )}
+                        {hasAutoReply && !hasManualReply && (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-blue-700 border border-blue-200">
+                            <Bot size={10} />
                           </span>
                         )}
                       </div>

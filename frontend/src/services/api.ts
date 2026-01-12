@@ -10,8 +10,7 @@ import type {
   EmailConfig,
 } from "../types";
 
-const API_BASE_URL =
-  "https://emailvendor-backend-ev.whitestone-5ed98667.eastus.azurecontainerapps.io/api/v1";
+const API_BASE_URL = "http://localhost:8000/api/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,

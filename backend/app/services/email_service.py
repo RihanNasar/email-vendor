@@ -161,7 +161,7 @@ class EmailService:
 
         # 3. Fetch Messages
         try:
-            messages = self.email_service.get_unread_messages(max_results=max_emails)
+            messages = self.email_service.get_unread_messages(max_results=max_emails, db=self.db)
         except Exception as e:
             print(f"[EMAIL SERVICE ERROR] Failed to fetch messages: {str(e)}", flush=True)
             return []
@@ -189,6 +189,27 @@ class EmailService:
                 
                 print(f"[THREAD TRACKING] Found {len(thread_emails)} emails in same thread", flush=True)
                 
+                # Check if this is a casual reply/acknowledgment (skip processing)
+                if self._is_casual_reply(msg_data):
+                    print(f"[CASUAL REPLY] Skipping casual acknowledgment from {msg_data['sender_email']}", flush=True)
+                    # Still create the email record but don't process with agent
+                    email = self.create_email(
+                        message_id=msg_data['id'],
+                        thread_id=msg_data.get('thread_id'),
+                        sender_email=msg_data['sender_email'],
+                        sender_name=msg_data.get('sender_name'),
+                        subject=msg_data.get('subject', 'No Subject'),
+                        body=msg_data.get('body', ''),
+                        body_html=msg_data.get('body_html'),
+                        received_at=cleaned_date
+                    )
+                    email.category = EmailCategory.OTHER
+                    email.status = EmailStatus.IGNORED
+                    email.is_reply = True
+                    self.db.commit()
+                    processed_emails.append(email)
+                    continue
+                
                 # Check if this is a vendor reply
                 vendor_reply = self.check_vendor_reply(msg_data)
                 if vendor_reply:
@@ -198,6 +219,30 @@ class EmailService:
                 # Check if this is a sender replying with missing information
                 missing_info_reply = self.check_missing_info_reply(msg_data)
                 if missing_info_reply:
+                    # Don't just add and continue - we need to re-process through the agent
+                    # to extract any new information and check completeness
+                    email = missing_info_reply
+                    
+                    # Get the related job
+                    job = self.db.query(ClearanceJob).filter(
+                        ClearanceJob.thread_id == email.thread_id
+                    ).order_by(ClearanceJob.created_at.desc()).first()
+                    
+                    if job:
+                        print(f"[MISSING INFO REPLY] Re-processing reply through agent for job #{job.id}", flush=True)
+                        
+                        # Extract attachments
+                        attachments = msg_data.get('attachments', [])
+                        
+                        # Re-process this reply to extract any new information
+                        self.process_email_with_agent(
+                            email, 
+                            thread_emails=[],
+                            related_emails=[],
+                            is_shipping_related=True,
+                            attachments=attachments if attachments else None
+                        )
+                    
                     processed_emails.append(missing_info_reply)
                     continue
                 
@@ -334,25 +379,39 @@ class EmailService:
                 
                 print(f"[ATTACHMENT PROCESSING] Processing {len(attachments)} attachments for email {email.id}", flush=True)
                 
-                # ALWAYS store attachment metadata in email (for frontend display)
-                email.attachment_count = len(attachments)
-                email.attachment_info = {
-                    'files': [{'filename': att['filename'], 'size': att['size']} for att in attachments]
-                }
-                self.db.commit()
-                print(f"[ATTACHMENT INFO] Stored {len(attachments)} attachment(s) metadata in email {email.id}", flush=True)
-                
                 # Process attachments with AI for context extraction
                 attachment_results = attachment_service.process_multiple_attachments(
                     attachments=attachments,
                     context="freight forwarding request"
                 )
                 
+                # Store attachment metadata with AI analysis in email (for frontend display and document detection)
+                email.attachment_count = len(attachments)
+                files_metadata = []
+                
                 if attachment_results['processed_count'] > 0:
                     attachment_data = attachment_results
                     print(f"[ATTACHMENT PROCESSING] Successfully processed {attachment_results['processed_count']} attachments with AI", flush=True)
+                    
+                    # Include AI analysis in metadata
+                    for result in attachment_results['individual_results']:
+                        file_meta = {
+                            'filename': result.get('filename', ''),
+                            'size': result.get('size', 0),
+                            'content_type': result.get('content_type', '')
+                        }
+                        # Add AI analysis if available
+                        if result.get('analysis'):
+                            file_meta['analysis'] = result['analysis']
+                        files_metadata.append(file_meta)
                 else:
-                    print(f"[ATTACHMENT PROCESSING] AI processing not available, but metadata saved", flush=True)
+                    print(f"[ATTACHMENT PROCESSING] AI processing not available, storing basic metadata", flush=True)
+                    # Fallback to basic metadata
+                    files_metadata = [{'filename': att['filename'], 'size': att['size'], 'content_type': att.get('content_type', '')} for att in attachments]
+                
+                email.attachment_info = {'files': files_metadata}
+                self.db.commit()
+                print(f"[ATTACHMENT INFO] Stored {len(files_metadata)} attachment(s) metadata in email {email.id}", flush=True)
             
             # Fetch custom categories for classification
             custom_categories = self.db.query(CustomCategory).filter(
@@ -373,15 +432,18 @@ class EmailService:
             # Prepare thread context for agent
             thread_context = []
             if thread_emails:
-                for te in thread_emails:
+                for te in thread_emails[:5]:  # Limit to last 5 emails
                     thread_context.append({
                         'email_id': te.id,
                         'subject': te.subject,
+                        'sender_name': te.sender_name,
                         'sender_email': te.sender_email,
-                        'body': te.body[:500],
+                        'body': te.body,  # Include full body for better context
+                        'received_at': te.received_at.isoformat() if te.received_at else None,
                         'category': te.category.value if te.category else None,
-                        'is_freight_request': getattr(te, 'is_freight_request', te.is_shipping_request),  # Use new field with legacy fallback
-                        'is_shipping_request': te.is_shipping_request  # Keep for backward compatibility
+                        'is_freight_request': getattr(te, 'is_freight_request', False),
+                        'is_shipping_request': getattr(te, 'is_freight_request', False),  # Legacy field
+                        'is_reply': getattr(te, 'is_reply', False)
                     })
             
             # Check heuristics
@@ -597,31 +659,53 @@ class EmailService:
             print(f"[CLEARANCE JOB] Found existing job #{existing_job.id} for thread {email.thread_id}", flush=True)
             self._update_existing_job(existing_job, {"extracted_info": merged_info})
             
-            # Check if we've already sent an acknowledgment to this thread
-            # Only send reply if:
-            # 1. Missing info was requested (response_type = "missing_info")
-            # 2. This is a new follow-up providing that info
-            existing_responses = self.db.query(EmailResponse).filter(
-                EmailResponse.email_id == existing_job.email_id
+            # Check if we've already sent a response to THIS SPECIFIC EMAIL
+            # (Not to the original email that created the job)
+            existing_responses_to_this_email = self.db.query(EmailResponse).filter(
+                EmailResponse.email_id == email.id
             ).all()
             
-            if existing_responses:
-                # Check if there's a confirmation response (initial acknowledgment)
-                has_confirmation = any(r.response_type == "confirmation" for r in existing_responses)
-                # Check if there's a missing_info request
-                has_missing_info_request = any(r.response_type == "missing_info" for r in existing_responses)
+            if existing_responses_to_this_email:
+                # We've already replied to THIS email, don't send duplicate
+                should_send_reply = False
+                print(f"[AUTO-REPLY SKIP] Already sent response to email #{email.id}, skipping duplicate", flush=True)
+            else:
+                # This is a new email in the thread, check if we should send a reply
+                # Check all responses to the JOB (across all emails in the thread)
+                all_job_responses = self.db.query(EmailResponse).join(
+                    Email, EmailResponse.email_id == Email.id
+                ).filter(
+                    Email.thread_id == email.thread_id
+                ).all()
                 
-                if has_confirmation and not has_missing_info_request:
-                    # Already sent confirmation, this is a follow-up with more info
-                    # Don't send another auto-reply unless explicitly needed
-                    should_send_reply = False
-                    print(f"[AUTO-REPLY SKIP] Job #{existing_job.id} already acknowledged, skipping auto-reply for follow-up", flush=True)
-                elif has_missing_info_request:
-                    # Missing info was requested, and sender is providing it
-                    # Send a thank you/confirmation only if status changed to complete
-                    if not result['is_complete']:
-                        should_send_reply = False
-                        print(f"[AUTO-REPLY SKIP] Still missing info for job #{existing_job.id}, not sending duplicate request", flush=True)
+                if all_job_responses:
+                    # Check if there's a recent missing_info request (within last email)
+                    recent_missing_info = any(
+                        r.response_type in ['missing_info', 'missing_documents'] 
+                        for r in all_job_responses
+                    )
+                    
+                    if recent_missing_info and not result['is_complete']:
+                        # Already requested missing info in this thread, and it's still incomplete
+                        # Check if the current email body is just a casual acknowledgment (ok, thanks, etc)
+                        body_lower = email.body.lower().strip() if email.body else ""
+                        is_casual = body_lower in ['ok', 'okay', 'thanks', 'thank you', 'got it', 'sure', 'will do']
+                        
+                        if is_casual:
+                            # Just an acknowledgment, don't spam them with another auto-reply
+                            should_send_reply = False
+                            print(f"[AUTO-REPLY SKIP] Reply is just acknowledgment, not sending duplicate request for job #{existing_job.id}", flush=True)
+                        else:
+                            # They sent a real message but info is still missing
+                            # Allow workflow to send context-aware follow-up
+                            should_send_reply = True
+                            print(f"[AUTO-REPLY] Reply has content but info incomplete, will send contextual follow-up for job #{existing_job.id}", flush=True)
+                    else:
+                        # Either no missing info was requested, or job is now complete
+                        should_send_reply = True
+                else:
+                    # No responses yet to this thread, send reply
+                    should_send_reply = True
             
             # Re-check completeness after update
             self.workflow_service.recheck_completeness(existing_job)
@@ -645,15 +729,22 @@ class EmailService:
             if workflow_response:
                 print(f"[WORKFLOW] Sent automatic reply: {workflow_response.response_type}", flush=True)
             else:
-                # No automatic reply needed (all info complete) or already sent
-                # Fall back to original response logic if provided
-                if result.get('response_message'):
+                # Workflow returned None - either all info is complete or no reply needed
+                # Check if job is actually complete before falling back to generic response
+                job.refresh_from_db = True
+                self.db.refresh(job)
+                
+                # Only send fallback if there's genuinely missing info AND workflow didn't already handle it
+                if result.get('response_message') and job.status == JobStatus.DRAFT:
+                    # Job is still in draft, workflow didn't complete it, so send fallback
                     self.send_response_email(
                         email=email,
                         message=result['response_message'],
                         response_type="missing_info" if not result['is_complete'] else "confirmation",
                         missing_fields=result['missing_fields']
                     )
+                else:
+                    print(f"[WORKFLOW] No reply needed - job #{job.id} is complete or workflow already handled it", flush=True)
         elif not should_send_reply:
             print(f"[AUTO-REPLY SKIP] Conditional check prevented auto-reply for email #{email.id}", flush=True)
         
@@ -1117,6 +1208,44 @@ class EmailService:
                     break
         
         return extracted
+    
+    def _is_casual_reply(self, msg_data: Dict[str, Any]) -> bool:
+        """
+        Detect if this is a casual reply/acknowledgment that doesn't need processing
+        Examples: "thank you", "will do", "ok", "thanks", "got it"
+        """
+        body = msg_data.get('body', '').lower().strip()
+        
+        # Remove quoted text (starts with > or On ... wrote:)
+        lines = body.split('\n')
+        clean_lines = []
+        for line in lines:
+            stripped = line.strip()
+            # Skip quoted lines
+            if stripped.startswith('>') or 'wrote:' in stripped.lower():
+                continue
+            clean_lines.append(stripped)
+        
+        body = ' '.join(clean_lines).strip()
+        
+        # Very short messages are likely casual
+        if len(body) < 150:
+            # Common casual acknowledgments
+            casual_patterns = [
+                r'^(thank you|thanks|thx|ty)\s*(very much|so much|a lot)?[\s\.\!]*$',
+                r'^(ok|okay|k)\s*[\.\!]*$',
+                r'^(got it|understood|received|noted)\s*[\.\!]*$',
+                r'^(will do|sure|alright|sounds good)\s*[\.\!]*$',
+                r'^(appreciate it|great|perfect|awesome)\s*[\.\!]*$',
+                r'thank you.*will (do|send|provide)',
+                r'(will|shall) (send|provide|get back|contact|do it) (soon|shortly|asap)',
+            ]
+            
+            for pattern in casual_patterns:
+                if re.search(pattern, body, re.IGNORECASE):
+                    return True
+        
+        return False
     
     def check_missing_info_reply(self, msg_data: Dict[str, Any]) -> Optional[Email]:
         """
