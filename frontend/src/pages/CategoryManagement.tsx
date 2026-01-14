@@ -291,6 +291,7 @@ export const CategoryManagement: React.FC = () => {
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="e.g., Insurance Claims"
                   required
+                  minLength={2}
                   maxLength={100}
                 />
                 {similarityWarning && (
@@ -331,9 +332,10 @@ export const CategoryManagement: React.FC = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
                 }
-                placeholder="Describe what types of emails belong in this category..."
+                placeholder="Describe what types of emails belong in this category... (minimum 10 characters)"
                 rows={3}
                 required
+                minLength={10}
               />
             </div>
 

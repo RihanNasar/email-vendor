@@ -8,7 +8,7 @@ export interface Vendor {
   email: string;
   phone?: string;
   company?: string;
-  vendor_type: "shipping" | "logistics" | "freight" | "freight_forwarder" | "customs_broker" | "courier" | "warehouse";
+  vendor_type: "freight_forwarder" | "customs_broker" | "logistics" | "courier" | "warehouse";
   description?: string;
   address?: string;
   rating?: number;

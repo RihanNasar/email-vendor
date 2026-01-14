@@ -234,14 +234,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
       {/* ================= HEADER ================= */}
       <div className="px-6 py-3 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm sticky top-0 z-30">
         <div className="flex items-center gap-3">
-          <div className="relative cursor-pointer hover:opacity-90 transition-opacity">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-sm border border-white">
-              {latestEmail.sender_name
-                ? latestEmail.sender_name.charAt(0).toUpperCase()
-                : latestEmail.sender_email.charAt(0).toUpperCase()}
-            </div>
-          </div>
-
           <div className="flex flex-col">
             <h2 className="text-[17px] font-bold text-slate-900 leading-tight">
               {latestEmail.subject || "(No Subject)"}

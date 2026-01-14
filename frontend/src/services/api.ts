@@ -127,7 +127,7 @@ export const jobsApi = {
     api.put<ClearanceJob>(`/jobs/${jobId}`, data),
 
   assignVendor: (jobId: number, vendorId: number) =>
-    api.post<ClearanceJob>(`/jobs/${jobId}/assign`, { vendor_id: vendorId }),
+    api.post<ClearanceJob>(`/jobs/${jobId}/assign?vendor_id=${vendorId}`),
 
   updateStatus: (jobId: number, status: string) =>
     api.put<ClearanceJob>(`/jobs/${jobId}/status`, { status }),
@@ -160,7 +160,7 @@ export const sessionsApi = {
     api.post<ShipmentSession>("/sessions/", data),
 
   assignVendor: (sessionId: number, vendorId: number) =>
-    api.post(`/sessions/${sessionId}/assign`, { vendor_id: vendorId }),
+    api.post(`/sessions/${sessionId}/assign?vendor_id=${vendorId}`),
 
   update: (sessionId: number, data: Partial<ShipmentSession>) =>
     api.put(`/sessions/${sessionId}`, data),

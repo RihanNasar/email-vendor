@@ -184,12 +184,6 @@ const EmailsMobile: React.FC<Props> = ({
             <ArrowLeft size={20} className="text-slate-700" />
           </button>
 
-          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shadow-md bg-gradient-to-br from-blue-500 to-blue-600">
-            {selectedThread.latestEmail.sender_name?.[0]?.toUpperCase() || (
-              <User size={18} />
-            )}
-          </div>
-
           <div className="flex-1 min-w-0">
             <h3 className="font-bold text-sm text-slate-900 truncate">
               {selectedThread.latestEmail.subject || "(No Subject)"}

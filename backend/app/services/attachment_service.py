@@ -320,6 +320,13 @@ Extract all relevant information including text, numbers, addresses, and any str
         
         return parsed
     
+    def process_document_attachment(self, file_data: bytes, filename: str, content_type: str, context: str = "customs document") -> Optional[Dict[str, Any]]:
+        """
+        Wrapper method for processing document attachments.
+        This is called by workflow_service to extract data from documents.
+        """
+        return self.process_document(data=file_data, filename=filename, content_type=content_type, context=context)
+    
     def process_document(self, data: bytes, filename: str, content_type: str, context: str = "freight forwarding request") -> Optional[Dict[str, Any]]:
         """Process document files (PDF, Word, Excel, CSV) with full text extraction and AI analysis"""
         try:

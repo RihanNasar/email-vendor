@@ -16,46 +16,24 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
   return (
     <div
       className={`
-        flex w-full mb-6 group animate-in fade-in slide-in-from-bottom-2 duration-300
+        flex w-full mb-3 group animate-in fade-in slide-in-from-bottom-2 duration-300
         ${isMe ? "justify-end" : "justify-start"}
       `}
     >
-      <div
-        className={`flex max-w-[85%] md:max-w-[70%] gap-3 ${
-          isMe ? "flex-row-reverse" : "flex-row"
-        }`}
-      >
-        {/* ================= AVATAR ================= */}
-        <div className="flex-shrink-0 mt-auto">
-          <div
-            className={`
-                w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shadow-md border-3 border-white
-                ${
-                  isMe
-                    ? "bg-gradient-to-br from-blue-500 to-blue-600 text-white"
-                    : "bg-slate-200 text-slate-600"
-                }
-            `}
-          >
-            {isMe ? "You" : email.sender_name?.[0]?.toUpperCase() || "C"}
-          </div>
+      <div className={`flex flex-col max-w-[85%] md:max-w-[70%]`}>
+        {/* Name & Timestamp Label */}
+        <div
+          className={`flex items-center gap-2 mb-1 px-1 ${
+            isMe ? "flex-row-reverse" : "flex-row"
+          }`}
+        >
+          <span className="text-xs font-bold text-slate-600">
+            {isMe ? "You" : email.sender_name || email.sender_email}
+          </span>
+          <span className="text-[10px] text-slate-400">
+            {formatDate(email.received_at)}
+          </span>
         </div>
-
-        {/* ================= CONTENT CONTAINER ================= */}
-        <div className="flex flex-col min-w-0">
-          {/* Name & Timestamp Label */}
-          <div
-            className={`flex items-center gap-2 mb-1 px-1 ${
-              isMe ? "flex-row-reverse" : "flex-row"
-            }`}
-          >
-            <span className="text-xs font-bold text-slate-600">
-              {isMe ? "You" : email.sender_name || email.sender_email}
-            </span>
-            <span className="text-[10px] text-slate-400">
-              {formatDate(email.received_at)}
-            </span>
-          </div>
 
           {/* The Message Card */}
           <div
@@ -147,7 +125,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
                 </div>
               </div>
             )}
-          </div>
+
         </div>
       </div>
 

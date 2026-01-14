@@ -188,6 +188,13 @@ async def assign_job_to_vendor(
     if not job:
         raise HTTPException(status_code=404, detail="Clearance job not found")
     
+    # Validate that this is a freight job (not a clearance-only job)
+    if not job.transport_mode:
+        raise HTTPException(
+            status_code=400, 
+            detail="Only freight jobs can be assigned to vendors. Clearance jobs cannot be assigned."
+        )
+    
     vendor = db.query(Vendor).filter(Vendor.id == vendor_id).first()
     if not vendor:
         raise HTTPException(status_code=404, detail="Vendor not found")

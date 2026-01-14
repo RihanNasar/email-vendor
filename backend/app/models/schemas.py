@@ -244,6 +244,10 @@ class EmailResponse(EmailBase):
 
 
 class ClearanceJobBase(BaseModel):
+    # Email context
+    subject: Optional[str] = None
+    thread_id: Optional[str] = None
+    
     # Shipper info
     sender_name: Optional[str] = None
     sender_address: Optional[str] = None

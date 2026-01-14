@@ -17,15 +17,20 @@ import {
 import { vendorsApi, sessionsApi } from "../services/api";
 import type { Vendor, ShipmentSession } from "../types";
 
-// Define the specific union type to fix the TypeScript error
+// Define the specific union type to match backend VendorTypeEnum
 type VendorType =
-  | "shipping"
-  | "logistics"
-  | "freight"
-  | "courier"
-  | "warehouse"
   | "freight_forwarder"
-  | "customs_broker";
+  | "customs_broker"
+  | "logistics"
+  | "courier"
+  | "warehouse";
+
+// Helper function to format vendor type for display
+const formatVendorType = (type: string): string => {
+  return type.split('_').map(word => 
+    word.charAt(0).toUpperCase() + word.slice(1)
+  ).join(' ');
+};
 
 // Define the interface for the form state
 interface VendorFormData {
@@ -55,7 +60,7 @@ const Vendors: React.FC = () => {
     email: "",
     phone: "",
     address: "",
-    vendor_type: "shipping",
+    vendor_type: "freight_forwarder",
     active: true,
   });
 
@@ -93,7 +98,7 @@ const Vendors: React.FC = () => {
       email: "",
       phone: "",
       address: "",
-      vendor_type: "shipping",
+      vendor_type: "freight_forwarder",
       active: true,
     });
     setSelectedVendor(null);
@@ -266,8 +271,8 @@ const Vendors: React.FC = () => {
                               {vendor.name}
                             </h3>
                           </div>
-                          <p className="text-sm font-medium text-gray-500 capitalize">
-                            {vendor.vendor_type} • ID: {vendor.id}
+                          <p className="text-sm font-medium text-gray-500">
+                            {formatVendorType(vendor.vendor_type)} • ID: {vendor.id}
                           </p>
                         </div>
                       </div>
@@ -464,9 +469,9 @@ const Vendors: React.FC = () => {
                     }
                     className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium text-gray-900 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-500 transition-all outline-none appearance-none"
                   >
-                    <option value="shipping">Shipping</option>
+                    <option value="freight_forwarder">Freight Forwarder</option>
+                    <option value="customs_broker">Customs Broker</option>
                     <option value="logistics">Logistics</option>
-                    <option value="freight">Freight</option>
                     <option value="courier">Courier</option>
                     <option value="warehouse">Warehouse</option>
                   </select>

@@ -270,8 +270,9 @@ class WorkflowService:
                     missing_docs.append(required_doc)
         
         # If documents are found, analyze them and extract data
-        if found_docs and not missing_docs:
-            print(f"[WORKFLOW CUSTOMS] All documents found, analyzing contents...", flush=True)
+        # Extract data from ANY documents found, even if some are missing
+        if found_docs:
+            print(f"[WORKFLOW CUSTOMS] Found {len(found_docs)} document(s), analyzing contents...", flush=True)
             self._analyze_customs_documents(job, found_docs)
         
         return (len(missing_docs) == 0, missing_docs)
@@ -312,7 +313,6 @@ class WorkflowService:
             'Customs Declaration': ['declaration', 'customs', 'entry']
         }
         return keywords_map.get(document_type, [document_type.lower()])
-    
     def _analyze_customs_documents(self, job: ClearanceJob, found_docs: Dict[str, Dict]) -> None:
         """
         Analyze customs documents and extract data to update the job
@@ -323,48 +323,124 @@ class WorkflowService:
         - Packing List: cargo dimensions, weights, item quantities
         """
         try:
-            # Import attachment service here to avoid circular imports
+            # Import services here to avoid circular imports
             from app.services.attachment_service import AttachmentService
+            import base64
             attachment_service = AttachmentService()
             
-            extracted_data = {}
+            # Initialize dictionary for extracted data
+            all_extracted_data = {
+                'shipper_name': None,
+                'shipper_city': None,
+                'shipper_country': None,
+                'shipper_address': None,
+                'consignee_name': None,
+                'consignee_city': None,
+                'consignee_country': None,
+                'consignee_address': None,
+                'cargo_description': None,
+                'cargo_weight': None,
+                'cargo_value': None,
+                'cargo_dimensions': None,
+                'hs_code': None,
+                'tracking_number': None,
+                'bill_of_lading': None,
+                'booking_number': None,
+            }
+            
+            # Get all emails in thread to access attachments
+            thread_emails = self.db.query(Email).filter(
+                Email.thread_id == job.thread_id
+            ).all()
             
             for doc_type, attachment_detail in found_docs.items():
                 print(f"[WORKFLOW ANALYZE] Processing {doc_type}: {attachment_detail['filename']}", flush=True)
                 
-                # Determine context for AI analysis
+                # Find the email containing this attachment
+                email = next((e for e in thread_emails if e.id == attachment_detail['email_id']), None)
+                if not email or not email.attachment_info:
+                    print(f"[WORKFLOW ANALYZE] Email #{attachment_detail['email_id']} or attachment_info not found", flush=True)
+                    continue
+                
+                # Get files list
+                files_list = email.attachment_info.get('files', []) if isinstance(email.attachment_info, dict) else email.attachment_info
+                
+                # Find the specific attachment by filename (case-insensitive)
+                target_filename = attachment_detail['filename'].lower()
+                target_attachment = None
+                for att in files_list:
+                    if isinstance(att, dict):
+                        att_filename = att.get('filename', '').lower()
+                        if att_filename == target_filename:
+                            target_attachment = att
+                            break
+                
+                if not target_attachment:
+                    print(f"[WORKFLOW ANALYZE] Attachment not found in email #{attachment_detail['email_id']}: {attachment_detail['filename']}", flush=True)
+                    continue
+                
+                # Get base64 file data
+                file_data_b64 = target_attachment.get('data') or target_attachment.get('content')
+                if not file_data_b64:
+                    print(f"[WORKFLOW ANALYZE] No file data for {attachment_detail['filename']}", flush=True)
+                    continue
+                
+                # Decode base64 to bytes
+                try:
+                    file_bytes = base64.b64decode(file_data_b64)
+                    print(f"[WORKFLOW ANALYZE] Decoded {len(file_bytes)} bytes from {attachment_detail['filename']}", flush=True)
+                except Exception as decode_error:
+                    print(f"[WORKFLOW ANALYZE] Failed to decode: {decode_error}", flush=True)
+                    continue
+                
+                # Get context and content type
                 context = self._get_document_context(doc_type)
+                content_type = target_attachment.get('content_type', 'application/pdf')
                 
-                # Note: In a real implementation, you would need to fetch the actual file content
-                # For now, we'll log that analysis would happen here
-                # The attachment_service.process_* methods need the raw file bytes
+                # Process the document
+                try:
+                    extracted_info = attachment_service.process_document_attachment(
+                        file_data=file_bytes,
+                        filename=attachment_detail['filename'],
+                        content_type=content_type,
+                        context=context
+                    )
+                    
+                    if extracted_info and isinstance(extracted_info, dict):
+                        # Get the analysis results
+                        analysis = extracted_info.get('analysis', {})
+                        if isinstance(analysis, dict):
+                            print(f"[WORKFLOW ANALYZE] Extracted data from {attachment_detail['filename']}: {list(analysis.keys())}", flush=True)
+                            
+                            # Merge extracted data (don't overwrite existing values)
+                            for key, value in analysis.items():
+                                if value and not all_extracted_data.get(key):
+                                    all_extracted_data[key] = value
                 
-                # TODO: Implement document content retrieval and analysis
-                # This would involve:
-                # 1. Fetching the email with attachment
-                # 2. Getting the binary content of the attachment
-                # 3. Calling attachment_service.process_* based on file type
-                # 4. Extracting and updating job fields
-                
-                print(f"[WORKFLOW ANALYZE] Would analyze {doc_type} with context: {context}", flush=True)
-                # extracted_info = attachment_service.process_document(
-                #     file_data=attachment_bytes,
-                #     filename=attachment_detail['filename'],
-                #     content_type=attachment_detail['content_type'],
-                #     context=context
-                # )
+                except Exception as process_error:
+                    print(f"[WORKFLOW ANALYZE] Error processing {attachment_detail['filename']}: {process_error}", flush=True)
+                    import traceback
+                    traceback.print_exc()
             
             # Update job with extracted data
-            if extracted_data:
-                for field, value in extracted_data.items():
-                    if value and not getattr(job, field, None):
-                        setattr(job, field, value)
-                        print(f"[WORKFLOW ANALYZE] Updated {field} from document", flush=True)
-                
+            updated_fields = []
+            for field, value in all_extracted_data.items():
+                if value and not getattr(job, field, None):
+                    setattr(job, field, value)
+                    updated_fields.append(field)
+                    print(f"[WORKFLOW ANALYZE] Updated {field}: {value}", flush=True)
+            
+            if updated_fields:
+                job.updated_at = datetime.utcnow()
                 self.db.commit()
+                print(f"[WORKFLOW ANALYZE] Successfully updated {len(updated_fields)} fields from documents", flush=True)
+            else:
+                print(f"[WORKFLOW ANALYZE] No new fields to update", flush=True)
         
         except Exception as e:
             print(f"[WORKFLOW ANALYZE] Error analyzing documents: {e}", flush=True)
+            import traceback
+            traceback.print_exc()
     
     def _get_document_context(self, document_type: str) -> str:
         """Get AI context for document type"""

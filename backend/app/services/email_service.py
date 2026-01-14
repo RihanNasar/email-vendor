@@ -657,6 +657,17 @@ class EmailService:
         
         if existing_job:
             print(f"[CLEARANCE JOB] Found existing job #{existing_job.id} for thread {email.thread_id}", flush=True)
+            
+            # CRITICAL FIX: Ensure existing clearance/customs jobs have customs_status set
+            # This fixes jobs created before this fix was implemented
+            if email.category in [EmailCategory.CUSTOMS_INQUIRY, EmailCategory.CLEARANCE_REQUEST] or email.custom_category:
+                if not existing_job.customs_status and not existing_job.transport_mode:
+                    # Job doesn't have customs_status or transport_mode - set it now
+                    if not merged_info.get('customs_status'):
+                        merged_info['customs_status'] = 'pending'
+                        reason = f"category={email.category.value}" if email.category in [EmailCategory.CUSTOMS_INQUIRY, EmailCategory.CLEARANCE_REQUEST] else f"custom_category={email.custom_category}"
+                        print(f"[CLEARANCE JOB] Setting customs_status='pending' for existing job #{existing_job.id} ({reason})", flush=True)
+            
             self._update_existing_job(existing_job, {"extracted_info": merged_info})
             
             # Check if we've already sent a response to THIS SPECIFIC EMAIL
@@ -712,6 +723,18 @@ class EmailService:
             job = existing_job
         else:
             print(f"[CLEARANCE JOB] Creating new clearance job for thread {email.thread_id}", flush=True)
+            
+            # CRITICAL FIX: For clearance/customs emails OR emails with custom categories, ensure customs_status is set
+            # This ensures the job shows up when filtering by clearance type in the frontend
+            # Custom categories often describe customs clearance items (e.g., "Household materials", "Electronics")
+            # without explicitly mentioning customs, but they still need to be filterable as clearance jobs
+            if email.category in [EmailCategory.CUSTOMS_INQUIRY, EmailCategory.CLEARANCE_REQUEST] or email.custom_category:
+                if not merged_info.get('customs_status') and not merged_info.get('transport_mode'):
+                    # Only set default if it's not a freight forwarding job (which has transport_mode)
+                    merged_info['customs_status'] = 'pending'
+                    reason = f"category={email.category.value}" if email.category in [EmailCategory.CUSTOMS_INQUIRY, EmailCategory.CLEARANCE_REQUEST] else f"custom_category={email.custom_category}"
+                    print(f"[CLEARANCE JOB] Set default customs_status='pending' ({reason})", flush=True)
+            
             job = self.create_clearance_job(
                 email=email,
                 extracted_info=merged_info,
@@ -824,6 +847,10 @@ class EmailService:
         """Update existing clearance job with new information from forwarded/reply emails"""
         extracted = result.get('extracted_info', {})
         
+        # Track which fields were updated
+        updated_fields = []
+        new_data_added = False
+        
         for field, value in extracted.items():
             if value:
                 current_value = getattr(job, field, None)
@@ -848,11 +875,15 @@ class EmailService:
                     # Always update reference fields if they're empty or if new value is different
                     if not current_value or current_value != value:
                         setattr(job, field, value)
+                        updated_fields.append(field)
+                        new_data_added = True
                         print(f"[JOB UPDATE] Updated reference {field}: {value}", flush=True)
                 
                 elif value != current_value:
                     # Default update behavior for other fields
                     setattr(job, field, value)
+                    updated_fields.append(field)
+                    new_data_added = True
                     print(f"[JOB UPDATE] Updated {field} with value: {value}", flush=True)
         
         # Recalculate missing fields
@@ -868,6 +899,13 @@ class EmailService:
             job.completed_at = datetime.now()
         
         job.updated_at = datetime.now()
+        
+        # Add update notification
+        if new_data_added and updated_fields:
+            print(f"[JOB UPDATE] ✅ Updated {len(updated_fields)} fields: {', '.join(updated_fields[:5])}", flush=True)
+        elif not new_data_added:
+            print(f"[JOB UPDATE] ℹ️ Data already sufficient - no new fields added", flush=True)
+        
         self.db.commit()
     
     def create_clearance_job(

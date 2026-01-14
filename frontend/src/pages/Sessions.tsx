@@ -169,6 +169,11 @@ const Sessions: React.FC = () => {
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [shouldRenotifyVendor, setShouldRenotifyVendor] = useState(false);
 
+  // --- Helper: Check if job is freight type (can be assigned) ---
+  const isFreightJob = (job: ClearanceJob): boolean => {
+    return !!job.transport_mode;
+  };
+
   // --- Data Loading ---
   const loadData = async () => {
     try {
@@ -868,7 +873,7 @@ const Sessions: React.FC = () => {
                           </span>
                         )}
                       </div>
-                    ) : (
+                    ) : isFreightJob(session) ? (
                       <button
                         onClick={() => {
                           setSelectedSession(session);
@@ -879,6 +884,10 @@ const Sessions: React.FC = () => {
                         <Truck className="w-4 h-4" />
                         Assign Vendor
                       </button>
+                    ) : (
+                      <div className="text-center py-2.5 text-xs text-gray-500 font-medium italic border border-dashed border-gray-200 rounded-lg bg-gray-50">
+                        Clearance jobs cannot be assigned
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1004,6 +1013,26 @@ const Sessions: React.FC = () => {
                     "No specific details provided."}
                 </div>
               </div>
+
+              {/* Documents Section */}
+              {viewSession.required_documents && viewSession.required_documents.length > 0 && (
+                <div className="border-t border-gray-100 pt-6 mt-2">
+                  <h4 className="text-xs font-bold text-gray-900 mb-3 flex items-center gap-2 uppercase tracking-wide">
+                    <FileText className="w-4 h-4 text-gray-400" /> Documents Received
+                  </h4>
+                  <div className="space-y-2">
+                    {viewSession.required_documents.map((doc, idx) => (
+                      <div 
+                        key={idx} 
+                        className="flex items-center gap-2 bg-green-50 px-3 py-2 rounded-lg border border-green-200"
+                      >
+                        <CheckCircle className="w-4 h-4 text-green-600 shrink-0" />
+                        <span className="text-sm font-medium text-green-900">{doc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Vendor Reply Section */}
               {viewSession.vendor_reply_content && (
