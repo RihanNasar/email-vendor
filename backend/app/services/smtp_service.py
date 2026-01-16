@@ -484,13 +484,17 @@ class SMTPService:
     def save_to_sent_folder(self, message: MIMEMultipart, folder: str = "Sent") -> bool:
         """Save a sent message to the Sent folder via IMAP"""
         try:
+            # Detect if this is a Hostinger server
+            is_hostinger = 'hostinger' in settings.imap_server.lower() if settings.imap_server else False
+            
             # Try common Sent folder names (various email providers)
+            # IMPORTANT: Order matters - most likely first
             sent_folder_names = [
-                "Sent",              # Most common (Hostinger, generic)
+                "INBOX.Sent",        # Hostinger and many cPanel/IMAP servers
+                "[Gmail]/Sent Mail", # Gmail
+                "Sent",              # Generic IMAP
                 "Sent Items",        # Outlook
                 "Sent Messages",     # Some providers
-                "[Gmail]/Sent Mail", # Gmail
-                "INBOX.Sent",        # Some IMAP servers
                 "INBOX/Sent",        # Alternative format
             ]
             
@@ -501,6 +505,7 @@ class SMTPService:
                     return False
             
             # First, list all folders to find the exact Sent folder name
+            detected_sent_folders = []
             try:
                 status, folders = self.imap_connection.list()
                 if status == 'OK':
@@ -518,10 +523,20 @@ class SMTPService:
                             # Format is usually: (\\Flags) "delimiter" "folder_name"
                             parts = folder_str.split('"')
                             if len(parts) >= 3:
-                                potential_sent_folder = parts[-2]  # Get the folder name
-                                if potential_sent_folder not in sent_folder_names:
-                                    sent_folder_names.insert(0, potential_sent_folder)  # Try this first
-                                    print(f"[IMAP DEBUG] Detected Sent folder: {potential_sent_folder}", flush=True)
+                                potential_sent_folder = parts[-2].strip()  # Get the folder name
+                                
+                                # Skip invalid folder names like "." or ".."
+                                if potential_sent_folder and potential_sent_folder not in ['.', '..']:
+                                    # For Hostinger, ensure INBOX prefix
+                                    if is_hostinger and not potential_sent_folder.startswith('INBOX'):
+                                        potential_sent_folder = f"INBOX.{potential_sent_folder}"
+                                    
+                                    if potential_sent_folder not in sent_folder_names:
+                                        detected_sent_folders.append(potential_sent_folder)
+                                        print(f"[IMAP DEBUG] Detected Sent folder: {potential_sent_folder}", flush=True)
+                    
+                    # Add detected folders to the front of the list
+                    sent_folder_names = detected_sent_folders + sent_folder_names
             except Exception as e:
                 print(f"[IMAP DEBUG] Could not list folders: {e}", flush=True)
             

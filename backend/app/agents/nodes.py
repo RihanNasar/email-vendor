@@ -132,9 +132,11 @@ class EmailClassificationNode:
         category_num += 1
         
         instructions += f"\n{category_num}. **clearance_request**: \n"
-        instructions += "   - Requests to clear goods through customs or handle import/export procedures.\n"
-        instructions += "   - Emails that include shipping documents (packing list, invoice, BOL) for customs clearance.\n"
-        instructions += "   - **CRITICAL:** If email mentions 'customs clearance' AND has attachments OR cargo details, choose this category.\n"
+        instructions += "   - **PRIMARY PURPOSE:** Requests to clear goods through customs or handle import/export customs procedures.\n"
+        instructions += "   - Email explicitly mentions 'customs clearance', 'customs broker', or 'clear goods through customs'.\n"
+        instructions += "   - Has ACTUAL customs documents attached (commercial invoice for customs, packing list, bill of lading, certificate of origin).\n"
+        instructions += "   - Asking about import duties, tariffs, HS codes, or customs regulations.\n"
+        instructions += "   - **NOT for freight shipping requests** - those are freight_quote even if they mention 'documents'.\n"
         category_num += 1
         
         instructions += f"\n{category_num}. **query**:\n"
@@ -233,12 +235,12 @@ Your job is to analyze incoming emails and categorize them by their primary inte
 
 **Classification Examples:**
   * "Need freight quote for electronics FCL to London" → Category: "freight_quote", is_freight_request: TRUE
+  * "Door-to-door delivery cost from Dubai to Jeddah" → Category: "freight_quote", is_freight_request: TRUE  
+  * "Please arrange shipment logistics from Ajman" → Category: "freight_quote", is_freight_request: TRUE
   * "What are customs requirements for household goods?" → Category: "customs_inquiry", is_freight_request: FALSE
-  * "Please clear 500kg electronics, HS 8517.12" → Category: "clearance_request", is_freight_request: TRUE
-  * "Please find attached shipping documents for customs clearance" → Category: "clearance_request", is_freight_request: TRUE
+  * "Please clear 500kg electronics through customs, HS 8517.12" → Category: "clearance_request", is_freight_request: TRUE
+  * "Need customs clearance for attached BOL and invoice" → Category: "clearance_request", is_freight_request: TRUE
   * "Track my shipment AWB-12345" → Category: "query", is_freight_request: FALSE
-  * Email with subject "clearance" + packing bill attached → Category: "clearance_request", is_freight_request: TRUE
-  * "Kindly keep us updated on the progress of this shipment" + customs docs attached → Category: "clearance_request", is_freight_request: TRUE
 
 **CRITICAL: Distinguish between ENQUIRY (query) and FREIGHT/CLEARANCE REQUEST:**
 
@@ -262,10 +264,27 @@ Your job is to analyze incoming emails and categorize them by their primary inte
 - Subject contains "clearance", "customs", "clear goods" combined with documents
 
 **IMPORTANT: CUSTOMS CLEARANCE vs FREIGHT FORWARDING:**
-- If email says "customs clearance" OR "clear goods" OR "clearance documents" → Use **clearance_request**, NOT freight_quote
-- If email has shipping documents attached (invoice, packing list, BOL) → Use **clearance_request**, NOT freight_quote
-- If email asks to "keep updated on shipment" with clearance docs → Use **clearance_request**
-- freight_quote is ONLY for transport/shipping quotes, NOT for customs procedures
+
+**Use clearance_request ONLY when email EXPLICITLY mentions:**
+- "customs clearance" as the PRIMARY service needed
+- "clear my goods through customs"
+- "customs broker" or "customs documentation"
+- Has ACTUAL customs documents attached (commercial invoice, packing list, bill of lading, certificate of origin)
+- Asking about import duties, tariffs, or customs procedures
+
+**Use freight_quote when email is about:**
+- Door-to-door shipping quotes or delivery costs
+- Freight forwarding services or logistics
+- Transport rates from origin to destination
+- "Please arrange shipment" or "need freight quote"
+- Cargo is ready to move and needs transport service
+- Even if email mentions "documents" or has photos - if PRIMARY request is SHIPPING/TRANSPORT → freight_quote
+
+**KEY DISTINCTION:**
+- freight_quote = Moving goods from A to B (transport/logistics/shipping service)
+- clearance_request = Clearing goods through customs (customs broker service)
+- An email requesting "door-to-door delivery" is freight_quote, NOT clearance_request
+- Product photos or specifications are NOT customs documents
 
 {attachment_context}
 
@@ -280,10 +299,11 @@ Body:
 {body}
 
 Step 1: What is the main topic/items in this email?
-Step 2: Check if there are relevant attachments (packing lists, invoices, clearance docs).
-Step 3: Does the email mention "customs clearance" or "clear goods"? If YES + has attachments → clearance_request
-Step 4: Go through each custom category description and check alignment.
-Step 5: Classify based on best match.""")
+Step 2: What is the PRIMARY service being requested? (Shipping/Transport OR Customs Clearance?)
+Step 3: Check if email EXPLICITLY mentions "customs clearance" or "clear through customs" as the main request.
+Step 4: Check if there are ACTUAL customs documents attached (BOL, commercial invoice, packing list for customs).
+Step 5: If PRIMARY request is shipping/transport/logistics → freight_quote. If PRIMARY request is customs clearance → clearance_request.
+Step 6: Classify based on PRIMARY intent.""")
         ])
         
         formatted_prompt = prompt.format_messages(

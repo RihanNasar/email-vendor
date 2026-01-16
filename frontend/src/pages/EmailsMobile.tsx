@@ -13,10 +13,13 @@ import {
   Menu,
   FileText,
   Bot,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
 import type { Email, EmailThread } from "../types";
 import { ChatBubble } from "../components/ChatBubble";
 import { formatDate } from "../utils/emailUtils";
+import { emailsApi } from "../services/api";
 
 // Interface matches the props passed from the parent Emails.tsx
 interface Props {
@@ -61,6 +64,7 @@ const EmailsMobile: React.FC<Props> = ({
   setReplyText,
   sendingReply,
   handleSendReply,
+  openSessionModal,
   page,
   setPage,
   showSessionModal,
@@ -77,6 +81,13 @@ const EmailsMobile: React.FC<Props> = ({
   const [selectedThread, setSelectedThread] = useState<EmailThread | null>(
     null
   );
+  const [ccEmails, setCcEmails] = useState<string[]>([]);
+  const [bccEmails, setBccEmails] = useState<string[]>([]);
+  const [showCCBCC, setShowCCBCC] = useState(false);
+  const [ccInput, setCcInput] = useState("");
+  const [bccInput, setBccInput] = useState("");
+  const [isGeneratingReply, setIsGeneratingReply] = useState(false);
+  const [showAISuccess, setShowAISuccess] = useState(false);
 
   // When a thread is selected, find it and set it
   useEffect(() => {
@@ -96,6 +107,44 @@ const EmailsMobile: React.FC<Props> = ({
       }, 300);
     }
   }, [selectedThread]);
+
+  // Helper: Get thread participants
+  const getThreadParticipants = (): string[] => {
+    if (!selectedThread) return [];
+    const emails = new Set<string>();
+    selectedThread.emails.forEach((email) => {
+      if (email.sender_email) emails.add(email.sender_email);
+    });
+    return Array.from(emails);
+  };
+
+  // Helper: Add CC email
+  const handleAddCc = () => {
+    const email = ccInput.trim();
+    if (email && !ccEmails.includes(email)) {
+      setCcEmails([...ccEmails, email]);
+      setCcInput("");
+    }
+  };
+
+  // Helper: Add BCC email
+  const handleAddBcc = () => {
+    const email = bccInput.trim();
+    if (email && !bccEmails.includes(email)) {
+      setBccEmails([...bccEmails, email]);
+      setBccInput("");
+    }
+  };
+
+  // Helper: Remove CC email
+  const handleRemoveCc = (email: string) => {
+    setCcEmails(ccEmails.filter((e) => e !== email));
+  };
+
+  // Helper: Remove BCC email
+  const handleRemoveBcc = (email: string) => {
+    setBccEmails(bccEmails.filter((e) => e !== email));
+  };
 
   // Helper for category badge rendering
   const renderCategoryBadge = (
@@ -165,13 +214,63 @@ const EmailsMobile: React.FC<Props> = ({
   const handleSend = () => {
     if (selectedThread) {
       handleSendReply(selectedThread.latestEmail);
+      // Reset CC/BCC state
+      setCcEmails([]);
+      setBccEmails([]);
+      setCcInput("");
+      setBccInput("");
+      setShowCCBCC(false);
+    }
+  };
+
+  // AI Generation Logic
+  const handleGenerateReply = async () => {
+    if (!selectedThread || isGeneratingReply) return;
+
+    setIsGeneratingReply(true);
+
+    try {
+      const latestEmail = selectedThread.latestEmail;
+      const emailContext = selectedThread.emails.map((e) => ({
+        sender: e.sender_name || e.sender_email,
+        body: e.body,
+        is_reply: e.is_reply,
+        received_at: e.received_at,
+      }));
+
+      // Use __originalEmailId if available (for reply emails with synthetic IDs)
+      const actualEmailId =
+        (latestEmail as any).__originalEmailId || latestEmail.id;
+
+      const response = await emailsApi.generateReply(
+        actualEmailId,
+        emailContext
+      );
+      setReplyText(response.data.generated_reply);
+      setShowAISuccess(true);
+
+      // Resize textarea to fit new content
+      setTimeout(() => {
+        if (replyBoxRef.current) {
+          replyBoxRef.current.style.height = "auto";
+          replyBoxRef.current.style.height =
+            Math.min(replyBoxRef.current.scrollHeight, 120) + "px";
+        }
+        setTimeout(() => setShowAISuccess(false), 4000);
+      }, 50);
+    } catch (error) {
+      console.error("Failed to generate reply:", error);
+      alert("Failed to generate AI reply. Please try again.");
+    } finally {
+      setIsGeneratingReply(false);
     }
   };
 
   // If a thread is selected, show chat view
   if (selectedThread) {
     return (
-      <div className="h-screen flex flex-col bg-white font-poppins">
+      <>
+        <div className="h-screen flex flex-col bg-white font-poppins">
         {/* Chat Header */}
         <div className="bg-white border-b border-slate-200 px-4 py-4 flex items-center gap-3 shadow-sm">
           <button
@@ -194,10 +293,23 @@ const EmailsMobile: React.FC<Props> = ({
             </p>
           </div>
 
-          {(selectedThread.latestEmail as any).session_id && (
+          {/* Session Button or Badge */}
+          {(selectedThread.latestEmail as any).session_id ? (
             <span className="flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md border border-emerald-100 font-bold">
               <Package size={10} />
+              #{(selectedThread.latestEmail as any).session_id}
             </span>
+          ) : (
+            <button
+              onClick={() => openSessionModal(selectedThread.latestEmail)}
+              className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-[11px] font-bold hover:bg-blue-700 transition-all shadow-sm"
+            >
+              <Truck size={12} strokeWidth={2.5} />
+              {selectedThread.latestEmail.category === "customs_inquiry" || 
+               selectedThread.latestEmail.category === "clearance_request" 
+                ? "Customs" 
+                : "Freight"}
+            </button>
           )}
         </div>
 
@@ -206,11 +318,136 @@ const EmailsMobile: React.FC<Props> = ({
           {selectedThread.emails.map((msg) => (
             <ChatBubble key={msg.id} email={msg} isMe={msg.is_reply || false} />
           ))}
+          
+          {showAISuccess && (
+            <div className="flex justify-center w-full animate-in slide-in-from-bottom-2 fade-in duration-300">
+              <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-lg flex items-center gap-2">
+                <Sparkles size={12} className="text-yellow-300 fill-yellow-300" />
+                <span>AI Draft Generated</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Input Area */}
-        <div className="bg-white border-t border-slate-200 p-4 shadow-lg">
-          <div className="flex items-end gap-3">
+        <div className="bg-white border-t border-slate-200 p-4 shadow-lg space-y-3">
+          {/* CC/BCC Section */}
+          {showCCBCC && (
+            <div className="bg-slate-50 rounded-2xl p-3 space-y-3 border border-slate-200">
+              {/* CC Field */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">CC</label>
+                <div className="flex flex-wrap gap-2">
+                  {ccEmails.map((email, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium"
+                    >
+                      {email}
+                      <button
+                        onClick={() => handleRemoveCc(email)}
+                        className="hover:bg-blue-200 rounded-full p-0.5"
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    value={ccInput}
+                    onChange={(e) => setCcInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCc();
+                      }
+                    }}
+                    placeholder="Add CC recipient..."
+                    className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    onClick={handleAddCc}
+                    disabled={!ccInput.trim()}
+                    className="px-3 py-2 bg-black text-white rounded-lg text-xs font-bold disabled:opacity-50 hover:bg-slate-800"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              {/* BCC Field */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">BCC</label>
+                <div className="flex flex-wrap gap-2">
+                  {bccEmails.map((email, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-medium"
+                    >
+                      {email}
+                      <button
+                        onClick={() => handleRemoveBcc(email)}
+                        className="hover:bg-purple-200 rounded-full p-0.5"
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    value={bccInput}
+                    onChange={(e) => setBccInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddBcc();
+                      }
+                    }}
+                    placeholder="Add BCC recipient..."
+                    className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    onClick={handleAddBcc}
+                    disabled={!bccInput.trim()}
+                    className="px-3 py-2 bg-black text-white rounded-lg text-xs font-bold disabled:opacity-50 hover:bg-slate-800"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-end gap-2">
+            {/* CC/BCC Toggle Button */}
+            <button
+              onClick={() => setShowCCBCC(!showCCBCC)}
+              className={`p-2.5 rounded-full transition-all flex-shrink-0 ${
+                showCCBCC
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+              title="Add CC/BCC"
+            >
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                />
+              </svg>
+            </button>
+
             <textarea
               ref={replyBoxRef}
               value={replyText}
@@ -220,6 +457,21 @@ const EmailsMobile: React.FC<Props> = ({
               rows={1}
               className="flex-1 bg-slate-100 border-none rounded-2xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none max-h-[120px] placeholder-slate-400 text-slate-800"
             />
+            
+            {/* AI Reply Button */}
+            <button
+              onClick={handleGenerateReply}
+              disabled={isGeneratingReply || sendingReply || replyText.length > 20}
+              className="p-2.5 rounded-full bg-blue-400 text-white transition-all flex-shrink-0 hover:bg-blue-500 active:scale-95 disabled:opacity-50"
+              title="Generate AI Reply"
+            >
+              {isGeneratingReply ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Sparkles size={16} />
+              )}
+            </button>
+
             <button
               onClick={handleSend}
               disabled={!replyText.trim() || sendingReply}
@@ -234,12 +486,160 @@ const EmailsMobile: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+        {/* ==========================================
+            MOBILE SESSION MODAL (IN CHAT VIEW)
+        ========================================== */}
+        {showSessionModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center">
+            {/* Click backdrop to close */}
+            <div
+              className="absolute inset-0"
+              onClick={() => setShowSessionModal(false)}
+            ></div>
+
+            <div className="bg-white w-full rounded-t-3xl sm:rounded-2xl max-h-[85vh] overflow-y-auto p-6 animate-in slide-in-from-bottom-10 relative z-10 shadow-2xl">
+              {/* Handle for drag indication */}
+              <div className="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h3 className="font-black text-xl text-slate-900">
+                    Shipment Details
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Create or update shipment info
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowSessionModal(false)}
+                  className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors"
+                >
+                  <X size={20} className="text-slate-500" />
+                </button>
+              </div>
+
+              {/* AI Extraction Banner */}
+              {isExtractingInfo && (
+                <div className="p-4 bg-blue-50 text-blue-700 rounded-xl mb-6 text-sm flex items-center gap-3 border border-blue-100 animate-pulse">
+                  <div className="animate-spin w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full shrink-0" />
+                  <span className="font-semibold">
+                    AI is extracting details...
+                  </span>
+                </div>
+              )}
+
+              {/* Form Fields */}
+              <div className="space-y-5">
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase ml-1 mb-1 block">
+                    Sender Name
+                    {extractionSuggestions.sender_name && (
+                      <span className="ml-2 text-amber-600">✨ AI Suggested</span>
+                    )}
+                  </label>
+                  <input
+                    className={`w-full p-3.5 border rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${
+                      extractionSuggestions.sender_name
+                        ? "border-amber-300 bg-amber-50"
+                        : "border-slate-200 bg-slate-50"
+                    }`}
+                    placeholder="E.g. John Doe"
+                    value={sessionForm.sender_name || ""}
+                    onChange={(e) =>
+                      setSessionForm({
+                        ...sessionForm,
+                        sender_name: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-bold text-slate-400 uppercase ml-1 mb-1 block">
+                      Origin
+                    </label>
+                    <input
+                      className="w-full p-3.5 border border-slate-200 bg-slate-50 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      placeholder="City"
+                      value={sessionForm.sender_city || ""}
+                      onChange={(e) =>
+                        setSessionForm({
+                          ...sessionForm,
+                          sender_city: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-400 uppercase ml-1 mb-1 block">
+                      Destination
+                    </label>
+                    <input
+                      className="w-full p-3.5 border border-slate-200 bg-slate-50 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      placeholder="City"
+                      value={sessionForm.recipient_city || ""}
+                      onChange={(e) =>
+                        setSessionForm({
+                          ...sessionForm,
+                          recipient_city: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-400 uppercase ml-1 mb-1 block">
+                    Description
+                    {extractionSuggestions.package_description && (
+                      <span className="ml-2 text-amber-600">✨ AI Suggested</span>
+                    )}
+                  </label>
+                  <textarea
+                    className={`w-full p-3.5 border rounded-xl text-sm font-medium min-h-[100px] focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all ${
+                      extractionSuggestions.package_description
+                        ? "border-amber-300 bg-amber-50"
+                        : "border-slate-200 bg-slate-50"
+                    }`}
+                    placeholder="Package details..."
+                    value={sessionForm.package_description || ""}
+                    onChange={(e) =>
+                      setSessionForm({
+                        ...sessionForm,
+                        package_description: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <button
+                onClick={handleSaveSession}
+                disabled={isSavingSession}
+                className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl mt-8 shadow-lg shadow-blue-600/20 active:scale-[0.98] transition-all flex justify-center items-center gap-2 disabled:opacity-50 disabled:shadow-none"
+              >
+                {isSavingSession ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Shipment"
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
   // Thread List View
   return (
-    <div className="h-screen flex flex-col bg-white font-poppins">
+    <>
+      <div className="h-screen flex flex-col bg-white font-poppins">
       {/* Header with Filter */}
       <div className="bg-white border-b border-slate-200 shadow-sm">
         <div className="px-4 pt-5 pb-4 flex items-center justify-between">
@@ -664,7 +1064,8 @@ const EmailsMobile: React.FC<Props> = ({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 };
 

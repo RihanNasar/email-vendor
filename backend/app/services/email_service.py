@@ -917,7 +917,9 @@ class EmailService:
     ) -> ClearanceJob:
         """Create a clearance job from extracted freight forwarding/customs information"""
         
-        status = JobStatus.COMPLETE if is_complete else JobStatus.INCOMPLETE
+        # Set status based on actual missing fields, not is_complete parameter
+        # is_complete can be wrong - always trust missing_fields list
+        status = JobStatus.INCOMPLETE if missing_fields else JobStatus.COMPLETE
         
         job = ClearanceJob(
             email_id=email.id,
