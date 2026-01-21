@@ -6,6 +6,18 @@ interface EmailBodyRendererProps {
   body: string;
   bodyHtml?: string;
   className?: string;
+  emailId?: number;  // Email ID for resolving cid: inline image references
+}
+
+/**
+ * Replace cid: references with API URLs for inline images
+ */
+function replaceCidWithApiUrls(html: string, emailId: number): string {
+  // Pattern matches src="cid:content_id" or src='cid:content_id'
+  return html.replace(
+    /src=["']cid:([^"']+)["']/gi,
+    `src="/api/v1/emails/${emailId}/inline/$1"`
+  );
 }
 
 /**
@@ -208,7 +220,7 @@ function formatForwardedMessage(text: string): string {
   // Pattern 1: Standard forwarded message format
   const forwardedPattern1 = /---------- Forwarded message ---------\s*From:([^\n]+)\s*Date:([^\n]+)\s*Subject:([^\n]+)\s*To:([^\n]+)/gi;
   
-  text = text.replace(forwardedPattern1, (match, from, date, subject, to) => {
+  text = text.replace(forwardedPattern1, (_match, from, date, subject, to) => {
     return `<div class="forwarded-message">
       <div class="forwarded-header">📧 Forwarded Message</div>
       <div class="forwarded-meta">
@@ -250,12 +262,12 @@ function formatEmailArtifacts(text: string): string {
   
   // Pattern 1: "On ... wrote:" - Standard reply header
   // Also wrap any following > quoted lines into a blockquote
-  text = text.replace(/On (.+?) wrote:\s*((?:^>.*$\n?)+)/gim, (match, datePart, quotedLines) => {
+  text = text.replace(/On (.+?) wrote:\s*((?:^>.*$\n?)+)/gim, (_match, datePart, quotedLines) => {
     // Convert the quoted lines to blockquote
     const cleanedQuotes = quotedLines
       .split('\n')
-      .filter(line => line.trim())
-      .map(line => line.replace(/^>\s*/, '').trim())
+      .filter((line: string) => line.trim())
+      .map((line: string) => line.replace(/^>\s*/, '').trim())
       .join('<br>');
     
     return `<div class="quote-header">💬 On ${datePart} wrote:</div>\n<blockquote class="email-quote">${cleanedQuotes}</blockquote>`;
@@ -266,7 +278,7 @@ function formatEmailArtifacts(text: string): string {
   
   // Pattern 2: "From: ... Sent: ... To: ... Subject:" - Outlook style reply
   text = text.replace(/From:\s*([^\n]+)\s*Sent:\s*([^\n]+)\s*To:\s*([^\n]+)\s*Subject:\s*([^\n]+)/gi, 
-    (match, from, sent, to, subject) => {
+    (_match, from, sent, to, subject) => {
       return `<div class="quote-header">💬 Reply Context</div>
         <div class="forwarded-meta">
           <div><strong>From:</strong> ${from.trim()}</div>
@@ -372,6 +384,7 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
   body,
   bodyHtml,
   className = "",
+  emailId,
 }) => {
   // Process and sanitize content
   const processedHtml = useMemo(() => {
@@ -418,6 +431,11 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
       });
       
       DOMPurify.removeHook('afterSanitizeAttributes');
+      
+      // Replace cid: references with API URLs if emailId is provided
+      if (emailId) {
+        return replaceCidWithApiUrls(result, emailId);
+      }
       return result;
     }
     
@@ -443,6 +461,11 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
       });
       
       DOMPurify.removeHook('afterSanitizeAttributes');
+      
+      // Replace cid: references with API URLs if emailId is provided
+      if (emailId) {
+        return replaceCidWithApiUrls(result, emailId);
+      }
       return result;
     }
     
@@ -469,7 +492,7 @@ const EmailBodyRenderer: React.FC<EmailBodyRendererProps> = ({
     }
     
     return null;
-  }, [bodyHtml, body]);
+  }, [bodyHtml, body, emailId]);
 
   if (!processedHtml) {
     return <div>{body}</div>;

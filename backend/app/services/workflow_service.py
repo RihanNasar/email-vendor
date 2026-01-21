@@ -109,12 +109,13 @@ class WorkflowService:
             return 'freight'
         
         # For other cases, check indicators
+        # NOTE: Only count attachments as customs indicators if email is NOT a freight quote
+        # because freight quotes may have product photos/specs that aren't customs docs
         has_customs_indicators = any([
             job.customs_status,
             job.bond_required,
             job.duties_paid,
-            job.required_documents,
-            email.attachment_count and email.attachment_count > 0
+            job.required_documents
         ])
         
         has_freight_indicators = any([
@@ -124,6 +125,8 @@ class WorkflowService:
             job.sender_city or job.recipient_city
         ])
         
+        # If we have freight indicators but no strong customs indicators, it's freight
+        # Mixed workflow should only be used when explicitly needed for both services
         if has_customs_indicators and has_freight_indicators:
             return 'mixed'
         elif has_customs_indicators:

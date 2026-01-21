@@ -5,12 +5,23 @@
   line-height: 1.7;
   word-wrap: break-word;
   overflow-wrap: break-word;
+  word-break: break-word;
   font-size: 14px;
   font-family: inherit;
   max-width: 100%;
-  /* Allow content to flow naturally */
+  width: 100%;
+  box-sizing: border-box;
+  /* Contain overflow */
+  overflow: hidden;
   display: block;
 }
+
+/* Force all children to respect container bounds */
+.email-html-content * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 
 /* Typography */
 .email-html-content h1,
@@ -123,8 +134,11 @@
 .email-html-content table {
   border-collapse: collapse;
   max-width: 100%;
+  width: auto;
   margin: 0.5em 0;
   font-size: inherit;
+  table-layout: auto;
+  overflow: hidden;
 }
 
 /* Allow email tables to be layout tables without visible borders */
@@ -143,6 +157,8 @@
 .email-html-content th,
 .email-html-content td {
   vertical-align: top;
+  word-break: break-word;
+  overflow-wrap: break-word;
   /* Let email tables control their own padding */
 }
 
@@ -348,11 +364,12 @@
 
 /* Images */
 .email-html-content img {
-  max-width: 100%;
-  height: auto;
+  max-width: 100% !important; /* Override inline width styles */
+  height: auto !important;
   /* Allow inline images to stay inline for email layouts */
   display: inline-block;
   vertical-align: middle;
+  object-fit: contain;
 }
 
 /* Block-level images */
@@ -360,7 +377,16 @@
 .email-html-content p > img {
   display: block;
   margin: 0.5em 0;
+  max-width: 100% !important;
+  height: auto !important;
 }
+
+/* Large signature images - scale down */
+.email-html-content img[width][height] {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
 
 /* Horizontal rules */
 .email-html-content hr {

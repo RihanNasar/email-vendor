@@ -373,6 +373,121 @@ async def get_attachment(
         raise HTTPException(status_code=500, detail=f"Failed to retrieve attachment: {str(e)}")
 
 
+@router.get("/emails/{email_id}/inline/{content_id:path}")
+async def get_inline_image(
+    email_id: int,
+    content_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Serve inline image by Content-ID for email rendering.
+    Used to resolve cid: references in HTML email bodies.
+    Example: src="cid:image001.png@01DC8957" -> /api/v1/emails/123/inline/image001.png@01DC8957
+    """
+    import time
+    from urllib.parse import unquote
+    start_time = time.time()
+    
+    # Ensure content_id is properly decoded
+    content_id = unquote(content_id)
+    
+    print(f"[INLINE IMAGE] Request for email_id={email_id}, content_id={content_id}", flush=True)
+    
+    email = db.query(Email).filter(Email.id == email_id).first()
+    
+    if not email:
+        raise HTTPException(status_code=404, detail="Email not found")
+    
+    print(f"[INLINE IMAGE] Found email with message_id={email.message_id}", flush=True)
+    
+    # Get the message from IMAP to retrieve inline image
+    from app.services.smtp_service import SMTPService
+    from app.config import settings
+    
+    try:
+        smtp_service = SMTPService()
+        
+        # Connect to IMAP and fetch the message
+        if not smtp_service.connect_imap():
+            raise HTTPException(status_code=500, detail="Failed to connect to email server")
+        
+        print(f"[INLINE IMAGE] Connected to IMAP", flush=True)
+        
+        # Search by subject and sender
+        smtp_service.imap_connection.select('INBOX')
+        from_email = email.sender_email.split('@')[0]
+        search_criteria = f'FROM "{from_email}" SUBJECT "{email.subject}"'
+        print(f"[INLINE IMAGE] Searching with criteria: {search_criteria}", flush=True)
+        
+        status, messages = smtp_service.imap_connection.search(None, search_criteria)
+        
+        if status != 'OK' or not messages[0]:
+            print(f"[INLINE IMAGE] Fallback to ALL search", flush=True)
+            status, messages = smtp_service.imap_connection.search(None, 'ALL')
+            if status != 'OK':
+                raise HTTPException(status_code=500, detail="Failed to search messages")
+        
+        import email as email_lib
+        message_ids = messages[0].split()
+        print(f"[INLINE IMAGE] Searching through {len(message_ids)} messages for CID: {content_id}", flush=True)
+        
+        for idx, msg_id in enumerate(message_ids):
+            try:
+                status, msg_data = smtp_service.imap_connection.fetch(msg_id, '(RFC822)')
+                if status != 'OK' or not msg_data or not msg_data[0]:
+                    continue
+                    
+                email_message = email_lib.message_from_bytes(msg_data[0][1])
+                msg_subject = email_message.get('Subject', '').strip()
+                msg_from = email_message.get('From', '').strip()
+                
+                # Match by subject and sender
+                if email.subject in msg_subject and email.sender_email.split('@')[0] in msg_from:
+                    print(f"[INLINE IMAGE] Found matching message at index {idx}", flush=True)
+                    
+                    # Search for the inline image by Content-ID
+                    for part in email_message.walk():
+                        part_content_id = part.get('Content-ID', '')
+                        
+                        # Clean Content-ID by removing angle brackets
+                        if part_content_id:
+                            part_content_id = part_content_id.strip('<>')
+                        
+                        if part_content_id and part_content_id == content_id:
+                            # Found the inline image
+                            image_data = part.get_payload(decode=True)
+                            content_type = part.get_content_type()
+                            
+                            print(f"[INLINE IMAGE] Found! CID: {content_id}, Size: {len(image_data)} bytes, type: {content_type}", flush=True)
+                            print(f"[INLINE IMAGE] Total time: {time.time() - start_time:.2f}s", flush=True)
+                            
+                            smtp_service.disconnect_imap()
+                            
+                            return StreamingResponse(
+                                io.BytesIO(image_data),
+                                media_type=content_type,
+                                headers={
+                                    'Content-Disposition': f'inline',
+                                    'Cache-Control': 'public, max-age=86400'  # Cache for 24 hours
+                                }
+                            )
+            except Exception as e:
+                print(f"[INLINE IMAGE] Error processing message {msg_id}: {e}", flush=True)
+                continue
+        
+        smtp_service.disconnect_imap()
+        print(f"[INLINE IMAGE] Image not found after searching {len(message_ids)} messages", flush=True)
+        raise HTTPException(status_code=404, detail="Inline image not found")
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[INLINE IMAGE ERROR] {e}", flush=True)
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve inline image: {str(e)}")
+
+
 @router.post("/emails/{email_id}/reply")
 async def reply_to_email(
     email_id: int,

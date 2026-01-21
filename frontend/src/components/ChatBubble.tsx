@@ -58,16 +58,17 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ email, isMe }) => {
               <EmailBodyRenderer
                 body={email.body || ""}
                 bodyHtml={email.body_html}
+                emailId={email.id}
               />
             </div>
 
             {/* Attachments Display */}
-            {email.attachment_count > 0 && email.attachment_info && (
+            {(email.attachment_count ?? 0) > 0 && email.attachment_info && (
               <div className="mt-4 pt-3 border-t border-opacity-20" style={{ borderColor: isMe ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.1)' }}>
                 <div className="flex items-center gap-2 mb-2.5">
                   <Paperclip className="w-4 h-4" />
                   <span className="text-xs font-bold uppercase tracking-wide opacity-90">
-                    {email.attachment_count} Attachment{email.attachment_count > 1 ? 's' : ''}
+                    {email.attachment_count ?? 0} Attachment{(email.attachment_count ?? 0) > 1 ? 's' : ''}
                   </span>
                 </div>
                 <div className="space-y-2">

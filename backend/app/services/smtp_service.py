@@ -331,9 +331,11 @@ class SMTPService:
         print(f"[EMAIL PARSE] Related Message IDs: {related_message_ids}", flush=True)
         print(f"[EMAIL PARSE] Is Shipping Related: {is_shipping_related}", flush=True)
         
-        # Log attachments if present
+        # Log attachments and inline images separately
         if body_data.get('attachments'):
-            print(f"[EMAIL PARSE] Attachments: {len(body_data['attachments'])} file(s)", flush=True)
+            print(f"[EMAIL PARSE] Proper attachments (for AI): {len(body_data['attachments'])} file(s)", flush=True)
+        if body_data.get('inline_images'):
+            print(f"[EMAIL PARSE] Inline CID images (for HTML only): {len(body_data['inline_images'])} file(s)", flush=True)
         
         return {
             'id': message_id,
@@ -349,57 +351,123 @@ class SMTPService:
             'is_shipping_related': is_shipping_related,  # Content-based shipping detection
             'is_forwarded': subject.lower().startswith(('fwd:', 'fw:')),
             'is_reply': subject.lower().startswith('re:'),
-            'attachments': body_data.get('attachments', [])  # Include extracted attachments
+            'attachments': body_data.get('attachments', []),  # Only proper attachments for AI
+            'inline_images': body_data.get('inline_images', [])  # CID images for HTML rendering
         }
+
     
     def _get_email_body(self, email_message) -> Dict[str, str]:
-        """Extract email body from message - returns both plain text and HTML"""
+        """Extract email body from message - returns both plain text and HTML
         
+        Properly distinguishes between:
+        - Inline CID images (logos, signatures, embedded graphics) - for HTML rendering only
+        - Proper attachments (documents, scans) - for OCR/AI processing
+        """
         
         body_plain = ''
         body_html = ''
-        attachments = []
+        attachments = []       # Only proper attachments for AI processing
+        inline_images = []     # CID images for HTML rendering (not sent to AI)
         
         if email_message.is_multipart():
+            # First pass: Extract HTML body to check for CID references
+            for part in email_message.walk():
+                content_type = part.get_content_type()
+                if content_type == 'text/html' and not body_html:
+                    try:
+                        body_html = part.get_payload(decode=True).decode('utf-8', errors='ignore')
+                    except:
+                        pass
+            
+            # Second pass: Process all parts with proper classification
             for part in email_message.walk():
                 content_type = part.get_content_type()
                 content_disposition = str(part.get('Content-Disposition', ''))
                 
-                # Extract attachments and inline files (images)
-                # Check for both 'attachment' and 'inline' dispositions, or if it's an image/document type
-                is_attachment = 'attachment' in content_disposition or 'inline' in content_disposition
-                is_file_type = content_type.startswith(('image/', 'application/', 'text/csv'))
-                
-                if is_attachment or (is_file_type and content_type not in ['text/plain', 'text/html']):
-                    filename = part.get_filename()
-                    
-                    # If no filename but it's an image, generate one
-                    if not filename and content_type.startswith('image/'):
-                        ext = content_type.split('/')[-1]
-                        filename = f"image.{ext}"
-                    
-                    if filename:
-                        try:
-                            payload = part.get_payload(decode=True)
-                            if payload:
-                                attachments.append({
-                                    'filename': filename,
-                                    'content_type': content_type,
-                                    'data': payload,
-                                    'size': len(payload)
-                                })
-                                print(f"[SMTP] Extracted attachment: {filename} ({content_type}, {len(payload)} bytes)", flush=True)
-                        except Exception as e:
-                            print(f"[SMTP] Error extracting attachment {filename}: {e}", flush=True)
+                # Skip multipart containers
+                if content_type.startswith('multipart/'):
                     continue
                 
+                # Extract plain text body
                 if content_type == 'text/plain' and not body_plain:
-                    body_plain = part.get_payload(decode=True).decode('utf-8', errors='ignore')
-                elif content_type == 'text/html' and not body_html:
-                    body_html = part.get_payload(decode=True).decode('utf-8', errors='ignore')
+                    try:
+                        body_plain = part.get_payload(decode=True).decode('utf-8', errors='ignore')
+                    except:
+                        pass
+                    continue
+                
+                # Skip HTML (already extracted in first pass)
+                if content_type == 'text/html':
+                    continue
+                
+                # Get filename and Content-ID for classification
+                filename = part.get_filename()
+                content_id = part.get('Content-ID', '')
+                
+                # Clean Content-ID by removing angle brackets
+                if content_id:
+                    content_id = content_id.strip('<>')
+                
+                # If no filename but it's an image, generate one
+                if not filename and content_type.startswith('image/'):
+                    ext = content_type.split('/')[-1]
+                    filename = f"image.{ext}"
+                
+                if not filename:
+                    continue
+                
+                # Get payload data
+                try:
+                    payload = part.get_payload(decode=True)
+                    if not payload:
+                        continue
+                    size = len(payload)
+                except Exception as e:
+                    print(f"[SMTP] Error getting payload for {filename}: {e}", flush=True)
+                    continue
+                
+                # ========================================
+                # MIME PART CLASSIFICATION LOGIC
+                # ========================================
+                
+                # Check if this is an inline CID image
+                # (logos, signatures, embedded graphics that should NOT go to AI)
+                is_inline_cid = self._is_inline_cid_image(part, body_html, content_id)
+                
+                if is_inline_cid:
+                    # Store inline image for HTML rendering (cid: URL resolution)
+                    # but do NOT send to AI/OCR processing
+                    inline_images.append({
+                        'filename': filename,
+                        'content_type': content_type,
+                        'data': payload,
+                        'size': size,
+                        'content_id': content_id,
+                        'is_inline': True
+                    })
+                    print(f"[SMTP] Inline CID image (skipped for AI): {filename} (CID: {content_id}, {size} bytes)", flush=True)
+                    continue
+                
+                # Check if this is a proper attachment for AI processing
+                is_proper = self._is_proper_attachment(part, content_type, filename, size, content_id, content_disposition)
+                
+                if is_proper:
+                    attachments.append({
+                        'filename': filename,
+                        'content_type': content_type,
+                        'data': payload,
+                        'size': size,
+                        'content_id': '',  # Proper attachments shouldn't have CID
+                        'is_inline': False
+                    })
+                    print(f"[SMTP] Proper attachment (for AI): {filename} ({content_type}, {size} bytes)", flush=True)
+                else:
+                    # Neither inline CID nor proper attachment - skip silently
+                    # (e.g., small images without CID that don't meet document criteria)
+                    print(f"[SMTP] Skipped ambiguous part: {filename} ({content_type}, {size} bytes)", flush=True)
         else:
+            # Non-multipart message
             content = email_message.get_payload(decode=True).decode('utf-8', errors='ignore')
-            # Check if it looks like HTML
             if '<html' in content.lower() or '<body' in content.lower():
                 body_html = content
             else:
@@ -412,16 +480,119 @@ class SMTPService:
             h.ignore_images = False
             body_plain = h.handle(body_html)
         
-        # If we only have plain text, use it for both
-        if body_plain and not body_html:
-            # Don't convert plain text to HTML, just return what we have
-            pass
-            
         return {
             'plain': body_plain,
             'html': body_html,
-            'attachments': attachments
+            'attachments': attachments,         # Only proper attachments for AI/OCR
+            'inline_images': inline_images      # CID images for HTML rendering
         }
+    
+    def _is_inline_cid_image(self, part, html_body: str, content_id: str) -> bool:
+        """
+        Determine if a MIME part is an inline CID image (logo, signature, etc.)
+        that should NOT be sent to OCR/AI processing.
+        
+        An image is considered inline/CID if ANY of:
+        1. Has Content-ID header (used for cid: references in HTML)
+        2. Has Content-Disposition: inline
+        3. Is referenced in HTML body via cid: URL
+        
+        These are typically:
+        - Email signatures with logos
+        - Company branding images
+        - Decorative dividers
+        - Social media icons
+        - Microsoft Word/Outlook embedded images
+        """
+        content_type = part.get_content_type()
+        disposition = str(part.get('Content-Disposition', '')).lower()
+        
+        # Only applies to images
+        if not content_type.startswith('image/'):
+            return False
+        
+        # Check 1: Has Content-ID (strong indicator of inline embedding)
+        has_cid = bool(content_id)
+        
+        # Check 2: Content-Disposition is 'inline'
+        is_inline_disposition = 'inline' in disposition
+        
+        # Check 3: Referenced in HTML via cid: URL
+        cid_referenced = False
+        if content_id and html_body:
+            cid_referenced = f'cid:{content_id}' in html_body
+        
+        return has_cid or is_inline_disposition or cid_referenced
+    
+    def _is_proper_attachment(self, part, content_type: str, filename: str, 
+                               size: int, content_id: str, disposition: str) -> bool:
+        """
+        Determine if a MIME part is a proper attachment for OCR/AI processing.
+        
+        A proper attachment must satisfy:
+        1. Be a document type (PDF, Word, Excel, CSV, ZIP, RAR) - always included
+        2. OR be an image that:
+           - Has Content-Disposition: attachment (not inline)
+           - Has NO Content-ID (not embedded in HTML)
+           - Is large enough to be a document scan (>50KB threshold)
+        
+        This ensures we process:
+        - PDF documents, spreadsheets, text files
+        - Scanned documents (large images)
+        - Real photo attachments
+        
+        But NOT:
+        - Logos and signatures (small, inline)
+        - Email template graphics
+        - Social media icons
+        """
+        # Document types are ALWAYS proper attachments
+        document_extensions = {'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'zip', 'rar', 'txt', 'rtf'}
+        document_mimetypes = {
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'text/csv',
+            'application/zip',
+            'application/x-zip-compressed',
+            'application/x-rar-compressed',
+            'application/vnd.rar',
+            'text/plain',
+            'application/rtf'
+        }
+        
+        ext = filename.lower().split('.')[-1] if '.' in filename else ''
+        is_document = ext in document_extensions or content_type in document_mimetypes
+        
+        if is_document:
+            return True
+        
+        # For images: apply strict criteria
+        if content_type.startswith('image/'):
+            # Must have explicit attachment disposition
+            is_attachment_disposition = 'attachment' in disposition.lower()
+            
+            # Must NOT have CID (that makes it inline)
+            has_no_cid = not content_id
+            
+            # Size threshold: >50KB suggests document scan, not logo
+            # Logos/signatures are typically <20KB
+            MIN_SCAN_SIZE = 50 * 1024  # 50KB
+            is_large_enough = size > MIN_SCAN_SIZE
+            
+            # All three conditions must be met for images
+            if is_attachment_disposition and has_no_cid and is_large_enough:
+                return True
+            
+            # Special case: Large images (>200KB) are likely scans even without explicit disposition
+            LIKELY_SCAN_SIZE = 200 * 1024  # 200KB
+            if has_no_cid and size > LIKELY_SCAN_SIZE:
+                return True
+        
+        return False
+
     
     def send_email(
         self,

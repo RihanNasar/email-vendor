@@ -694,13 +694,67 @@ Then extract and summarize ALL relevant information including:
             print(f"[ATTACHMENT SERVICE] AI analysis error: {e}", flush=True)
             return None
     
+    def should_process_attachment(self, attachment: Dict[str, Any]) -> bool:
+        """
+        Final validation before AI processing.
+        Skip logos, signatures, QR codes, and branding images.
+        
+        This is a defensive check to catch any inline assets that might
+        slip through the SMTP extraction layer. Think like an email client.
+        
+        Returns:
+            True if attachment should be processed by AI, False to skip
+        """
+        filename = attachment.get('filename', '').lower()
+        content_type = attachment.get('content_type', '')
+        size = attachment.get('size', 0)
+        is_inline = attachment.get('is_inline', False)
+        content_id = attachment.get('content_id', '')
+        
+        # Skip if explicitly marked as inline or has Content-ID
+        # CID-based parts are for HTML rendering, not AI processing
+        if is_inline or content_id:
+            print(f"[ATTACHMENT SERVICE] Skipping inline CID asset: {filename}", flush=True)
+            return False
+        
+        # Skip small images (likely logos/signatures)
+        # Threshold: 50KB - logos are typically <20KB, scans are >100KB
+        MIN_IMAGE_SIZE = 50 * 1024  # 50KB
+        if content_type.startswith('image/') and size < MIN_IMAGE_SIZE:
+            print(f"[ATTACHMENT SERVICE] Skipping small image (likely logo): {filename} ({size} bytes)", flush=True)
+            return False
+        
+        # Skip common branding/signature filenames
+        branding_patterns = [
+            'logo', 'signature', 'banner', 'footer', 'header', 
+            'icon', 'brand', 'stamp', 'seal', 'watermark',
+            'social', 'facebook', 'linkedin', 'twitter', 'instagram',
+            'divider', 'spacer', 'bullet', 'arrow'
+        ]
+        if any(pattern in filename for pattern in branding_patterns):
+            print(f"[ATTACHMENT SERVICE] Skipping branding asset: {filename}", flush=True)
+            return False
+        
+        # Document types are always processed
+        if self.is_document_file(content_type, filename):
+            return True
+        
+        # Large images are likely document scans - process them
+        if content_type.startswith('image/') and size > MIN_IMAGE_SIZE:
+            return True
+        
+        return True
+    
     def process_multiple_attachments(
         self, 
         attachments: List[Dict[str, Any]], 
         context: str = "shipment request"
     ) -> Dict[str, Any]:
         """
-        Process multiple attachments and combine the results
+        Process multiple attachments and combine the results.
+        
+        IMPORTANT: This method filters out inline CID images (logos, signatures)
+        and only processes proper attachments that contain business data.
         
         Args:
             attachments: List of attachment dictionaries with 'data', 'filename', 'content_type'
@@ -711,8 +765,14 @@ Then extract and summarize ALL relevant information including:
         """
         results = []
         combined_data = {}
+        skipped_count = 0
         
         for attachment in attachments:
+            # Defensive check: Skip inline assets that shouldn't be processed
+            if not self.should_process_attachment(attachment):
+                skipped_count += 1
+                continue
+            
             if self.is_image_file(attachment['content_type'], attachment['filename']):
                 # Process images with GPT-4 Vision
                 result = self.process_image_attachment(
@@ -744,12 +804,17 @@ Then extract and summarize ALL relevant information including:
                 if result and result.get('success'):
                     results.append(result)
         
+        if skipped_count > 0:
+            print(f"[ATTACHMENT SERVICE] Skipped {skipped_count} inline/branding assets, processed {len(results)}", flush=True)
+        
         return {
             'individual_results': results,
             'combined_data': combined_data,
             'processed_count': len(results),
-            'total_count': len(attachments)
+            'total_count': len(attachments),
+            'skipped_count': skipped_count
         }
+
 
 
 # Global instance
