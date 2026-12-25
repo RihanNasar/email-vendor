@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCheck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit } from "@/api/hooks";
+import { keys, useAction, useCan } from "@/api/hooks";
 import { fmtDate, fmtNumber, plural } from "@/lib/format";
 import { CARGO_FIELD, MODE, QUOTE_STAGE } from "@/lib/labels";
 import { Button, buttonClass, Ref, Route, Tag, TRUST_TEXT, TrustBox, trustOf } from "@/ui";
@@ -27,7 +27,7 @@ function show(quote: Quote, field: string): string | null {
 }
 
 export function QuoteSection({ id, onEvidence }: { id: number; onEvidence: (text: string) => void }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("quotes");
   const queryKey = [...keys.quotes, "detail", id];
   const { data: quote, isError } = useQuery({ queryKey, queryFn: () => call(client.GET("/api/v1/quotes/{quote_id}", { params: { path: { quote_id: id } } })) });
   const confirm = useAction({

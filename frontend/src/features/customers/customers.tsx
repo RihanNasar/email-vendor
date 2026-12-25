@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Plus } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useCanEdit, useCompany } from "@/api/hooks";
+import { keys, useCan, useCompany } from "@/api/hooks";
 import { parseSort, SortHeader, sortParam, sortRows, useUrlFilters, type Sort } from "@/features/vendors/table-tools";
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtDateTime, fmtMoney, fmtPct, plural } from "@/lib/format";
@@ -27,7 +27,7 @@ const SORTS: [string, string][] = [["-revenue", "Most revenue"], ["-contact", "L
 export function Customers() {
   const [params, set] = useUrlFilters();
   const navigate = useNavigate();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const q = params.get("q") ?? "";
   const sort = parseSort(params.get("sort"), "-revenue");
   const query = { q: useDebounced(q.trim()) || undefined, limit: 500 };

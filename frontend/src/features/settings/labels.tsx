@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit, useLabels } from "@/api/hooks";
+import { keys, useAction, useCan, useLabels } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { Button, Checkbox, Confirm, Dialog, Empty, ErrorState, Field, IconButton, Input, Panel, SkeletonRows, Tag, Textarea } from "@/ui";
 import { Locked, Section, VIEW_ONLY } from "./parts";
@@ -10,7 +10,7 @@ type Label = S["LabelOut"];
 const COLORS = ["#2f6f8f", "#0b5f59", "#5b7f2b", "#a3541c", "#b03a5b", "#6d4aa8", "#3d5aa9", "#5f6b6a"];
 
 export function LabelSettings() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const labels = useLabels();
   const [editing, setEditing] = useState<Label | "new" | null>(null);
   const [removing, setRemoving] = useState<Label | null>(null);

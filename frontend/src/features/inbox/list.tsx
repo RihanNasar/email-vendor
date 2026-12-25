@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Inbox as InboxIcon, Loader2, PenLine, RefreshCw, SearchX, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { call, client } from "@/api/client";
-import { keys, useAction, useCanEdit, useMe, useRefresh } from "@/api/hooks";
+import { keys, useAction, useCan, useMe, useRefresh } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button, buttonClass, Empty, ErrorState, IconButton, SearchBox, Skeleton } from "@/ui";
@@ -37,7 +37,7 @@ interface ListProps extends ReturnType<typeof useFilters> {
 }
 
 export function ThreadList({ list, current, picked, onPick, bulk, onCompose, filters, set, search }: ListProps) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const [text, setText] = useState(filters.q);
   const settled = useDebounced(text.trim(), 250);
   const setRef = useRef(set);

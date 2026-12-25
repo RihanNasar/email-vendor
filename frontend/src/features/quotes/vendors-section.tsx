@@ -12,6 +12,7 @@ type Request = S["RateRequestOut"];
 const WAITING: Request["status"][] = ["queued", "sent", "viewed"];
 
 function detail(r: Request): string {
+  if (r.needs_approval) return "The email waits for your approval";
   switch (r.status) {
     case "queued": return "The mail is on its way";
     case "sent": return `Sent ${fmtAgo(r.sent_at)}, not opened yet`;
@@ -46,7 +47,7 @@ export function VendorsSection({ quote, editable }: { quote: Quote; editable: bo
                 </div>
                 <div className="order-last min-w-0 basis-full sm:order-none sm:basis-60">
                   <p className="flex items-center gap-2">
-                    <Tag tone={RATE_REQUEST[r.status].tone}>{RATE_REQUEST[r.status].label}</Tag>
+                    {r.needs_approval ? <Tag tone="flag">Not sent yet</Tag> : <Tag tone={RATE_REQUEST[r.status].tone}>{RATE_REQUEST[r.status].label}</Tag>}
                     {offer ? <span className="num text-sm font-medium">{fmtMoney(offer.total, offer.currency)}</span> : waiting && <Deadline at={r.respond_by} />}
                   </p>
                   <Tooltip content={r.sent_at ? `Sent ${fmtDateTime(r.sent_at)}${r.respond_by ? `. Asked to answer by ${fmtDateTime(r.respond_by)}` : ""}` : undefined}>

@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Mail } from "lucide-react";
 import { call, client } from "@/api/client";
-import { keys, useAction, useCanEdit } from "@/api/hooks";
+import { keys, useAction, useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, Drawer, Empty, ErrorState, Kbd, Skeleton } from "@/ui";
@@ -24,7 +24,7 @@ export function Inbox() {
   const id = Number(params.id) || null;
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const view = useFilters();
   const { search } = view;
   const list = useThreads(view.filters);

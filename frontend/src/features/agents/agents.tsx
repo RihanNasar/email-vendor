@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Hand } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useIsOwner } from "@/api/hooks";
+import { keys, useAction, useCan } from "@/api/hooks";
 import { useAgents } from "@/features/approvals/use-outbox";
 import { Confirm, ErrorState, PageBody, PageHeader, Panel, SkeletonRows } from "@/ui";
 import { Activity } from "./activity";
@@ -11,7 +11,7 @@ type Agent = S["AgentOut"];
 
 export function Agents() {
   const agents = useAgents();
-  const owner = useIsOwner();
+  const owner = useCan("manage");
   const [promoting, setPromoting] = useState<Agent | null>(null);
   const update = useAction({
     run: ({ agent, patch }: { agent: Agent; patch: S["AgentPatch"] }) => call(client.PATCH("/api/v1/agents/{key}", { params: { path: { key: agent.key } }, body: patch })),
@@ -40,7 +40,7 @@ export function Agents() {
               </ul>
             )}
           </div>
-          {!owner && <p className="mt-3 text-sm text-muted">Only an owner can change these settings.</p>}
+          {!owner && <p className="mt-3 text-sm text-muted">Only an owner or admin can change these settings.</p>}
         </div>
         <Panel title="What they did"><Activity /></Panel>
       </PageBody>

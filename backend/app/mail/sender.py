@@ -48,6 +48,19 @@ def overtaken(db: Session, item: OutboxItem) -> Optional[str]:
             return "We are no longer collecting rates for this quote"
     elif item.kind == "quote_followup" and (quote is None or quote.stage != "quoted"):
         return "The quote is no longer waiting for an answer"
+    elif item.kind == "rate_request":
+        request = db.get(RateRequest, item.rate_request_id) if item.rate_request_id else None
+        if quote is None or quote.stage not in ("new", "sourcing"):
+            return "We are no longer collecting rates for this quote"
+        if request and request.respond_by and request.respond_by <= utcnow():
+            return "The deadline in this email has passed"
+    elif item.kind == "quote":
+        if quote is None or quote.stage not in quotes.OPEN_STAGES or quote.sell_total is None:
+            return "The quote has moved on"
+        if quote.valid_until and quote.valid_until < utcnow().date():
+            return "The price in this email has expired"
+        if quotes.offer_changed_since_pricing(db, quote):
+            return "The vendor's offer changed after this was written"
     elif item.kind == "missing_info" and quote:
         if quote.stage not in ("new", "sourcing"):
             return "The quote has moved on"

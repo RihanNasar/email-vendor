@@ -5,8 +5,9 @@ import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Bot, Building2, ClipboardPaste, FileText, Inbox, Loader2, MessageCircleQuestion, Receipt, Settings, Ship, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { useAction, useMe } from "@/api/hooks";
+import { keys, useAction, useMe } from "@/api/hooks";
 import { useDebounced } from "@/lib/use-debounced";
+import { Button } from "@/ui";
 
 const ICON = { thread: Inbox, quote: FileText, shipment: Ship, partner: Truck, customer: Building2, invoice: Receipt };
 const item = "flex min-h-11 cursor-default select-none items-center gap-3 rounded-sm px-3 py-1.5 data-[selected=true]:bg-action-soft [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted";
@@ -68,6 +69,21 @@ function Palette({ close }: { close: () => void }) {
   );
 }
 
+/** What the assistant suggests. It cannot do any of it: pressing the button is the person's own act. */
+function Suggested({ actions, go }: { actions: S["AskAction"][]; go: (href: string) => void }) {
+  const act = useAction({
+    run: (body: S["AskAction"]) => call(client.POST("/api/v1/ask/act", { body })),
+    refresh: [keys.outbox, keys.quotes, keys.shipments],
+    success: (done) => done.text,
+    onDone: (done) => go(done.href),
+  });
+  return (
+    <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+      {actions.map((a) => <Button key={a.label} variant="flag" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left" loading={act.isPending && act.variables === a} disabled={act.isPending} onClick={() => act.mutate(a)}>{a.label}</Button>)}
+    </div>
+  );
+}
+
 function Answer({ question, data, go, back }: { question: string; data?: S["AskOut"]; go: (href: string) => void; back: () => void }) {
   return (
     <div className="p-5">
@@ -80,6 +96,7 @@ function Answer({ question, data, go, back }: { question: string; data?: S["AskO
               {data.sources.map((s) => <li key={s.href}><button type="button" onClick={() => go(s.href)} className="w-full truncate rounded-sm px-2 py-1.5 text-left hover:bg-action-soft"><span className="font-medium">{s.title}</span> <span className="text-sm text-muted">{s.detail}</span></button></li>)}
             </ul>
           )}
+          {data.actions && data.actions.length > 0 && <Suggested actions={data.actions} go={go} />}
           <button type="button" onClick={back} className="mt-4 text-sm font-medium text-action hover:underline">Ask something else</button>
         </>
       )}

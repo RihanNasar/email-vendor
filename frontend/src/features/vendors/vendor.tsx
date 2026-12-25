@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Mail, MapPin, MoreHorizontal, Pencil, Phone, Power, Star, StarOff, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit } from "@/api/hooks";
+import { keys, useAction, useCan } from "@/api/hooks";
 import { fmtDate, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
 import { Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
@@ -45,7 +45,7 @@ export function VendorPage() {
 }
 
 function Header({ vendor: v }: { vendor: Vendor }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const navigate = useNavigate();
   const [open, setOpen] = useState<"edit" | "delete" | null>(null);
   const patch = useAction({
@@ -133,7 +133,7 @@ function Aside({ vendor: v }: { vendor: Vendor }) {
 }
 
 function HubLink({ vendor: v }: { vendor: Vendor }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const [asking, setAsking] = useState(false);
   const reset = useAction({
     run: () => call(client.POST("/api/v1/partners/{partner_id}/reset-link", at(v.id))),
@@ -158,7 +158,7 @@ function HubLink({ vendor: v }: { vendor: Vendor }) {
 }
 
 function Notes({ vendor: v }: { vendor: Vendor }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const saved = v.notes ?? "";
   const [text, setText] = useState(saved);
   const save = useAction({ run: () => call(client.PATCH("/api/v1/partners/{partner_id}", { ...at(v.id), body: { notes: text.trim() || null } })), refresh: [keys.partners], success: "Notes saved", onDone: (r) => setText(r.notes ?? "") });

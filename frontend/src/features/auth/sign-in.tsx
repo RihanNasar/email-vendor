@@ -65,7 +65,7 @@ function Login({ onDone }: { onDone: (result: S["SessionOut"]) => void }) {
       </div>
       <Problem error={signIn.error} />
       <Button type="submit" variant="primary" size="lg" className="mt-5 w-full" loading={signIn.isPending}>Sign in</Button>
-      <p className="mt-4 text-sm text-muted">Forgot your password? A workspace owner can set a new one for you in Settings, Team.</p>
+      <p className="mt-4 text-sm text-muted">Forgot your password? An owner or admin of your company can set a new one for you in Settings, Team.</p>
     </form>
   );
 }

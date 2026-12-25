@@ -18,14 +18,27 @@ export const keys = {
   templates: ["templates"] as const,
   team: ["team"] as const,
   reports: ["reports"] as const,
+  clients: ["clients"] as const,
 };
 
 export const useMe = () =>
   useQuery({ queryKey: keys.me, queryFn: () => call(client.GET("/api/v1/me")), refetchInterval: 30_000 });
 
 export const useCompany = () => useMe().data?.company;
-export const useCanEdit = () => useMe().data?.user.role !== "viewer";
-export const useIsOwner = () => useMe().data?.user.role === "owner";
+/** May this person change things here? Everyone may look at everything. The server checks again. */
+export const useCan = (permission: S["RoleOut"]["permissions"][number]) => useMe().data?.permissions.includes(permission) ?? false;
+
+const MONEY_MAIL: Partial<Record<S["OutboxOut"]["kind"], S["RoleOut"]["permissions"][number]>> = {
+  quote: "quotes", rate_request: "quotes", rate_reminder: "quotes", quote_followup: "quotes", outcome_notice: "quotes", invoice_dispute: "invoices",
+};
+/** Mail about prices or invoices needs the right for those as well. The same list as MAIL_KIND_NEEDS on the server. */
+export function useMayDecide() {
+  const can = useMe().data?.permissions;
+  return (item?: Pick<S["OutboxOut"], "kind">) => Boolean(item && can?.includes("mail") && can.includes(MONEY_MAIL[item.kind] ?? "mail"));
+}
+
+export const useRoles = () =>
+  useQuery({ queryKey: ["roles"], queryFn: () => call(client.GET("/api/v1/roles")), staleTime: Infinity });
 
 export const useTeam = () =>
   useQuery({ queryKey: keys.team, queryFn: () => call(client.GET("/api/v1/team")), staleTime: 300_000 });

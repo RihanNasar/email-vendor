@@ -8,6 +8,7 @@ import random
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core import tenancy
@@ -657,8 +658,30 @@ def build(db: Session) -> None:
     demo.desk()
     db.flush()
     here = tenancy.required(db)
+    _let_the_agents_work(demo)
     _second_client(db, demo.owner, demo.partners)
     tenancy.use(db, here)
+
+
+def _let_the_agents_work(demo: _Demo) -> None:
+    """The real agents on the demo data, so Approvals shows what they would really write."""
+    from app.automation import quoting
+
+    db, soon = demo.db, demo.today + timedelta(days=9)
+    # A complete request that nobody has touched: the rate buyer picks vendors.
+    demo.quote(
+        demo.customers["Orchid"], LANES[4], days=0.1, stage="new", ready_on=soon, due_at=demo.now + timedelta(hours=6)
+    )
+    # All offers are in: the price builder writes the quote.
+    quote = demo.quote(demo.customers["Bluepeak"], LANES[2], days=0.9, stage="sourcing", ready_on=soon, commodity="Lab instruments",
+                       due_at=demo.now + timedelta(hours=4))  # fmt: skip
+    for name, freight, transit in (("Skybridge", 1310, 2), ("Eastwind", 1240, 5)):
+        request = demo.ask(quote, demo.partners[name], days=0.8, status="answered", answered_after=6)
+        demo.offer(request, [("Air freight", freight), ("Terminal handling", 145)], transit_days=transit)
+    db.execute(update(Quote).values(updated_at=utcnow() - timedelta(hours=1)))
+    db.expire_all()
+    quoting.rate_buyer(db)
+    quoting.price_builder(db)
 
 
 def _second_client(db: Session, owner: User, partners: dict[str, Partner]) -> None:
@@ -679,7 +702,34 @@ def _second_client(db: Session, owner: User, partners: dict[str, Partner]) -> No
     # The same vendors as the first company, but its own records of them.
     for company, contact, email, kind in copy:
         db.add(Partner(company=company, contact_name=contact, email=email, kind=kind))
+    # A dealer buys and sells goods, so its quotes are about items instead of lanes.
+    for company, email in (
+        ("Toyo Parts Supply", "sales@toyoparts.example"),
+        ("Gulf Tyre House", "orders@gulftyre.example"),
+    ):
+        db.add(Partner(company=company, email=email, kind="supplier", rating=4))
+    buyer = Customer(name="Al Waha Rentals", contact_name="Hamad Nasser", email="fleet@alwaha.example")
+    db.add(buyer)
+    items = [
+        {"description": "Brake pad set, front", "quantity": 40, "unit": "sets"},
+        {"description": "All-terrain tyre 265/65 R17", "quantity": 24, "unit": "pcs"},
+    ]
+    quote = Quote(
+        ref=next_ref(db, "Q"),
+        kind="supply",
+        stage="new",
+        customer=buyer,
+        contact_name=buyer.contact_name,
+        contact_email=buyer.email,
+        items=items,
+        destination="Dubai",
+        destination_country="United Arab Emirates",
+        created_at=utcnow() - timedelta(hours=2),
+        due_at=utcnow() + timedelta(hours=5),
+    )
+    db.add(quote)
     db.flush()
+    record(db, "quote", quote.id, "created", f"Created {quote.ref}", SYSTEM)
 
 
 __all__ = ["LOGIN", "PASSWORD", "build"]

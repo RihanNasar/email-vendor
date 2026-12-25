@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { buttonClass, Empty, ErrorState, PageBody, Skeleton } from "@/ui";
 import { isClosed, type Offer, type Quote, useQuote } from "./hooks";
 import type { Section } from "./next-step";
@@ -27,7 +27,7 @@ export function QuotePage() {
 
 /** Everything about one request, top to bottom in the order the work happens. */
 function Workspace({ quote }: { quote: Quote }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("quotes");
   const editable = canEdit && !isClosed(quote);
   const [chosen, setChosen] = useState<number | null>(quote.selected_offer_id);
   const [building, setBuilding] = useState(false);

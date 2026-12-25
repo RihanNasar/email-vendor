@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FilePlus2, Link2, Mail, Phone } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useCanEdit, useCompany } from "@/api/hooks";
+import { keys, useCan, useCompany } from "@/api/hooks";
 import { fmtDate, fmtHours, fmtMoney, fmtPct, plural } from "@/lib/format";
 import { DOC_TYPE, PARTNER_KIND, SHIPMENT_STATUS } from "@/lib/labels";
 import { Button, CopyButton, ContainerNo, History, MilestoneRail, Ref, Route, Skeleton, Tag } from "@/ui";
@@ -30,7 +30,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 export function ContextPanel({ thread, onEvidence, onStartQuote, startingQuote, onLink }: { thread: Thread; onEvidence: (text: string) => void; onStartQuote: () => void; startingQuote: boolean; onLink: () => void }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const suggestsQuote = ["quote_request", "customs"].includes(thread.category);
   return (
     <>

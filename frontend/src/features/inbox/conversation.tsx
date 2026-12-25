@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type Ref as RefProp } from "react";
 import { Bot, ChevronsUpDown, ShieldAlert, StickyNote } from "lucide-react";
 import type { S } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { fmtAgo, plural } from "@/lib/format";
 import { Tooltip } from "@/ui";
 import { Composer, type ComposerHandle } from "./composer";
@@ -23,7 +23,7 @@ export function messageWith(thread: Thread, evidence: string): number | null {
 
 /** Key by thread id: which messages are unfolded and where it is scrolled belong to one conversation. */
 export function Conversation({ thread, evidence, composer, ...header }: HeaderProps & { evidence: Evidence | null; composer: RefProp<ComposerHandle> }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const pane = useRef<HTMLDivElement>(null);
   const newest = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);

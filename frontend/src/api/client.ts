@@ -6,11 +6,31 @@ export type S = components["schemas"];
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "fp-token";
+const BACK_KEY = "fp-token-back";
 
 export const session = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  clear: () => { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(BACK_KEY); },
+  /** Work in another company. The page loads again, so nothing of the last one stays on screen or in memory. */
+  enter: (token: string) => {
+    session.set(token);
+    window.location.assign("/");
+  },
+  /** Look into a client's workspace, and remember the way back. */
+  visit: (token: string) => {
+    localStorage.setItem(BACK_KEY, session.get() ?? "");
+    session.enter(token);
+  },
+  /** Back from a visit. False if this was not one. */
+  leave: () => {
+    const back = localStorage.getItem(BACK_KEY);
+    localStorage.removeItem(BACK_KEY);
+    if (!back) return false;
+    session.set(back);
+    window.location.assign("/clients");
+    return true;
+  },
 };
 
 export class ApiError extends Error {
@@ -39,7 +59,9 @@ const auth: Middleware = {
     return request;
   },
   async onResponse({ request, response }) {
-    if (response.status === 401 && session.get() && !request.url.includes("/auth/") && !request.url.includes("/public/")) {
+    // Only if it was this session that was refused: a slow answer to an old one must not end a new one.
+    if (response.status === 401 && request.headers.get("Authorization") === `Bearer ${session.get()}` && !request.url.includes("/auth/") && !request.url.includes("/public/")) {
+      if (session.leave()) return;
       session.clear();
       window.dispatchEvent(new Event("fp-signed-out"));
     }

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCheck, CircleCheckBig, Inbox } from "lucide-react";
 import { call, client } from "@/api/client";
-import { keys, useCanEdit } from "@/api/hooks";
+import { keys, useCan, useMayDecide } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -18,7 +18,7 @@ export function Approvals() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.value === params.get("tab")) ?? TABS[0];
   const id = Number(params.get("id")) || null;
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const author = useAuthorName();
   const list = useOutboxTab(tab);
   const [editing, setEditing] = useState<number | null>(null);
@@ -59,7 +59,8 @@ export function Approvals() {
     },
   });
   const step = (by: 1 | -1) => { const next = flat[place + by]; if (next) { setEditing(null); go({ id: next.id }); } };
-  const waiting = canEdit && selected?.status === "pending" && editing == null && !actions.busy;
+  const mayDecide = useMayDecide();
+  const waiting = mayDecide(selected) && selected?.status === "pending" && editing == null && !actions.busy;
   useShortcuts({
     j: () => step(1),
     k: () => step(-1),
@@ -74,7 +75,7 @@ export function Approvals() {
         <header className="shrink-0 border-b border-line">
           <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3">
             <h1 className="text-2xl">Approvals</h1>
-            {canEdit && tab.value === "waiting" && flat.length > 1 && <Button size="sm" className="h-8" icon={<CheckCheck className="size-4" />} onClick={() => setReviewing(flat)}>Approve several</Button>}
+            {canEdit && tab.value === "waiting" && flat.filter(mayDecide).length > 1 && <Button size="sm" className="h-8" icon={<CheckCheck className="size-4" />} onClick={() => setReviewing(flat.filter(mayDecide))}>Approve several</Button>}
           </div>
           <div role="group" aria-label="Show" className="scroll-thin flex overflow-x-auto px-2">
             {TABS.map((t) => (
@@ -89,7 +90,7 @@ export function Approvals() {
           {list.isPending ? <ListLoading />
             : list.error ? <ErrorState error={list.error} retry={list.refetch} />
             : !flat.length ? <Empty className="lg:hidden" icon={tab.value === "waiting" ? <CircleCheckBig /> : <Inbox />} title={tab.empty}>{tab.hint}</Empty>
-            : <DraftList groups={groups} selected={selected?.id} opened={id} onOpen={(next) => { setEditing(null); go({ id: next }); }} onReview={canEdit ? setReviewing : undefined} />}
+            : <DraftList groups={groups} selected={selected?.id} opened={id} onOpen={(next) => { setEditing(null); go({ id: next }); }} onReview={canEdit ? (items) => setReviewing(items.filter(mayDecide)) : undefined} />}
         </div>
       </section>
       <section aria-label="Draft" className={cn("min-w-0 flex-1 bg-ground lg:block", !id && "hidden")}>

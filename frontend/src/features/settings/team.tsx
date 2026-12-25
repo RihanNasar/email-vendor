@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { KeyRound, MoreHorizontal, Plus, Power, RefreshCw } from "lucide-react";
 import { ApiError, call, client, type S } from "@/api/client";
-import { keys, useAction, useIsOwner, useMe, useTeam } from "@/api/hooks";
+import { keys, useAction, useCan, useMe, useRoles, useTeam } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { fmtAgo } from "@/lib/format";
 import { Avatar, Button, Confirm, CopyButton, Dialog, ErrorState, Field, IconButton, Input, Menu, MenuItem, Panel, Select, SkeletonRows, Tag } from "@/ui";
@@ -9,15 +9,16 @@ import { Locked, OWNER_ONLY, Section, temporaryPassword } from "./parts";
 
 type User = S["UserOut"];
 type Role = User["role"];
-const ROLES: Record<Role, { label: string; can: string }> = {
-  owner: { label: "Owner", can: "Everything, including this team, the mailbox, company settings and what agents may do." },
-  operator: { label: "Operator", can: "Daily work: reply, quote, send, book and approve. Cannot change the team, mailbox or company settings." },
-  viewer: { label: "Viewer", can: "Looks at everything and changes nothing. Right for accounts or management." },
-};
-const RoleOptions = () => (Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r].label}</option>);
+
+/** Only an owner may hand out or take away ownership. */
+function RoleOptions() {
+  const mine = useMe().data?.user.role;
+  return (useRoles().data ?? []).filter((r) => r.key !== "owner" || mine === "owner").map((r) => <option key={r.key} value={r.key}>{r.label}</option>);
+}
 
 export function TeamSettings() {
-  const owner = useIsOwner();
+  const owner = useCan("manage");
+  const roles = useRoles().data ?? [];
   const team = useTeam();
   const [adding, setAdding] = useState(false);
   return (
@@ -29,20 +30,23 @@ export function TeamSettings() {
       </Panel>
       <h3 className="mt-6 text-lg">What each role can do</h3>
       <dl className="mt-1 divide-y divide-line">
-        {Object.values(ROLES).map((r) => <div key={r.label} className="flex gap-4 py-2"><dt className="w-20 shrink-0 font-medium">{r.label}</dt><dd className="text-muted">{r.can}</dd></div>)}
+        {roles.map((r) => <div key={r.key} className="flex gap-4 py-2"><dt className="w-28 shrink-0 font-medium">{r.label}</dt><dd className="text-muted">{r.description}</dd></div>)}
       </dl>
       {adding && <AddMember onClose={() => setAdding(false)} />}
     </Section>
   );
 }
 
-function Member({ user: u, owner }: { user: User; owner: boolean }) {
+function Member({ user: u, owner: manage }: { user: User; owner: boolean }) {
   const me = useMe().data?.user;
+  const label = (role: Role) => roles?.find((r) => r.key === role)?.label ?? role;
+  const roles = useRoles().data;
+  const owner = manage && (u.role !== "owner" || me?.role === "owner");
   const [open, setOpen] = useState<"reset" | "deactivate" | null>(null);
   const patch = useAction({
     run: (body: S["UserPatch"]) => call(client.PATCH("/api/v1/team/{user_id}", { params: { path: { user_id: u.id } }, body })),
     refresh: [keys.team],
-    success: (_, body) => (body.role ? `${u.name} is now ${body.role === "operator" ? "an operator" : body.role === "owner" ? "an owner" : "a viewer"}` : body.active ? `${u.name} can sign in again` : `${u.name} can no longer sign in`),
+    success: (_, body) => (body.role ? `${u.name}'s role is now ${label(body.role)}` : body.active ? `${u.name} can sign in again` : `${u.name} can no longer sign in`),
     onDone: () => setOpen(null),
   });
   const self = me?.id === u.id;
@@ -57,7 +61,7 @@ function Member({ user: u, owner }: { user: User; owner: boolean }) {
       </span>
       <span className="text-sm text-muted sm:w-36">{!u.active ? <Tag tone="over">Deactivated</Tag> : u.must_change_password ? "Has a temporary password" : u.last_seen_at ? `Seen ${fmtAgo(u.last_seen_at)}` : "Never signed in"}</span>
       <span className="ml-auto flex items-center gap-1 sm:w-[172px]">
-        {owner && !self && u.active ? <Select className="w-32" aria-label={`Role for ${u.name}`} value={u.role} disabled={patch.isPending} onChange={(e) => patch.mutate({ role: e.target.value as Role })}><RoleOptions /></Select> : <span className="px-2.5 sm:w-32">{ROLES[u.role].label}</span>}
+        {owner && !self && u.active ? <Select className="w-32" aria-label={`Role for ${u.name}`} value={u.role} disabled={patch.isPending} onChange={(e) => patch.mutate({ role: e.target.value as Role })}><RoleOptions /></Select> : <span className="px-2.5 sm:w-32">{label(u.role)}</span>}
         {owner && !self && (
           <Menu trigger={<IconButton label={`More for ${u.name}`}><MoreHorizontal /></IconButton>}>
             <MenuItem icon={<KeyRound />} disabled={!u.active} onSelect={() => setOpen("reset")}>Reset password</MenuItem>
@@ -73,7 +77,7 @@ function Member({ user: u, owner }: { user: User; owner: boolean }) {
   );
 }
 
-function PasswordField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {
+export function PasswordField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {
   return (
     <div className="flex items-start gap-2">
       <Field className="flex-1" label="Temporary password" error={error} hint="They must choose their own the first time they sign in"><Input className="font-ref" autoComplete="off" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} /></Field>
@@ -83,7 +87,7 @@ function PasswordField({ value, onChange, error }: { value: string; onChange: (v
 }
 
 /** Shown once, because the password cannot be read again afterwards. */
-function HandOver({ name, login, password, onClose }: { name: string; login: string; password: string; onClose: () => void }) {
+export function HandOver({ name, login, password, onClose }: { name: string; login: string; password: string; onClose: () => void }) {
   return (
     <div className="space-y-4">
       <p>Give {name} these details yourself. We do not email them, and the password is not shown again.</p>
@@ -96,6 +100,15 @@ function HandOver({ name, login, password, onClose }: { name: string; login: str
         <CopyButton text={`${window.location.origin}\nEmail: ${login}\nTemporary password: ${password}`}>Copy all</CopyButton>
         <Button variant="primary" onClick={onClose}>Done</Button>
       </div>
+    </div>
+  );
+}
+
+export function Existing({ name, onClose }: { name: string; onClose: () => void }) {
+  return (
+    <div className="space-y-4">
+      <p>{name} already has a login here for another company, so they keep the password they have. This company now shows in the menu under their name, where they can switch.</p>
+      <div className="flex justify-end"><Button variant="primary" onClick={onClose}>Done</Button></div>
     </div>
   );
 }
@@ -115,6 +128,7 @@ function ResetPassword({ user, onClose }: { user: User; onClose: () => void }) {
 function AddMember({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState(() => ({ name: "", login: "", role: "operator" as Role, password: temporaryPassword() }));
   const [tried, setTried] = useState(false);
+  const roles = useRoles().data;
   const add = useAction({ run: () => call(client.POST("/api/v1/team", { body: { ...form, name: form.name.trim(), login: form.login.trim() } })), refresh: [keys.team] });
   const set = (patch: Partial<typeof form>) => { if (add.error) add.reset(); setForm((f) => ({ ...f, ...patch })); };
   const errors = {
@@ -126,11 +140,11 @@ function AddMember({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="sm" title={add.data ? `${add.data.name} is on the team` : "Add someone"}
       footer={!add.data && <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" form="add-member" variant="primary" loading={add.isPending}>Add to team</Button></>}>
-      {add.data ? <HandOver name={add.data.name} login={add.data.login} password={form.password} onClose={onClose} /> : (
+      {add.data?.existing_login ? <Existing name={add.data.name} onClose={onClose} /> : add.data ? <HandOver name={add.data.name} login={add.data.login} password={form.password} onClose={onClose} /> : (
         <form id="add-member" noValidate onSubmit={submit} className="space-y-4">
           <Field label="Name" error={tried ? errors.name : undefined}><Input autoFocus autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
           <Field label="Email" error={tried ? errors.login : undefined}><Input type="email" autoComplete="off" value={form.login} onChange={(e) => set({ login: e.target.value })} /></Field>
-          <Field label="Role" hint={ROLES[form.role].can}><Select value={form.role} onChange={(e) => set({ role: e.target.value as Role })}><RoleOptions /></Select></Field>
+          <Field label="Role" hint={roles?.find((r) => r.key === form.role)?.description}><Select value={form.role} onChange={(e) => set({ role: e.target.value as Role })}><RoleOptions /></Select></Field>
           <PasswordField value={form.password} onChange={(password) => set({ password })} error={tried ? errors.password : undefined} />
         </form>
       )}

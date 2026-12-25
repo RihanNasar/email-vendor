@@ -1,7 +1,7 @@
 /** Mail that belongs to a conversation but has not left yet: drafts waiting for a person, and mail on its way. */
 import { useState } from "react";
 import { AlertTriangle, Bot, PenLine, Send, Undo2, X } from "lucide-react";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { OUTBOX_KIND } from "@/lib/labels";
 import { Button, FileChip } from "@/ui";
@@ -15,7 +15,7 @@ export function QueueCard({ item }: { item: Item }) {
 }
 
 function OnItsWay({ item }: { item: Item }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const { undo } = useOutboxActions();
   const left = useCountdown(item.status === "scheduled" ? item.send_at : null);
   return (
@@ -33,7 +33,7 @@ function OnItsWay({ item }: { item: Item }) {
 }
 
 function Draft({ item }: { item: Item }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const author = useAuthorName();
   const [editing, setEditing] = useState(false);
   const { approve, dismiss, save, saveAndSend, busy } = useOutboxActions();

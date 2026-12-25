@@ -27,6 +27,7 @@ const VendorPage = page(() => import("@/features/vendors/vendor"), "VendorPage")
 const Customers = page(() => import("@/features/customers/customers"), "Customers");
 const CustomerPage = page(() => import("@/features/customers/customer"), "CustomerPage");
 const Reports = page(() => import("@/features/reports/reports"), "Reports");
+const Clients = page(() => import("@/features/clients/clients"), "Clients");
 const SettingsPage = page(() => import("@/features/settings/settings"), "SettingsPage");
 const RatePortal = page(() => import("@/features/portal/rate"), "RatePortal");
 const HubPortal = page(() => import("@/features/portal/hub"), "HubPortal");
@@ -88,6 +89,7 @@ export function App() {
                   <Route path="customers" element={<Customers />} />
                   <Route path="customers/:id" element={<CustomerPage />} />
                   <Route path="reports" element={<Reports />} />
+                  <Route path="clients" element={<Clients />} />
                   <Route path="settings/:section?" element={<SettingsPage />} />
                   {/* v1 addresses people may have bookmarked */}
                   <Route path="emails" element={<Navigate to="/inbox" replace />} />

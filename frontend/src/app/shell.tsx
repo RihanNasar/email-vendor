@@ -2,11 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, Building2, CheckSquare, FileText, Inbox, LayoutList, LogOut, Menu as MenuIcon, Monitor, Moon, Receipt, Search,
-  Settings, Ship, Sun, Truck, type LucideIcon,
+  Settings, Ship, Sun, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { call, client, session } from "@/api/client";
-import { keys, useMe } from "@/api/hooks";
+import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { setTheme, useTheme } from "@/lib/theme";
@@ -33,6 +33,8 @@ const FOOT: Item[] = [
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
+
+const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -74,6 +76,7 @@ function AccountMenu({ compact }: { compact?: boolean }) {
   const me = useMe().data;
   const theme = useTheme();
   const navigate = useNavigate();
+  const change = useAction({ run: (workspace_id: number) => call(client.POST("/api/v1/auth/switch", { body: { workspace_id } })), onDone: (r) => session.enter(r.token) });
   if (!me) return null;
   return (
     <Menu align="start" trigger={
@@ -81,10 +84,17 @@ function AccountMenu({ compact }: { compact?: boolean }) {
         <Avatar name={me.user.name} size={28} className="bg-hull-ink text-hull" />
         <span className={cn("min-w-0 flex-1", compact && "lg:sr-only xl:not-sr-only")}>
           <span className="block truncate text-sm font-medium">{me.user.name}</span>
-          <span className="block truncate text-xs text-hull-muted">{me.company.company_name || me.user.login}</span>
+          <span className="block truncate text-xs text-hull-muted">{me.workspace.name}</span>
         </span>
       </button>
     }>
+      {!me.support && me.workspaces.length > 1 && (
+        <>
+          <MenuLabel>Work for</MenuLabel>
+          {me.workspaces.map((w) => <MenuItem key={w.id} icon={<Building2 />} checked={w.id === me.workspace.id} onSelect={() => { if (w.id !== me.workspace.id) change.mutate(w.id); }}>{w.name}</MenuItem>)}
+          <MenuSeparator />
+        </>
+      )}
       <MenuLabel>Appearance</MenuLabel>
       <MenuItem icon={<Monitor />} checked={theme === "system"} onSelect={() => setTheme("system")}>Match my device</MenuItem>
       <MenuItem icon={<Sun />} checked={theme === "light"} onSelect={() => setTheme("light")}>Light</MenuItem>
@@ -123,6 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // An open conversation on a phone needs the whole screen.
   const immersive = /^\/inbox\/\d+/.test(location.pathname);
+  const foot = me?.platform_admin && !me.support ? [CLIENTS, ...FOOT] : FOOT;
   const tabs = [MAIN[0], MAIN[1], MAIN[2], MAIN[3]];
 
   return (
@@ -141,13 +152,19 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav aria-label="Main" className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="space-y-0.5">{MAIN.map((i) => <NavItem key={i.to} item={i} compact count={i.badge && badges[i.badge]} />)}</div>
           <div className="mt-4 space-y-0.5 border-t border-hull-ink/15 pt-4">{RECORDS.map((i) => <NavItem key={i.to} item={i} compact />)}</div>
-          <div className="mt-auto space-y-0.5 pt-4">{FOOT.map((i) => <NavItem key={i.to} item={i} compact />)}</div>
+          <div className="mt-auto space-y-0.5 pt-4">{foot.map((i) => <NavItem key={i.to} item={i} compact />)}</div>
         </nav>
         <div className="mt-2 border-t border-hull-ink/15 pt-2"><AccountMenu compact /></div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {me && !me.mailbox_connected && me.has_data && me.user.role === "owner" && (
+        {me?.support && (
+          <div role="status" className="flex min-h-10 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-flag px-4 py-1.5 text-sm font-medium text-flag-ink">
+            <span>You are looking into {me.workspace.name}. View only, and they can see that you did.</span>
+            <button type="button" className="rounded-sm underline underline-offset-2 hover:no-underline" onClick={() => session.leave()}>Leave</button>
+          </div>
+        )}
+        {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
           <NavLink to="/settings/mailbox" className="flex min-h-9 items-center justify-center gap-2 bg-flag px-4 py-1.5 text-center text-sm font-medium text-flag-ink hover:brightness-95">
             No mailbox is connected, so mail is not coming in or going out. Connect one
           </NavLink>
@@ -169,7 +186,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Drawer open={more} onOpenChange={setMore} title="More">
         <div className="corrugated -m-5 flex min-h-full flex-col gap-1 p-4 [&_a]:h-12 [&_a]:text-md">
           <button type="button" onClick={() => { setMore(false); setPalette(true); }} className="mb-2 flex h-12 items-center gap-3 rounded border border-hull-ink/20 px-3 text-hull-ink"><Search className="size-5" aria-hidden />Search or ask</button>
-          {[MAIN[4], MAIN[5], ...RECORDS, ...FOOT].map((i) => <NavItem key={i.to} item={i} onClick={() => setMore(false)} />)}
+          {[MAIN[4], MAIN[5], ...RECORDS, ...foot].map((i) => <NavItem key={i.to} item={i} onClick={() => setMore(false)} />)}
           <div className="mt-auto pt-6"><AccountMenu /></div>
         </div>
       </Drawer>

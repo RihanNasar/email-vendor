@@ -406,6 +406,11 @@ def _lane_wins(db: Session, quote: Quote) -> dict[int, int]:
 
 
 def suggest(db: Session, quote: Quote, already_asked: set[int]) -> list[s.PartnerSuggestion]:
+    return [suggestion for _, suggestion in rank(db, quote, already_asked)]
+
+
+def rank(db: Session, quote: Quote, already_asked: set[int]) -> list[tuple[float, s.PartnerSuggestion]]:
+    """Best first, with the points: about 25 for the right kind of vendor, 20 for the mode and up to 40 for the lane."""
     wins = _lane_wins(db, quote)
     ranked: list[tuple[float, Partner, list[str]]] = []
     for partner in db.scalars(select(Partner).where(Partner.active.is_(True)).order_by(Partner.company, Partner.id)):
@@ -461,7 +466,7 @@ def suggest(db: Session, quote: Quote, already_asked: set[int]) -> list[s.Partne
             )
         )
     result.sort(key=lambda r: (r[1].blocked_reason is not None, -r[0]))
-    return [suggestion for _, suggestion in result]
+    return result
 
 
 # --- CSV import --------------------------------------------------------------------------

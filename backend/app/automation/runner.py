@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.automation import config as agent_config
+from app.automation import quoting
 from app.core.db import utcnow
 from app.domain import outbox
 from app.domain.events import Actor, record
@@ -258,6 +259,8 @@ def invoice_auditor(db: Session) -> None:
 
 
 JOBS: dict[str, Callable[[Session], None]] = {
+    "rate_buyer": quoting.rate_buyer,
+    "price_builder": quoting.price_builder,
     "rate_chaser": rate_chaser,
     "document_chaser": document_chaser,
     "quote_followup": quote_followup,

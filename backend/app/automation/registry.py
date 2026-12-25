@@ -40,6 +40,26 @@ AGENTS: dict[str, AgentSpec] = {
             "ask",
         ),
         AgentSpec(
+            "rate_buyer",
+            "Rate buyer",
+            "When a request is complete, picks the vendors that fit the lane and writes each of them a rate request. "
+            "You see why it chose them.",
+            "ask",
+            ("off", "ask"),
+            options={"max_vendors": 4},
+            option_labels={"max_vendors": "Vendors to ask per request"},
+        ),
+        AgentSpec(
+            "price_builder",
+            "Price builder",
+            "When the offers are in, compares them, adds your usual markup and writes the quote for the customer. "
+            "It starts again if a better offer comes in before you send it.",
+            "ask",
+            ("off", "ask"),
+            options={"enough_offers": 3},
+            option_labels={"enough_offers": "Offers to wait for, unless everyone has answered"},
+        ),
+        AgentSpec(
             "rate_chaser",
             "Rate chaser",
             "Reminds vendors who have not answered a rate request. Stops as soon as they reply.",

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Plus, Receipt } from "lucide-react";
 import type { S } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { daysUntil, fmtDate, fmtMoney, plural } from "@/lib/format";
 import { INVOICE_STATUS } from "@/lib/labels";
@@ -34,7 +34,7 @@ export function Invoices() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("invoices");
   const filter = FILTERS.find((f) => f.value === params.get("show"))?.value ?? "check";
   const q = params.get("q") ?? "";
   const [typed, setTyped] = useState(q);

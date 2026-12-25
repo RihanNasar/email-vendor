@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FileUp, Plus, Star, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit } from "@/api/hooks";
+import { keys, useAction, useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { fmtHours, fmtPct, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
@@ -34,7 +34,7 @@ const SORTS: [string, string][] = [["company", "Name"], ["-score", "Best score"]
 export function Vendors() {
   const [params, set] = useUrlFilters();
   const navigate = useNavigate();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const q = params.get("q") ?? "";
   const kind = (params.get("kind") as Kind | null) ?? undefined;
   const show = params.get("show") === "inactive" ? "inactive" : "active";

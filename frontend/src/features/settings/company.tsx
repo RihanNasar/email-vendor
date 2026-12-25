@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, client, type S } from "@/api/client";
-import { useAction, useIsOwner } from "@/api/hooks";
+import { useAction, useCan } from "@/api/hooks";
 import { CURRENCIES } from "@/lib/labels";
 import { ErrorState, Input, Panel, Select, SkeletonRows } from "@/ui";
 import { fromRates, rateErrors, Rates, rebase, toRates, type RateRow } from "./rates";
@@ -48,7 +48,7 @@ export function CompanySettings() {
 }
 
 function CompanyForm({ saved }: { saved: Company }) {
-  const owner = useIsOwner();
+  const owner = useCan("manage");
   const [start, setStart] = useState(() => toDraft(saved));
   const [draft, setDraft] = useState(start);
   const [tried, setTried] = useState(false);

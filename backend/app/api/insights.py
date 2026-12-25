@@ -5,7 +5,7 @@ from app.core.db import get_db
 from app.core.security import current_user
 from app.domain import schemas as s
 from app.domain.models import User
-from app.services import assistant, insights
+from app.services import actions, assistant, insights
 
 router = APIRouter()
 
@@ -38,3 +38,11 @@ def ask(body: s.AskIn, db: Session = Depends(get_db), user: User = Depends(curre
     answer = assistant.ask(db, body.question)
     db.commit()  # the record of what the AI call cost
     return answer
+
+
+@router.post("/ask/act", response_model=s.ActionDone)
+def act(body: s.AskAction, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """A person pressed the button for something the assistant suggested."""
+    done = actions.carry_out(db, body, user)
+    db.commit()
+    return done

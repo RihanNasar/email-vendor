@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus, TextQuote, Trash2 } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit, useTemplates } from "@/api/hooks";
+import { keys, useAction, useCan, useTemplates } from "@/api/hooks";
 import { Button, Confirm, Dialog, Empty, ErrorState, Field, IconButton, Input, Panel, SkeletonRows, Textarea } from "@/ui";
 import { Locked, Section, VIEW_ONLY } from "./parts";
 
 type Template = S["TemplateOut"];
 
 export function TemplateSettings() {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const templates = useTemplates();
   const [editing, setEditing] = useState<Template | "new" | null>(null);
   const [removing, setRemoving] = useState<Template | null>(null);

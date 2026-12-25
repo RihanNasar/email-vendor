@@ -12,6 +12,8 @@ export interface NextStep {
   section: Section;
   /** What the button that takes you there says. */
   action: string;
+  /** Where the button leads, when that is not a part of the quote. */
+  to?: string;
 }
 
 type Known = S["QuoteRow"] & Partial<Pick<S["QuoteOut"], "field_meta" | "offers" | "rate_requests" | "viewed_at" | "shipment_id">>;
@@ -45,7 +47,15 @@ export function nextStep(quote: Known, now = Date.now()): NextStep {
 
   const review = quote.offers?.filter((o) => o.needs_review).length ?? quote.offers_to_check;
   if (review) return { kind: "act", section: "offers", text: `Check ${plural(review, "offer")} read from email`, action: review === 1 ? "Check the offer" : "Check the offers" };
+  const written = (kind: S["QuoteDraft"]["kind"]) => quote.drafts.filter((d) => d.kind === kind);
+  const price = written("quote")[0];
+  if (price && quote.sell_total != null)
+    return { kind: "act", section: "price", text: `The quote for ${fmtMoney(quote.sell_total, quote.sell_currency)} is written. Approve it to send`, action: "Read and approve", to: `/approvals?id=${price.id}` };
   if (quote.sell_total != null) return { kind: "act", section: "price", text: `Priced at ${fmtMoney(quote.sell_total, quote.sell_currency)}, not sent yet`, action: "Send to customer" };
+
+  const requests = written("rate_request");
+  if (requests.length && !quote.offer_count)
+    return { kind: "act", section: "vendors", text: `${plural(requests.length, "rate request")} written. Approve to send`, action: "Read and approve", to: `/approvals?id=${requests[0].id}` };
 
   if (!quote.asked_count && !quote.offer_count) {
     if (quote.missing.length)

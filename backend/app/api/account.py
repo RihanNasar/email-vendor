@@ -185,18 +185,19 @@ def list_team(user: User = Depends(current_user), db: Session = Depends(get_db))
     return [workspaces.user_out(m) for m in _team(db)]
 
 
-@router.post("/team", response_model=s.UserOut)
+@router.post("/team", response_model=s.MemberAdded)
 def add_member(body: s.UserIn, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
     """Someone who already has a login keeps their own password; they just get this company added."""
     if body.role == "owner":
         _may_touch_owners(user)
+    existing = workspaces.by_login(db, body.login) is not None
     member = workspaces.add_person(
         db, tenancy.required(db), login=body.login, name=body.name, password=body.password, role=body.role
     )
     label = ROLES[body.role].label
     record(db, "workspace", 0, "member_added", f"Added {member.user.name} as {label}", Actor.user(user))
     db.commit()
-    return workspaces.user_out(member)
+    return s.MemberAdded(**workspaces.user_out(member).model_dump(), existing_login=existing)
 
 
 @router.patch("/team/{user_id}", response_model=s.UserOut)

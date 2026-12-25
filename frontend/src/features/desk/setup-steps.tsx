@@ -9,8 +9,8 @@ interface Step { key: string; title: string; text: string; done: boolean; action
 
 export function useSetup(me: S["MeOut"]): { steps: Step[]; ready: boolean } {
   const vendors = usePartners({ limit: 1 });
-  const owner = me.user.role === "owner";
-  const ownerOnly = owner ? undefined : "The owner of this workspace does this one.";
+  const owner = me.permissions.includes("manage");
+  const ownerOnly = owner ? undefined : "An owner or admin does this one.";
   const { company } = me;
   const steps: Step[] = [
     {

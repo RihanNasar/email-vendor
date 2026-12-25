@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Check, CheckCheck, FileText, MessageSquareWarning, Undo2 } from "lucide-react";
 import { ApiError, fileUrl, type S } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { useShipments } from "@/features/shipments/data";
 import { DraftDialog } from "@/features/shipments/draft-dialog";
 import { cn } from "@/lib/cn";
@@ -26,7 +26,7 @@ export function InvoiceDetail({ id, back }: { id: number; back: string }) {
 }
 
 function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("invoices");
   const { patch, dispute } = useInvoiceActions(invoice.id);
   const [draft, setDraft] = useState<S["OutboxOut"] | null>(null);
   const { status } = invoice;

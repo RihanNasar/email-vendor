@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Columns3, Plus, Rows3, Ship, X } from "lucide-react";
 import type { S } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { plural } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
@@ -24,7 +24,7 @@ const NONE: Record<View, { title: string; text: string }> = {
 
 export function Shipments() {
   const [params, setParams] = useSearchParams();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("shipments");
   const view = VIEWS.find((v) => v === params.get("view")) ?? "active";
   const board = params.get("layout") === "board";
   const q = params.get("q") ?? "";

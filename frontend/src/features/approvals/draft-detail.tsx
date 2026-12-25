@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Bot, Check, PenLine, RotateCcw, Send, ShieldAlert, Undo2, UserRoundSearch, X } from "lucide-react";
-import { useCanEdit } from "@/api/hooks";
+import { useCan, useMayDecide } from "@/api/hooks";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { OUTBOX_KIND } from "@/lib/labels";
 import { Button, FileChip, IconButton, Kbd, Ref, Route, Tag } from "@/ui";
@@ -124,9 +124,12 @@ function Answering({ id }: { id: number }) {
 }
 
 function Actions({ item, actions, onEdit, onReuse, left }: Pick<Props, "item" | "actions" | "onReuse" | "left"> & { onEdit: () => void }) {
-  const canEdit = useCanEdit();
+  const mayDecide = useMayDecide()(item);
+  const canMail = useCan("mail");
   const seconds = useCountdown(item.status === "scheduled" ? item.send_at : null);
-  if (!canEdit || item.status === "sending" || item.status === "sent" || (item.status === "scheduled" && !seconds)) return null;
+  if (canMail && !mayDecide && item.status === "pending")
+    return <p className="shrink-0 border-t border-line bg-panel px-4 py-3 text-sm text-muted md:px-6">{item.kind === "invoice_dispute" ? "Someone who handles invoices decides about this one." : "Someone who handles quotes decides about this one."}</p>;
+  if (!mayDecide || item.status === "sending" || item.status === "sent" || (item.status === "scheduled" && !seconds)) return null;
   const big = "h-11 md:h-10";
   return (
     <footer className="shrink-0 border-t border-line bg-panel py-3">

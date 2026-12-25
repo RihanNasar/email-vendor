@@ -32,7 +32,8 @@ export interface paths {
         put?: never;
         /**
          * Setup
-         * @description Creates the first owner. Closed for good once any user exists.
+         * @description Creates the first company, its owner, and with that the person who runs the platform.
+         *     Closed for good once any user exists.
          */
         post: operations["setup_api_v1_auth_setup_post"];
         delete?: never;
@@ -52,6 +53,26 @@ export interface paths {
         put?: never;
         /** Login */
         post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch Workspace
+         * @description Another company this login works for. The old token keeps working for the old one.
+         */
+        post: operations["switch_workspace_api_v1_auth_switch_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -95,6 +116,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Roles */
+        get: operations["list_roles_api_v1_roles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team": {
         parameters: {
             query?: never;
@@ -105,7 +143,10 @@ export interface paths {
         /** List Team */
         get: operations["list_team_api_v1_team_get"];
         put?: never;
-        /** Add Member */
+        /**
+         * Add Member
+         * @description Someone who already has a login keeps their own password; they just get this company added.
+         */
         post: operations["add_member_api_v1_team_post"];
         delete?: never;
         options?: never;
@@ -128,6 +169,64 @@ export interface paths {
         head?: never;
         /** Update Member */
         patch: operations["update_member_api_v1_team__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/platform/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workspaces */
+        get: operations["list_workspaces_api_v1_platform_workspaces_get"];
+        put?: never;
+        /**
+         * Create Workspace
+         * @description The client and its first owner. The session moves to the new workspace, so nothing lands in ours.
+         */
+        post: operations["create_workspace_api_v1_platform_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/workspaces/{workspace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Workspace */
+        patch: operations["update_workspace_api_v1_platform_workspaces__workspace_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/platform/workspaces/{workspace_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Workspace
+         * @description To help a client. View only, and the client sees in their own history that it happened.
+         */
+        post: operations["open_workspace_api_v1_platform_workspaces__workspace_id__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/settings/company": {
@@ -666,10 +765,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Update Agent
-         * @description Owners only.
-         */
+        /** Update Agent */
         patch: operations["update_agent_api_v1_agents__key__patch"];
         trace?: never;
     };
@@ -1425,6 +1521,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ask/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Act
+         * @description A person pressed the button for something the assistant suggested.
+         */
+        post: operations["act_api_v1_ask_act_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/rate/{token}": {
         parameters: {
             query?: never;
@@ -1645,13 +1761,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionDone */
+        ActionDone: {
+            /** Text */
+            text: string;
+            /** Href */
+            href: string;
+        };
         /** AgentOut */
         AgentOut: {
             /**
              * Key
              * @enum {string}
              */
-            key: "triage" | "intake" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+            key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             /** Name */
             name: string;
             /** Description */
@@ -1692,6 +1815,26 @@ export interface components {
                 [key: string]: number;
             } | null;
         };
+        /**
+         * AskAction
+         * @description Something the assistant suggests. Post it back to /ask/act when a person agrees.
+         */
+        AskAction: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ask_vendors" | "remind_vendors" | "ask_missing_details" | "request_documents" | "send_status_update";
+            /** Target Id */
+            target_id: number;
+            /** Partner Ids */
+            partner_ids?: number[];
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
         /** AskIn */
         AskIn: {
             /** Question */
@@ -1703,6 +1846,11 @@ export interface components {
             answer: string;
             /** Sources */
             sources: components["schemas"]["SearchHit"][];
+            /**
+             * Actions
+             * @default []
+             */
+            actions: components["schemas"]["AskAction"][];
         };
         /** AuthStatus */
         AuthStatus: {
@@ -2519,6 +2667,15 @@ export interface components {
         /** MeOut */
         MeOut: {
             user: components["schemas"]["UserOut"];
+            workspace: components["schemas"]["WorkspaceChoice"];
+            /** Workspaces */
+            workspaces: components["schemas"]["WorkspaceChoice"][];
+            /** Permissions */
+            permissions: ("manage" | "mail" | "quotes" | "contacts" | "shipments" | "invoices")[];
+            /** Platform Admin */
+            platform_admin: boolean;
+            /** Support */
+            support: boolean;
             company: components["schemas"]["CompanySettings"];
             /** Ai Enabled */
             ai_enabled: boolean;
@@ -2528,6 +2685,28 @@ export interface components {
             pending_approvals: number;
             /** Has Data */
             has_data: boolean;
+        };
+        /** MemberAdded */
+        MemberAdded: {
+            /** Id */
+            id: number;
+            /** Login */
+            login: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer";
+            /** Active */
+            active: boolean;
+            /** Must Change Password */
+            must_change_password: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Existing Login */
+            existing_login: boolean;
         };
         /** MessageOut */
         MessageOut: {
@@ -3344,6 +3523,16 @@ export interface components {
             /** Commodity */
             commodity: string | null;
         };
+        /** QuoteDraft */
+        QuoteDraft: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rate_request" | "quote";
+        };
         /**
          * QuoteFromTextIn
          * @description Anything pasted: a WhatsApp message, call notes, a forwarded mail.
@@ -3512,6 +3701,8 @@ export interface components {
             missing: string[];
             /** Asked Count */
             asked_count: number;
+            /** Drafts */
+            drafts: components["schemas"]["QuoteDraft"][];
             /** Offer Count */
             offer_count: number;
             /** Best Offer */
@@ -3685,6 +3876,8 @@ export interface components {
             missing: string[];
             /** Asked Count */
             asked_count: number;
+            /** Drafts */
+            drafts: components["schemas"]["QuoteDraft"][];
             /** Offer Count */
             offer_count: number;
             /** Best Offer */
@@ -3720,6 +3913,8 @@ export interface components {
             decline_reason: string | null;
             /** Portal Url */
             portal_url: string;
+            /** Needs Approval */
+            needs_approval: boolean;
         };
         /** ReplyIn */
         ReplyIn: {
@@ -3798,6 +3993,20 @@ export interface components {
             respond_by?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /** RoleOut */
+        RoleOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer";
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Permissions */
+            permissions: ("manage" | "mail" | "quotes" | "contacts" | "shipments" | "invoices")[];
         };
         /**
          * Scorecard
@@ -4231,6 +4440,11 @@ export interface components {
              */
             unit: string;
         };
+        /** SwitchIn */
+        SwitchIn: {
+            /** Workspace Id */
+            workspace_id: number;
+        };
         /** TemplateIn */
         TemplateIn: {
             /** Name */
@@ -4415,6 +4629,11 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** TokenOut */
+        TokenOut: {
+            /** Token */
+            token: string;
+        };
         /** UserBrief */
         UserBrief: {
             /** Id */
@@ -4433,7 +4652,7 @@ export interface components {
              * @default operator
              * @enum {string}
              */
-            role: "owner" | "operator" | "viewer";
+            role: "owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer";
             /** Password */
             password: string;
         };
@@ -4449,7 +4668,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "owner" | "operator" | "viewer";
+            role: "owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer";
             /** Active */
             active: boolean;
             /** Must Change Password */
@@ -4462,7 +4681,7 @@ export interface components {
             /** Name */
             name?: string | null;
             /** Role */
-            role?: ("owner" | "operator" | "viewer") | null;
+            role?: ("owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer") | null;
             /** Active */
             active?: boolean | null;
             /** New Password */
@@ -4496,6 +4715,112 @@ export interface components {
             won: number;
             /** Median Quote Hours */
             median_quote_hours: number | null;
+        };
+        /** WorkspaceChoice */
+        WorkspaceChoice: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "admin" | "operator" | "sales" | "operations" | "accounts" | "viewer";
+        };
+        /** WorkspaceCreated */
+        WorkspaceCreated: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Ai Budget Usd */
+            ai_budget_usd: number | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** People */
+            people: number;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Mails 30D */
+            mails_30d: number;
+            /** Quotes 30D */
+            quotes_30d: number;
+            /** Shipments 30D */
+            shipments_30d: number;
+            /** Agent Mails 30D */
+            agent_mails_30d: number;
+            /** Ai Cost Month Usd */
+            ai_cost_month_usd: number;
+            /** Mailbox Error */
+            mailbox_error: string | null;
+            /** Mailbox Synced At */
+            mailbox_synced_at: string | null;
+            /** Owner Existing Login */
+            owner_existing_login: boolean;
+        };
+        /** WorkspaceIn */
+        WorkspaceIn: {
+            /** Name */
+            name: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Owner Login */
+            owner_login: string;
+            /** Owner Password */
+            owner_password?: string | null;
+            /** Ai Budget Usd */
+            ai_budget_usd?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** WorkspaceOut */
+        WorkspaceOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Ai Budget Usd */
+            ai_budget_usd: number | null;
+            /** Note */
+            note: string | null;
+            /** Created At */
+            created_at: string;
+            /** People */
+            people: number;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Mails 30D */
+            mails_30d: number;
+            /** Quotes 30D */
+            quotes_30d: number;
+            /** Shipments 30D */
+            shipments_30d: number;
+            /** Agent Mails 30D */
+            agent_mails_30d: number;
+            /** Ai Cost Month Usd */
+            ai_cost_month_usd: number;
+            /** Mailbox Error */
+            mailbox_error: string | null;
+            /** Mailbox Synced At */
+            mailbox_synced_at: string | null;
+        };
+        /** WorkspacePatch */
+        WorkspacePatch: {
+            /** Name */
+            name?: string | null;
+            /** Active */
+            active?: boolean | null;
+            /** Ai Budget Usd */
+            ai_budget_usd?: number | null;
+            /** Note */
+            note?: string | null;
         };
     };
     responses: never;
@@ -4592,6 +4917,39 @@ export interface operations {
             };
         };
     };
+    switch_workspace_api_v1_auth_switch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_password_api_v1_auth_password_post: {
         parameters: {
             query?: never;
@@ -4645,6 +5003,26 @@ export interface operations {
             };
         };
     };
+    list_roles_api_v1_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleOut"][];
+                };
+            };
+        };
+    };
     list_team_api_v1_team_get: {
         parameters: {
             query?: never;
@@ -4684,7 +5062,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserOut"];
+                    "application/json": components["schemas"]["MemberAdded"];
                 };
             };
             /** @description Validation Error */
@@ -4720,6 +5098,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_api_v1_platform_workspaces_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"][];
+                };
+            };
+        };
+    };
+    create_workspace_api_v1_platform_workspaces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_workspace_api_v1_platform_workspaces__workspace_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspacePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_workspace_api_v1_platform_workspaces__workspace_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
                 };
             };
             /** @description Validation Error */
@@ -5837,7 +6334,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "triage" | "intake" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+                key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             };
             cookie?: never;
         };
@@ -7566,6 +8063,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_api_v1_ask_act_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskAction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionDone"];
                 };
             };
             /** @description Validation Error */

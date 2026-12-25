@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Building2, Mail, Pencil } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { keys, useAction, useCanEdit, useCustomers, useTeam } from "@/api/hooks";
+import { keys, useAction, useCan, useCustomers, useTeam } from "@/api/hooks";
 import { fmtDateTime } from "@/lib/format";
 import { Button, History, IconButton, Input, NoteBox, Panel, Select, Skeleton } from "@/ui";
 import { type Quote, usePatchQuote, useQuoteEvents } from "./hooks";
@@ -13,9 +13,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 );
 
 export function QuoteSide({ quote, editable }: { quote: Quote; editable: boolean }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("quotes");
   const patch = usePatchQuote(quote.id);
-  const team = useTeam().data?.filter((u) => u.active && u.role !== "viewer") ?? [];
+  const team = useTeam().data?.filter((u) => u.active && ["owner", "admin", "operator", "sales"].includes(u.role)) ?? [];
   const events = useQuoteEvents(quote.id);
   const [due, setDue] = useState<string | null>(null);
   const [all, setAll] = useState(false);

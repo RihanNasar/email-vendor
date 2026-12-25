@@ -49,6 +49,7 @@ export function SummaryBar({ quote, editable, go }: { quote: Quote; editable: bo
           <div className="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2">
             <StepText step={step} className="text-base" />
             {quote.stage === "won" && quote.shipment_id ? <Link to={`/shipments/${quote.shipment_id}`} className={buttonClass("secondary", "sm")}>Open the shipment</Link>
+              : editable && step.to ? <Link to={step.to} className={buttonClass("primary", "sm")}>{step.action}</Link>
               : editable && <Button size="sm" variant={step.kind === "act" && step.section !== "price" ? "primary" : "secondary"} onClick={() => go(step.section)}>{step.action}</Button>}
           </div>
         </div>

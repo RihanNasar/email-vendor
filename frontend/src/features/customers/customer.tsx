@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Inbox, Mail, Pencil, Phone, UserRound } from "lucide-react";
 import { ApiError, call, client, type S } from "@/api/client";
-import { keys, useCanEdit, useCompany } from "@/api/hooks";
+import { keys, useCan, useCompany } from "@/api/hooks";
 import { fmtAgo, fmtDate, fmtMoney, fmtPct, plural } from "@/lib/format";
 import { QUOTE_STAGE, SHIPMENT_STATUS } from "@/lib/labels";
 import { Button, buttonClass, Empty, ErrorState, PageBody, PageHeader, Panel, Ref, Route, Skeleton, SkeletonRows, Tag } from "@/ui";
@@ -13,7 +13,7 @@ type Customer = S["CustomerOut"];
 
 export function CustomerPage() {
   const id = Number(useParams().id);
-  const canEdit = useCanEdit();
+  const canEdit = useCan("contacts");
   const company = useCompany();
   const [editing, setEditing] = useState(false);
   const query = useQuery({ queryKey: [...keys.customers, id], queryFn: () => call(client.GET("/api/v1/customers/{customer_id}", { params: { path: { customer_id: id } } })), enabled: Number.isInteger(id) });

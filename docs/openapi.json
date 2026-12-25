@@ -32,7 +32,7 @@
      "account"
     ],
     "summary": "Setup",
-    "description": "Creates the first owner. Closed for good once any user exists.",
+    "description": "Creates the first company, its owner, and with that the person who runs the platform.\nClosed for good once any user exists.",
     "operationId": "setup_api_v1_auth_setup_post",
     "requestBody": {
      "content": {
@@ -109,6 +109,53 @@
     }
    }
   },
+  "/api/v1/auth/switch": {
+   "post": {
+    "tags": [
+     "account"
+    ],
+    "summary": "Switch Workspace",
+    "description": "Another company this login works for. The old token keeps working for the old one.",
+    "operationId": "switch_workspace_api_v1_auth_switch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SwitchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/auth/password": {
    "post": {
     "tags": [
@@ -182,6 +229,36 @@
     ]
    }
   },
+  "/api/v1/roles": {
+   "get": {
+    "tags": [
+     "account"
+    ],
+    "summary": "List Roles",
+    "operationId": "list_roles_api_v1_roles_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RoleOut"
+         },
+         "type": "array",
+         "title": "Response List Roles Api V1 Roles Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/team": {
    "get": {
     "tags": [
@@ -216,6 +293,7 @@
      "account"
     ],
     "summary": "Add Member",
+    "description": "Someone who already has a login keeps their own password; they just get this company added.",
     "operationId": "add_member_api_v1_team_post",
     "requestBody": {
      "content": {
@@ -233,7 +311,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/UserOut"
+         "$ref": "#/components/schemas/MemberAdded"
         }
        }
       }
@@ -296,6 +374,186 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/workspaces": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "List Workspaces",
+    "operationId": "list_workspaces_api_v1_platform_workspaces_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkspaceOut"
+         },
+         "type": "array",
+         "title": "Response List Workspaces Api V1 Platform Workspaces Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Create Workspace",
+    "description": "The client and its first owner. The session moves to the new workspace, so nothing lands in ours.",
+    "operationId": "create_workspace_api_v1_platform_workspaces_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspaceIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceCreated"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/platform/workspaces/{workspace_id}": {
+   "patch": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Update Workspace",
+    "operationId": "update_workspace_api_v1_platform_workspaces__workspace_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "workspace_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Workspace Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkspacePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkspaceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/platform/workspaces/{workspace_id}/open": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Open Workspace",
+    "description": "To help a client. View only, and the client sees in their own history that it happened.",
+    "operationId": "open_workspace_api_v1_platform_workspaces__workspace_id__open_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "workspace_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Workspace Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenOut"
         }
        }
       }
@@ -2117,7 +2375,6 @@
      "agents"
     ],
     "summary": "Update Agent",
-    "description": "Owners only.",
     "operationId": "update_agent_api_v1_agents__key__patch",
     "security": [
      {
@@ -2133,6 +2390,8 @@
        "enum": [
         "triage",
         "intake",
+        "rate_buyer",
+        "price_builder",
         "rate_chaser",
         "status_responder",
         "document_chaser",
@@ -5175,6 +5434,53 @@
     ]
    }
   },
+  "/api/v1/ask/act": {
+   "post": {
+    "tags": [
+     "insights"
+    ],
+    "summary": "Act",
+    "description": "A person pressed the button for something the assistant suggested.",
+    "operationId": "act_api_v1_ask_act_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AskAction"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionDone"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/public/rate/{token}": {
    "get": {
     "tags": [
@@ -5730,6 +6036,24 @@
  },
  "components": {
   "schemas": {
+   "ActionDone": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "href": {
+      "type": "string",
+      "title": "Href"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "href"
+    ],
+    "title": "ActionDone"
+   },
    "AgentOut": {
     "properties": {
      "key": {
@@ -5737,6 +6061,8 @@
       "enum": [
        "triage",
        "intake",
+       "rate_buyer",
+       "price_builder",
        "rate_chaser",
        "status_responder",
        "document_chaser",
@@ -5875,6 +6201,47 @@
     "type": "object",
     "title": "AgentPatch"
    },
+   "AskAction": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "ask_vendors",
+       "remind_vendors",
+       "ask_missing_details",
+       "request_documents",
+       "send_status_update"
+      ],
+      "title": "Kind"
+     },
+     "target_id": {
+      "type": "integer",
+      "title": "Target Id"
+     },
+     "partner_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Partner Ids"
+     },
+     "label": {
+      "type": "string",
+      "maxLength": 2000,
+      "title": "Label",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "target_id"
+    ],
+    "title": "AskAction",
+    "description": "Something the assistant suggests. Post it back to /ask/act when a person agrees."
+   },
    "AskIn": {
     "properties": {
      "question": {
@@ -5903,6 +6270,14 @@
       },
       "type": "array",
       "title": "Sources"
+     },
+     "actions": {
+      "items": {
+       "$ref": "#/components/schemas/AskAction"
+      },
+      "type": "array",
+      "title": "Actions",
+      "default": []
      }
     },
     "type": "object",
@@ -8507,6 +8882,39 @@
      "user": {
       "$ref": "#/components/schemas/UserOut"
      },
+     "workspace": {
+      "$ref": "#/components/schemas/WorkspaceChoice"
+     },
+     "workspaces": {
+      "items": {
+       "$ref": "#/components/schemas/WorkspaceChoice"
+      },
+      "type": "array",
+      "title": "Workspaces"
+     },
+     "permissions": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "manage",
+        "mail",
+        "quotes",
+        "contacts",
+        "shipments",
+        "invoices"
+       ]
+      },
+      "type": "array",
+      "title": "Permissions"
+     },
+     "platform_admin": {
+      "type": "boolean",
+      "title": "Platform Admin"
+     },
+     "support": {
+      "type": "boolean",
+      "title": "Support"
+     },
      "company": {
       "$ref": "#/components/schemas/CompanySettings"
      },
@@ -8530,6 +8938,11 @@
     "type": "object",
     "required": [
      "user",
+     "workspace",
+     "workspaces",
+     "permissions",
+     "platform_admin",
+     "support",
      "company",
      "ai_enabled",
      "mailbox_connected",
@@ -8537,6 +8950,70 @@
      "has_data"
     ],
     "title": "MeOut"
+   },
+   "MemberAdded": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "login": {
+      "type": "string",
+      "title": "Login"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "admin",
+       "operator",
+       "sales",
+       "operations",
+       "accounts",
+       "viewer"
+      ],
+      "title": "Role"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "must_change_password": {
+      "type": "boolean",
+      "title": "Must Change Password"
+     },
+     "last_seen_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen At"
+     },
+     "existing_login": {
+      "type": "boolean",
+      "title": "Existing Login"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "login",
+     "name",
+     "role",
+     "active",
+     "must_change_password",
+     "last_seen_at",
+     "existing_login"
+    ],
+    "title": "MemberAdded"
    },
    "MessageOut": {
     "properties": {
@@ -11706,6 +12183,28 @@
     ],
     "title": "QuoteBrief"
    },
+   "QuoteDraft": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "rate_request",
+       "quote"
+      ],
+      "title": "Kind"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind"
+    ],
+    "title": "QuoteDraft"
+   },
    "QuoteFromTextIn": {
     "properties": {
      "text": {
@@ -12467,6 +12966,13 @@
       "type": "integer",
       "title": "Asked Count"
      },
+     "drafts": {
+      "items": {
+       "$ref": "#/components/schemas/QuoteDraft"
+      },
+      "type": "array",
+      "title": "Drafts"
+     },
      "offer_count": {
       "type": "integer",
       "title": "Offer Count"
@@ -12653,6 +13159,7 @@
      "cost_total",
      "missing",
      "asked_count",
+     "drafts",
      "offer_count",
      "best_offer",
      "best_offer_needs_review",
@@ -13273,6 +13780,13 @@
       "type": "integer",
       "title": "Asked Count"
      },
+     "drafts": {
+      "items": {
+       "$ref": "#/components/schemas/QuoteDraft"
+      },
+      "type": "array",
+      "title": "Drafts"
+     },
      "offer_count": {
       "type": "integer",
       "title": "Offer Count"
@@ -13331,6 +13845,7 @@
      "cost_total",
      "missing",
      "asked_count",
+     "drafts",
      "offer_count",
      "best_offer",
      "best_offer_needs_review",
@@ -13422,6 +13937,10 @@
      "portal_url": {
       "type": "string",
       "title": "Portal Url"
+     },
+     "needs_approval": {
+      "type": "boolean",
+      "title": "Needs Approval"
      }
     },
     "type": "object",
@@ -13435,7 +13954,8 @@
      "responded_at",
      "reminder_count",
      "decline_reason",
-     "portal_url"
+     "portal_url",
+     "needs_approval"
     ],
     "title": "RateRequestOut"
    },
@@ -13699,6 +14219,54 @@
      "partner_ids"
     ],
     "title": "RequestRatesIn"
+   },
+   "RoleOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "admin",
+       "operator",
+       "sales",
+       "operations",
+       "accounts",
+       "viewer"
+      ],
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "permissions": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "manage",
+        "mail",
+        "quotes",
+        "contacts",
+        "shipments",
+        "invoices"
+       ]
+      },
+      "type": "array",
+      "title": "Permissions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "description",
+     "permissions"
+    ],
+    "title": "RoleOut"
    },
    "Scorecard": {
     "properties": {
@@ -15794,6 +16362,20 @@
     ],
     "title": "SupplyItem"
    },
+   "SwitchIn": {
+    "properties": {
+     "workspace_id": {
+      "type": "integer",
+      "title": "Workspace Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "workspace_id"
+    ],
+    "title": "SwitchIn"
+   },
    "TemplateIn": {
     "properties": {
      "name": {
@@ -16562,6 +17144,19 @@
     ],
     "title": "ThreadWarning"
    },
+   "TokenOut": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "title": "Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token"
+    ],
+    "title": "TokenOut"
+   },
    "UserBrief": {
     "properties": {
      "id": {
@@ -16598,7 +17193,11 @@
       "type": "string",
       "enum": [
        "owner",
+       "admin",
        "operator",
+       "sales",
+       "operations",
+       "accounts",
        "viewer"
       ],
       "title": "Role",
@@ -16638,7 +17237,11 @@
       "type": "string",
       "enum": [
        "owner",
+       "admin",
        "operator",
+       "sales",
+       "operations",
+       "accounts",
        "viewer"
       ],
       "title": "Role"
@@ -16696,7 +17299,11 @@
         "type": "string",
         "enum": [
          "owner",
+         "admin",
          "operator",
+         "sales",
+         "operations",
+         "accounts",
          "viewer"
         ]
        },
@@ -16815,6 +17422,403 @@
      "median_quote_hours"
     ],
     "title": "WeekPoint"
+   },
+   "WorkspaceChoice": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "admin",
+       "operator",
+       "sales",
+       "operations",
+       "accounts",
+       "viewer"
+      ],
+      "title": "Role"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "role"
+    ],
+    "title": "WorkspaceChoice"
+   },
+   "WorkspaceCreated": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "ai_budget_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Budget Usd"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "people": {
+      "type": "integer",
+      "title": "People"
+     },
+     "last_seen_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen At"
+     },
+     "mails_30d": {
+      "type": "integer",
+      "title": "Mails 30D"
+     },
+     "quotes_30d": {
+      "type": "integer",
+      "title": "Quotes 30D"
+     },
+     "shipments_30d": {
+      "type": "integer",
+      "title": "Shipments 30D"
+     },
+     "agent_mails_30d": {
+      "type": "integer",
+      "title": "Agent Mails 30D"
+     },
+     "ai_cost_month_usd": {
+      "type": "number",
+      "title": "Ai Cost Month Usd"
+     },
+     "mailbox_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mailbox Error"
+     },
+     "mailbox_synced_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mailbox Synced At"
+     },
+     "owner_existing_login": {
+      "type": "boolean",
+      "title": "Owner Existing Login"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "active",
+     "ai_budget_usd",
+     "note",
+     "created_at",
+     "people",
+     "last_seen_at",
+     "mails_30d",
+     "quotes_30d",
+     "shipments_30d",
+     "agent_mails_30d",
+     "ai_cost_month_usd",
+     "mailbox_error",
+     "mailbox_synced_at",
+     "owner_existing_login"
+    ],
+    "title": "WorkspaceCreated"
+   },
+   "WorkspaceIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "owner_name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Owner Name"
+     },
+     "owner_login": {
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$",
+      "title": "Owner Login"
+     },
+     "owner_password": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Owner Password"
+     },
+     "ai_budget_usd": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Budget Usd"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "owner_name",
+     "owner_login"
+    ],
+    "title": "WorkspaceIn"
+   },
+   "WorkspaceOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "ai_budget_usd": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Budget Usd"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "people": {
+      "type": "integer",
+      "title": "People"
+     },
+     "last_seen_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen At"
+     },
+     "mails_30d": {
+      "type": "integer",
+      "title": "Mails 30D"
+     },
+     "quotes_30d": {
+      "type": "integer",
+      "title": "Quotes 30D"
+     },
+     "shipments_30d": {
+      "type": "integer",
+      "title": "Shipments 30D"
+     },
+     "agent_mails_30d": {
+      "type": "integer",
+      "title": "Agent Mails 30D"
+     },
+     "ai_cost_month_usd": {
+      "type": "number",
+      "title": "Ai Cost Month Usd"
+     },
+     "mailbox_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mailbox Error"
+     },
+     "mailbox_synced_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mailbox Synced At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "active",
+     "ai_budget_usd",
+     "note",
+     "created_at",
+     "people",
+     "last_seen_at",
+     "mails_30d",
+     "quotes_30d",
+     "shipments_30d",
+     "agent_mails_30d",
+     "ai_cost_month_usd",
+     "mailbox_error",
+     "mailbox_synced_at"
+    ],
+    "title": "WorkspaceOut"
+   },
+   "WorkspacePatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "ai_budget_usd": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Budget Usd"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "WorkspacePatch"
    }
   },
   "securitySchemes": {

@@ -20,8 +20,8 @@ export function Section({ title, intro, actions, children }: { title: string; in
 export const Locked = ({ children }: { children: ReactNode }) => (
   <p className="mb-4 flex items-start gap-2.5 rounded border border-line bg-sunken px-3 py-2.5"><Lock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /><span>{children}</span></p>
 );
-export const OWNER_ONLY = "Only a workspace owner can change this. You can see it so you know how things are set up.";
-export const VIEW_ONLY = "Your account can view but not change things. Ask an owner if you need to.";
+export const OWNER_ONLY = "Only an owner or admin can change this. You can see it so you know how things are set up.";
+export const VIEW_ONLY = "Your role can see this but not change it. Ask an owner or admin if you need to.";
 
 export function Group({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (

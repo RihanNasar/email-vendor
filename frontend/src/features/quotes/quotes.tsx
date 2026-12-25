@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Plus } from "lucide-react";
-import { keys, useCanEdit, useMe } from "@/api/hooks";
+import { keys, useCan, useMe } from "@/api/hooks";
 import type { S } from "@/api/client";
 import { QUOTE_STAGE } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
@@ -30,7 +30,7 @@ const COMPARE: Record<Sort, (a: Row, b: Row) => number> = {
 
 export function Quotes() {
   const [params, setParams] = useSearchParams();
-  const canEdit = useCanEdit();
+  const canEdit = useCan("quotes");
   const me = useMe().data;
   const qc = useQueryClient();
   const set = (patch: Record<string, string | null>) =>

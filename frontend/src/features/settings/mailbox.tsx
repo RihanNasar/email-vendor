@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Check, FlaskConical } from "lucide-react";
 import { call, client, type S } from "@/api/client";
-import { useAction, useIsOwner } from "@/api/hooks";
+import { useAction, useCan } from "@/api/hooks";
 import { fmtAgo } from "@/lib/format";
 import { Button, ErrorState, Input, Panel, Segmented, SkeletonRows, Tag } from "@/ui";
 import { Group, Locked, OWNER_ONLY, Row, Section } from "./parts";
@@ -60,7 +60,7 @@ function Status({ box }: { box: Mailbox }) {
 }
 
 function MailboxForm({ saved }: { saved: Mailbox }) {
-  const owner = useIsOwner();
+  const owner = useCan("manage");
   const [start, setStart] = useState(() => toForm(saved));
   const [form, setForm] = useState(start);
   const [provider, setProvider] = useState<Provider>(() => providerOf(saved.imap_server));

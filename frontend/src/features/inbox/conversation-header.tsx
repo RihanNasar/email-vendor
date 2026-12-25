@@ -1,5 +1,5 @@
 import { ArrowLeft, Ban, Check, ChevronDown, CornerUpLeft, Link2, MailOpen, MoreVertical, PanelRight, RotateCcw, ScanSearch, Tag as TagIcon } from "lucide-react";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { CATEGORY } from "@/lib/labels";
 import { Avatar, Button, Deadline, IconButton, Kbd, Menu, MenuItem, MenuLabel, MenuSeparator, Tag } from "@/ui";
@@ -26,7 +26,7 @@ const STATE: Partial<Record<Row["state"], string>> = { waiting: "Waiting for the
 const chip = "inline-flex h-7 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-sm text-muted hover:bg-ink/[0.07] hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0";
 
 export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPanel, onReprocess, onLink }: HeaderProps) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("mail");
   const closed = thread.state === "done" || thread.state === "spam";
   const popProps = (name: Pop) => ({ open: pop === name, onOpenChange: (open: boolean) => setPop(open ? name : null) });
   return (

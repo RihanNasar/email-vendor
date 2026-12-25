@@ -70,7 +70,7 @@ ROW_LOAD = (
     selectinload(Quote.rate_requests),
     selectinload(Quote.offers),
 )
-_FULL_LOAD = (
+FULL_LOAD = (
     selectinload(Quote.customer),
     selectinload(Quote.owner),
     selectinload(Quote.rate_requests).selectinload(RateRequest.partner),
@@ -94,7 +94,7 @@ def _labels(fields: Iterable[str]) -> str:
 def get(db: Session, quote_id: int) -> Quote:
     """Reads everything again, so call it with nothing left to flush."""
     quote = db.scalar(
-        select(Quote).where(Quote.id == quote_id).options(*_FULL_LOAD).execution_options(populate_existing=True)
+        select(Quote).where(Quote.id == quote_id).options(*FULL_LOAD).execution_options(populate_existing=True)
     )
     if quote is None:
         raise HTTPException(404, "No such quote")
@@ -431,9 +431,14 @@ def request_rates(
     *,
     respond_by: Optional[datetime] = None,
     note: Optional[str] = None,
-    user: User,
+    user: Optional[User],
+    agent: str = "",
+    reasons: Optional[dict[int, str]] = None,
 ) -> list[RateRequest]:
-    """One separate email per vendor. Returns the new requests; partners already asked are skipped."""
+    """One separate email per vendor. Returns the new requests; partners already asked are skipped.
+
+    From an agent (user=None) the emails wait in Approvals, and nobody counts as asked until one has left.
+    """
     _lock_open(db, quote)
     if quote.kind == "freight" and not (
         (quote.origin or quote.origin_country) and (quote.destination or quote.destination_country)
@@ -478,9 +483,10 @@ def request_rates(
         # whose request it is.
         outbox.queue(
             db,
-            author="user",
+            author=agent or "user",
             kind="rate_request",
             title=f"Rate request {quote.ref} to {partner.company}",
+            reason=(reasons or {}).get(partner_id),
             to=[partner.email],
             subject=subject,
             body=body,
@@ -489,9 +495,13 @@ def request_rates(
             rate_request=request,
             user=user,
         )
-        record(db, "partner", partner.id, "rate_requested", f"Asked for a rate on {quote.ref}", Actor.user(user))
+        if user:
+            record(db, "partner", partner.id, "rate_requested", f"Asked for a rate on {quote.ref}", Actor.user(user))
         created.append(request)
-    if created:
+    if agent:
+        db.flush()
+        db.refresh(quote, ["rate_requests"])
+    elif created:
         if quote.stage == "new":
             quote.stage = "sourcing"
         db.flush()
@@ -789,7 +799,7 @@ def set_price(db: Session, quote: Quote, body: s.PriceIn, actor: Actor) -> None:
     # The offer as it was is kept here, to notice when it changes afterwards.
     snapshot = {"offer_total": offer.total, "offer_currency": offer.currency} if offer else {}
     offer_id = offer.id if offer else None
-    if changed or _offer_changed_since_pricing(db, quote):
+    if changed or offer_changed_since_pricing(db, quote):
         record(db, "quote", quote.id, "priced", text, actor, offer_id=offer_id, total=total, **snapshot)
     if changed:
         _pull_back_price(db, quote, actor)
@@ -804,7 +814,7 @@ def _last_priced(db: Session, quote: Quote) -> Optional[Event]:
     )
 
 
-def _offer_changed_since_pricing(db: Session, quote: Quote) -> bool:
+def offer_changed_since_pricing(db: Session, quote: Quote) -> bool:
     priced = _last_priced(db, quote)
     if priced is None or priced.data.get("offer_id") is None:
         return False
@@ -826,7 +836,7 @@ def send_quote(db: Session, quote: Quote, message: Optional[str], user: User) ->
     if quote.selected_offer and quote.selected_offer.needs_review:
         company = quote.selected_offer.partner.company
         raise HTTPException(409, f"The offer from {company} was read from an email. Check it before you send a price.")
-    if _offer_changed_since_pricing(db, quote):
+    if offer_changed_since_pricing(db, quote):
         raise HTTPException(409, "The vendor's offer changed after you built this price. Check it and save it again.")
     subject, body = links.quote_email(db, quote, message and message.replace("\x00", ""))
     # A second click replaces the first email instead of sending two.
@@ -861,6 +871,8 @@ def mark_sent(db: Session, item: OutboxItem, message_ref: Optional[str] = None) 
             request.status = "sent"
         request.sent_at = request.sent_at or now
         request.message_ref = message_ref or request.message_ref
+        if item.author != "user" and request.quote.stage == "new":
+            request.quote.stage = "sourcing"
     elif item.kind == "rate_reminder" and request:
         request.reminder_count = (request.reminder_count or 0) + 1
         request.last_reminder_at = now
@@ -1230,7 +1242,18 @@ def to_brief(quote: Optional[Quote]) -> Optional[s.QuoteBrief]:
     return brief
 
 
-def _row_values(quote: Quote, company: s.CompanySettings) -> dict[str, Any]:
+def _drafts(db: Session, ids: Iterable[int]) -> dict[int, list[OutboxItem]]:
+    """What waits in Approvals for these quotes."""
+    result: dict[int, list[OutboxItem]] = {i: [] for i in ids}
+    waiting = select(OutboxItem).where(
+        OutboxItem.quote_id.in_(result), OutboxItem.status == "pending", OutboxItem.kind.in_(("rate_request", "quote"))
+    )
+    for item in db.scalars(waiting.order_by(OutboxItem.id)):
+        result[item.quote_id].append(item)
+    return result
+
+
+def _row_values(quote: Quote, company: s.CompanySettings, drafts: Sequence[OutboxItem]) -> dict[str, Any]:
     direct = ("id", "ref", "kind", "stage", "origin", "destination", "commodity", "mode", "contact_name")
     direct += ("contact_email", "due_at", "created_at", "sent_at", "valid_until", "sell_currency", "sell_total")
     totals = [
@@ -1245,6 +1268,7 @@ def _row_values(quote: Quote, company: s.CompanySettings) -> dict[str, Any]:
         "owner": s.UserBrief.model_validate(quote.owner) if quote.owner else None,
         "missing": missing_fields(quote),
         "asked_count": len(quote.rate_requests),
+        "drafts": [s.QuoteDraft(id=d.id, kind=d.kind) for d in drafts],
         "offer_count": len(quote.offers),
         "best_offer": best[0],
         "best_offer_needs_review": best[1],
@@ -1256,34 +1280,38 @@ def _row_values(quote: Quote, company: s.CompanySettings) -> dict[str, Any]:
 def to_rows(db: Session, quotes: Sequence[Quote]) -> list[s.QuoteRow]:
     """Load the quotes with ROW_LOAD to avoid a query per row."""
     company = settings_store.company(db)
-    return [s.QuoteRow(**_row_values(q, company)) for q in quotes]
+    drafts = _drafts(db, [q.id for q in quotes])
+    return [s.QuoteRow(**_row_values(q, company, drafts[q.id])) for q in quotes]
 
 
 def to_row(db: Session, quote: Quote) -> s.QuoteRow:
     return to_rows(db, [quote])[0]
 
 
-def _request_out(request: RateRequest) -> s.RateRequestOut:
+def _request_out(request: RateRequest, waiting: set[int]) -> s.RateRequestOut:
     direct = ("id", "status", "respond_by", "sent_at", "viewed_at", "responded_at", "reminder_count", "decline_reason")
     return s.RateRequestOut(
         **{f: getattr(request, f) for f in direct},
         partner=s.PartnerBrief.model_validate(request.partner),
         portal_url=refs.rate_request_url(request),
+        needs_approval=request.id in waiting,
     )
 
 
 def to_out(db: Session, quote: Quote) -> s.QuoteOut:
     company = settings_store.company(db)
+    drafts = _drafts(db, [quote.id])[quote.id]
+    unsent = {d.rate_request_id for d in drafts if d.kind == "rate_request"}
     own_markup = quote.customer.default_markup_pct if quote.customer else None
     direct = ("items", "field_meta", "sell_lines", "terms", "viewed_at", "decided_at", "lost_reason", "thread_id")
     values = {f: getattr(quote, f) for f in (*CARGO_FIELDS, *direct, "selected_offer_id")}
     return s.QuoteOut(
-        **(values | _row_values(quote, company)),
+        **(values | _row_values(quote, company, drafts)),
         shipment_id=quote.shipment.id if quote.shipment else None,
         customer_url=refs.customer_quote_url(quote),
         base_currency=company.base_currency,
         default_markup_pct=company.default_markup_pct if own_markup is None else own_markup,
-        rate_requests=[_request_out(r) for r in quote.rate_requests],
+        rate_requests=[_request_out(r, unsent) for r in quote.rate_requests],
         offers=offers_out(db, quote),
         lane=lane_stats(db, quote),
     )

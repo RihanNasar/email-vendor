@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AlertOctagon, Ban, Mail, MoreHorizontal, RotateCcw, Ship } from "lucide-react";
 import { ApiError, type S } from "@/api/client";
-import { useCanEdit } from "@/api/hooks";
+import { useCan } from "@/api/hooks";
 import { fmtAgo } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import {
@@ -32,7 +32,7 @@ export function ShipmentPage() {
 }
 
 function Loaded({ shipment: s }: { shipment: Shipment }) {
-  const canEdit = useCanEdit();
+  const canEdit = useCan("shipments");
   const actions = useShipmentActions(s.id);
   const [draft, setDraft] = useState<{ item: S["OutboxOut"]; title: string } | null>(null);
   const [problem, setProblem] = useState(false);

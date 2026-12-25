@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.domain import models as m
 from app.services import assistant
 from tests import ops
+from tests.conftest import make_user, sign_in
 
 
 class FakeAI:
@@ -126,3 +127,49 @@ def test_long_results_are_cut(db):
         ops.shipment(db, commodity="x" * 50, contact_name="y" * 200)
     text = assistant.Desk(db).run("list_shipments", '{"limit": 500}')
     assert len(text) <= assistant.MAX_RESULT_CHARS + 50
+
+
+# --- Suggested actions ---
+
+
+def test_it_can_only_offer_a_button_and_a_person_presses_it(client, db, ai):
+    q, gulf, _ = ops.quote(db), ops.partner(db, company="Gulf Line"), ops.partner(db, company="Orient Sea")
+    ai(
+        [("suggest_action", {"action": "ask_vendors", "reference": q.ref.lower(), "vendors": ["gulf"]})],
+        "Press the button.",
+    )
+    out = client.post("/api/v1/ask", json={"question": "Ask Gulf Line for a rate"}).json()
+    (action,) = out["actions"]
+    assert action["partner_ids"] == [gulf.id] and action["label"] == f"Ask Gulf Line about {q.ref}"
+    assert db.query(m.OutboxItem).count() == 0  # nothing has happened yet
+    done = client.post("/api/v1/ask/act", json=action)
+    assert done.status_code == 200, done.text
+    assert done.json() == {"text": "Asking 1 vendor", "href": f"/quotes/{q.id}"}
+    item = db.query(m.OutboxItem).one()
+    assert (item.author, item.kind, item.partner_id) == ("user", "rate_request", gulf.id)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"action": "ask_vendors", "reference": "Q-1001", "vendors": ["line"]},  # two match
+        {"action": "ask_vendors", "reference": "Q-1001", "vendors": ["Nobody Ltd"]},
+        {"action": "ask_vendors", "reference": "Q-9999"},
+        {"action": "remind_vendors", "reference": "Q-1001"},
+        {"action": "delete_everything", "reference": "Q-1001"},
+        {"action": "request_documents", "reference": "S-9999"},
+    ],
+)
+def test_no_button_for_what_cannot_work(client, db, ai, arguments):
+    ops.quote(db), ops.partner(db, company="Gulf Line"), ops.partner(db, company="Red Line")
+    fake = ai([("suggest_action", arguments)], "I could not do that.")
+    assert client.post("/api/v1/ask", json={"question": "Do it"}).json()["actions"] == []
+    assert "error" in fake.tool_results()[0]
+
+
+def test_pressing_the_button_needs_the_right_role(client, db):
+    q, p = ops.quote(db), ops.partner(db)
+    ops_person = sign_in(db, make_user(db, "operations", "ops@example.com"))
+    body = {"kind": "ask_vendors", "target_id": q.id, "partner_ids": [p.id]}
+    assert ops_person.post("/api/v1/ask/act", json=body).status_code == 403
+    assert client.post("/api/v1/ask/act", json={**body, "target_id": 999}).status_code == 404

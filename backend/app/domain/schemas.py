@@ -60,6 +60,8 @@ AgentMode = Literal["off", "ask", "auto"]
 AgentKey = Literal[
     "triage",
     "intake",
+    "rate_buyer",
+    "price_builder",
     "rate_chaser",
     "status_responder",
     "document_chaser",
@@ -351,6 +353,11 @@ class QuoteBrief(Out):
     commodity: Optional[str]
 
 
+class QuoteDraft(BaseModel):
+    id: int
+    kind: Literal["rate_request", "quote"]
+
+
 class QuoteRow(QuoteBrief):
     mode: Optional[Mode]
     customer: Optional[CustomerBrief]
@@ -365,7 +372,8 @@ class QuoteRow(QuoteBrief):
     sell_total: Optional[float]
     cost_total: Optional[float]
     missing: list[str]  # names of required fields still empty
-    asked_count: int  # partners asked for a rate
+    asked_count: int  # partners asked for a rate, or about to be
+    drafts: list[QuoteDraft]  # emails about it that wait in Approvals
     offer_count: int
     best_offer: Optional[float]  # lowest offer, in the workspace currency
     best_offer_needs_review: bool  # it was read by AI and nobody has checked it
@@ -384,6 +392,7 @@ class RateRequestOut(Out):
     reminder_count: int
     decline_reason: Optional[str]
     portal_url: str
+    needs_approval: bool  # an agent wrote it and it waits in Approvals
 
 
 class OfferIn(In):
@@ -1151,9 +1160,24 @@ class AskIn(In):
     question: str = Field(min_length=2, max_length=2000)
 
 
+class AskAction(In):
+    """Something the assistant suggests. Post it back to /ask/act when a person agrees."""
+
+    kind: Literal["ask_vendors", "remind_vendors", "ask_missing_details", "request_documents", "send_status_update"]
+    target_id: int
+    partner_ids: list[int] = Field(default_factory=list, max_length=20)
+    label: str = Field("", max_length=2000)
+
+
+class ActionDone(BaseModel):
+    text: str
+    href: str
+
+
 class AskOut(BaseModel):
     answer: str
     sources: list[SearchHit]
+    actions: list[AskAction] = []
 
 
 class WorkspaceChoice(BaseModel):
@@ -1188,6 +1212,10 @@ class WorkspaceIn(In):
     note: Optional[str] = Field(None, max_length=2000)
 
 
+class MemberAdded(UserOut):
+    existing_login: bool  # they signed in elsewhere before, and keep that password
+
+
 class WorkspacePatch(In):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     active: Optional[bool] = None
@@ -1211,6 +1239,10 @@ class WorkspaceOut(BaseModel):
     ai_cost_month_usd: float
     mailbox_error: Optional[str]
     mailbox_synced_at: Optional[Utc]
+
+
+class WorkspaceCreated(WorkspaceOut):
+    owner_existing_login: bool
 
 
 # --- Links that work without a login ---------------------------------------------------------

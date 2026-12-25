@@ -26,10 +26,11 @@ def list_workspaces(db: Session = Depends(get_db)):
     return workspaces.overview(db)
 
 
-@router.post("/platform/workspaces", response_model=s.WorkspaceOut)
+@router.post("/platform/workspaces", response_model=s.WorkspaceCreated)
 def create_workspace(body: s.WorkspaceIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """The client and its first owner. The session moves to the new workspace, so nothing lands in ours."""
     actor = Actor.user(user)
+    existing = workspaces.by_login(db, body.owner_login) is not None
     workspace = workspaces.create(db, body.name)
     workspace.ai_budget_usd, workspace.note = body.ai_budget_usd, body.note
     workspaces.add_person(
@@ -37,7 +38,8 @@ def create_workspace(body: s.WorkspaceIn, user: User = Depends(current_user), db
     )
     record(db, "workspace", 0, "created", f"{actor.name} set up this workspace", actor)
     db.commit()
-    return next(w for w in workspaces.overview(db) if w.id == workspace.id)
+    out = next(w for w in workspaces.overview(db) if w.id == workspace.id)
+    return s.WorkspaceCreated(**out.model_dump(), owner_existing_login=existing)
 
 
 @router.patch("/platform/workspaces/{workspace_id}", response_model=s.WorkspaceOut)

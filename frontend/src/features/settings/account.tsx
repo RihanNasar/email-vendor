@@ -4,21 +4,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LogOut } from "lucide-react";
 import { signOut } from "@/app/shell";
 import { ApiError, call, client, session, type S } from "@/api/client";
-import { keys, useAction, useMe } from "@/api/hooks";
+import { keys, useAction, useMe, useRoles } from "@/api/hooks";
 import { setShortcuts, shortcutsOn } from "@/lib/shortcuts";
 import { setTheme, useTheme, type Theme } from "@/lib/theme";
 import { Button, Field, Input, Panel, Segmented, SkeletonRows, Switch } from "@/ui";
 import { Section } from "./parts";
 
-const ROLE = { owner: "Owner", operator: "Operator", viewer: "Viewer" };
-
 export function AccountSettings() {
   const user = useMe().data?.user;
+  const role = useRoles().data?.find((r) => r.key === user?.role)?.label;
   const theme = useTheme();
   const [shortcuts, setOn] = useState(shortcutsOn);
   if (!user) return <Section title="My account"><Panel flush><SkeletonRows rows={4} /></Panel></Section>;
   return (
-    <Section title="My account" intro={`${user.name}, ${user.login}. ${ROLE[user.role]}.`} actions={<Button icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>}>
+    <Section title="My account" intro={`${user.name}, ${user.login}${role ? `. ${role}.` : ""}`} actions={<Button icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>}>
       {user.must_change_password && (
         <p role="alert" className="mb-4 flex items-start gap-2.5 rounded bg-flag px-4 py-3 font-medium text-flag-ink"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />You signed in with a temporary password. Choose your own to start using FortunePro.</p>
       )}
