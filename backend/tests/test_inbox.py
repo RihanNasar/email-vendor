@@ -17,7 +17,9 @@ def make_thread(db, subject="Rates to Jeddah", *, inbound=True, sender="omar@acm
     values = {"needs_reply": inbound, "reply_due_at": now if inbound else None, "last_inbound_at": now, **values}
     thread = m.Thread(subject=subject, contact_name="Omar", contact_email=sender, message_count=1, **values)
     thread.messages.append(
-        m.Message(direction="in", from_email=sender, subject=subject, body_text=text, message_ref=f"<{id(thread)}@x.com>")
+        m.Message(
+            direction="in", from_email=sender, subject=subject, body_text=text, message_ref=f"<{id(thread)}@x.com>"
+        )
     )
     db.add(thread)
     db.commit()
@@ -144,7 +146,13 @@ def test_bulk(client, db):
 def test_reply_moves_to_waiting_and_undo_gives_it_back(client, db):
     thread = make_thread(db, "Rates\r\n to Jeddah")
     agent = m.OutboxItem(
-        author="intake", kind="missing_info", title="t", to_emails=["omar@acme.com"], subject="s", body="b", thread=thread
+        author="intake",
+        kind="missing_info",
+        title="t",
+        to_emails=["omar@acme.com"],
+        subject="s",
+        body="b",
+        thread=thread,
     )
     db.add(agent)
     db.commit()
@@ -171,7 +179,12 @@ def test_reply_never_goes_to_ourselves(client, db, monkeypatch):
     db.commit()
     thread = make_thread(db)
     assert client.post(f"{API}/threads/{thread.id}/reply", json={"body": "x"}).status_code == 400
-    assert client.post(f"{API}/threads/{thread.id}/reply", json={"body": "x", "file_ids": [5], "to": ["a@b.co"]}).status_code == 400
+    assert (
+        client.post(
+            f"{API}/threads/{thread.id}/reply", json={"body": "x", "file_ids": [5], "to": ["a@b.co"]}
+        ).status_code
+        == 400
+    )
 
 
 def test_compose_and_notes(client, db):
@@ -196,7 +209,12 @@ def test_sync_needs_a_mailbox(client, db):
 def test_start_quote_once(client, db):
     thread = make_thread(db, text="Please quote 2x40HC of ceramic tiles from Shanghai to Jeddah, 24 tons")
     out = client.post(f"{API}/threads/{thread.id}/quote").json()
-    assert (out["origin"], out["destination"], out["equipment"], out["weight_kg"]) == ("Shanghai", "Jeddah", "2 x 40HC", 24000)
+    assert (out["origin"], out["destination"], out["equipment"], out["weight_kg"]) == (
+        "Shanghai",
+        "Jeddah",
+        "2 x 40HC",
+        24000,
+    )
     assert out["contact_email"] == "omar@acme.com" and out["thread_id"] == thread.id
     assert client.post(f"{API}/threads/{thread.id}/quote").json()["id"] == out["id"]
 

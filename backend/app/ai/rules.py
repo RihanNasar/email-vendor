@@ -998,6 +998,7 @@ def read_terms(text: str, today: Optional[date] = None) -> dict[str, Any]:
         terms["transit_days"] = days
     if days := _days(
         [
+            r"\b(\d{1,3})\s*free\s+days?\b",
             rf"\bfree\s*(?:time|days?|demurrage|detention|period)\b[^\d\n]{{0,25}}{span}",
             rf"\b{span}\s*(?:of\s+)?(?:combined\s+)?(?:free|(?:demurrage|detention)[\w /&]{{0,20}}free)\b",
         ],

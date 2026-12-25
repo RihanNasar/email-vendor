@@ -83,9 +83,7 @@ export function PortalError({ error, retry }: { error: Error; retry?: () => void
         <AlertTriangle className="size-7 text-muted" strokeWidth={1.5} aria-hidden />
         <h1 className="mt-3 text-2xl">{badLink ? "This link does not open" : "This page did not load"}</h1>
         <p className="mt-1.5 text-muted">{error.message}</p>
-        {badLink
-          ? <p className="mt-3">Check that you copied the whole link. If it still does not open, reply to the email it came in and ask for a new one.</p>
-          : <Button variant="primary" className="mt-5" onClick={retry ?? (() => window.location.reload())}>Try again</Button>}
+        {!badLink && <Button variant="primary" className="mt-5" onClick={retry ?? (() => window.location.reload())}>Try again</Button>}
       </div>
     </main>
   );

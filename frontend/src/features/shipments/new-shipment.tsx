@@ -53,7 +53,8 @@ function Form({ onCreate }: { onCreate: (body: S["ShipmentIn"]) => void }) {
   };
 
   return (
-    <form id="new-shipment" onSubmit={submit} noValidate className="grid gap-x-4 gap-y-5 md:grid-cols-2">
+    <form id="new-shipment" onSubmit={submit} noValidate
+      onChange={(e) => { const { name } = e.target as unknown as HTMLInputElement; if (errors[name]) setErrors((now) => ({ ...now, [name]: "" })); }} className="grid gap-x-4 gap-y-5 md:grid-cols-2">
       <div className="space-y-1.5 md:col-span-2">
         <span className="block text-sm font-medium">Mode</span>
         <Segmented label="Mode" value={mode} onChange={setMode} options={(Object.keys(MODE) as Mode[]).map((value) => ({ value, label: MODE[value] }))} />

@@ -53,7 +53,7 @@ export function Vendors() {
   return (
     <>
       <PageHeader title="Vendors" meta={list.data && <span>{plural(list.data.total, show === "inactive" ? "inactive vendor" : "vendor")}{list.data.total > list.data.items.length && `, first ${list.data.items.length} shown. Search to narrow it down`}</span>}
-        actions={canEdit && <><Button icon={<FileUp className="size-4" />} onClick={() => set({ import: "1" })}>Import</Button><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add vendor</Button></>}>
+        actions={canEdit && (rows.length > 0 || filtered) && <><Button icon={<FileUp className="size-4" />} onClick={() => set({ import: "1" })}>Import</Button><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add vendor</Button></>}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox className="w-full sm:w-72" value={q} onChange={(v) => set({ q: v })} placeholder="Search vendors" />
           <Select className="min-w-0 flex-1 basis-32 sm:w-44 sm:flex-none sm:basis-auto" aria-label="Kind" value={kind ?? ""} onChange={(e) => set({ kind: e.target.value })}>

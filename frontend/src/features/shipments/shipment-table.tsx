@@ -110,7 +110,7 @@ export function ShipmentBoard({ rows, showDelivered }: { rows: Row[]; showDelive
   const lanes = LANES.filter((status) => status !== "delivered" || showDelivered);
   return (
     <div className="scroll-thin -mx-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6" tabIndex={0} role="region" aria-label="Shipments by status">
-      <div className="grid min-w-max grid-flow-col gap-3 xl:min-w-0" style={{ gridAutoColumns: "minmax(216px, 1fr)" }}>
+      <div className="grid grid-flow-col gap-3" style={{ gridAutoColumns: "minmax(184px, 1fr)" }}>
         {lanes.map((status) => {
           const cards = rows.filter((r) => r.status === status);
           return (

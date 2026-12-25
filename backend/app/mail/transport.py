@@ -276,7 +276,7 @@ def fetch_unseen(
             _select(conn, folder[0], readonly=sent_folder)
             validity = conn.response("UIDVALIDITY")[1]
             validity = validity[0].decode() if validity and validity[0] else ""
-            first_time = not cursor.last_uid or cursor.uidvalidity != validity
+            first_time = cursor.uidvalidity != validity or not (cursor.uidvalidity or cursor.last_uid)
             since = _imap_day(utcnow() - timedelta(days=FIRST_SYNC_DAYS))
             uids = set() if sent_folder else set(_search(conn, "UNSEEN", "SINCE", since))
             if first_time:

@@ -18,6 +18,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
       </Table>
     );
 
+  const over = invoice.overcharge ?? 0;
   const agreedTotal = invoice.expected_lines.reduce((sum, l) => sum + l.amount, 0);
   return (
     <Table head={["Charge", "Agreed", "Billed", "Difference"]} cols="grid-cols-[minmax(0,1fr)_76px_76px] sm:grid-cols-[minmax(0,1fr)_92px_92px_84px]">
@@ -39,8 +40,9 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
       <Row total>
         <Cell>Total in {invoice.currency}</Cell>
         <Num>{n(agreedTotal)}</Num>
-        <Num className={invoice.overcharge && invoice.overcharge > 0 ? "text-over" : ""}>{n(invoice.total)}</Num>
-        <Num className="max-sm:hidden text-xs">{invoice.overcharge && invoice.overcharge > 0 ? <span className="text-over">+{n(invoice.overcharge)}</span> : ""}</Num>
+        <Num className={over > 0 ? "text-over" : ""}>{n(invoice.total)}</Num>
+        <Num className="max-sm:hidden text-xs">{/* Agreed charges that are not billed yet make the plain subtraction misleading, so it is left out. */}
+          {over > 0 && Math.abs(invoice.total - agreedTotal - over) < 0.01 && <span className="text-over">+{n(over)}</span>}</Num>
       </Row>
     </Table>
   );

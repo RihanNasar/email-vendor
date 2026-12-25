@@ -100,7 +100,7 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
     const node = e.currentTarget;
     window.setTimeout(() => node.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
   };
-  const pick = (next: Provider) => { setProvider(next); change(next === "other" ? {} : PRESET[next]); };
+  const pick = (next: Provider) => { setProvider(next); change(next !== "other" ? PRESET[next] : providerOf(form.imap_server) !== "other" ? { ...PRESET.gmail, imap_server: "", smtp_server: "" } : {}); };
   const bind = (key: keyof Form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => change({ [key]: e.target.value }) });
   const show = (key: keyof typeof errors) => (tried ? errors[key] : undefined);
   const servers = provider === "other";

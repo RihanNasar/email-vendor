@@ -42,7 +42,7 @@ export function Customers() {
   return (
     <>
       <PageHeader title="Customers" meta={list.data && <span>{plural(list.data.total, "customer")}{list.data.total > list.data.items.length && `, first ${list.data.items.length} shown. Search to narrow it down`}</span>}
-        actions={canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add customer</Button>}>
+        actions={canEdit && (rows.length > 0 || q) && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add customer</Button>}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox className="min-w-0 flex-1 basis-56 sm:max-w-72" value={q} onChange={(v) => set({ q: v })} placeholder="Search customers" />
           <Select className="w-44 md:hidden" aria-label="Sort by" value={sortParam(sort)} onChange={(e) => set({ sort: e.target.value })}>

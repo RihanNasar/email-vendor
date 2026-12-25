@@ -28,8 +28,8 @@ export function FormDrawer({ open, onClose, title, dirty, onSave, saving, action
 export function FormSection({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <fieldset className="space-y-4">
-      <legend className="mb-3 w-full border-b border-line pb-1.5 font-head text-lg font-semibold">{title}</legend>
-      {hint && <p className="!-mt-1 text-sm text-muted">{hint}</p>}
+      <legend className="w-full border-b border-line pb-1.5 font-head text-lg font-semibold">{title}</legend>
+      {hint && <p className="!mt-2 text-sm text-muted">{hint}</p>}
       {children}
     </fieldset>
   );

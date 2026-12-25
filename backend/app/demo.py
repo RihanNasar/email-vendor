@@ -405,7 +405,7 @@ class _Demo:
         db, c, p = self.db, self.customers, self.partners
         # Free time about to run out.
         s1 = self.live("Orchid", "Gulf", LANES[1], done={"booked": 34, "picked_up": 31, "departed": 29, "arrived": 6}, eta=-6, cost=[("Freight", 1980), ("Handling", 140)],
-                       sell=2460, container_no="MSCU6639871, TGHU7712546", bl_no="GLSNGB240917", vessel="Gulf Horizon 118W", free_days=7, demurrage_per_day=95,
+                       sell=2460, container_no="MSCU6639870, TGHU7712540", bl_no="GLSNGB240917", vessel="Gulf Horizon 118W", free_days=7, demurrage_per_day=95,
                        etd=self.today - timedelta(days=29), carrier="Gulf Line", shipper="Ningbo Ceramics Co", consignee="Orchid Retail Group", customer_ref="PO-88142")  # fmt: skip
         self.documents(s1, "commercial_invoice", "packing_list", "bill_of_lading")
         # Held at customs.

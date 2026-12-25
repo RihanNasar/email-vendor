@@ -18,7 +18,7 @@ export function ScoreBox({ card, large }: { card: Card; large?: boolean }) {
   );
 }
 
-const judge = (score: number) => (score >= 85 ? "One of your most dependable vendors" : score >= 70 ? "Dependable" : score >= 50 ? "Mixed. Check the weak points below" : "Often lets you down");
+const judge = (score: number) => (score >= 85 ? "Very dependable" : score >= 70 ? "Dependable" : score >= 50 ? "Mixed. Check the weak points below" : "Often lets you down");
 
 /** Each measure as an answer, with what it was measured on. */
 export function Scorecard({ card }: { card: Card }) {

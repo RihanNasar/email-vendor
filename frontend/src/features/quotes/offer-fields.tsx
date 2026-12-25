@@ -57,20 +57,21 @@ export function OfferFields({ draft, onChange, suggestions, supply, disabled }: 
         </div>
         <LinesEditor lines={draft.lines} onChange={(lines) => onChange({ lines })} currency={draft.currency} suggestions={suggestions} disabled={disabled} />
       </fieldset>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
-        <Field label={supply ? "Lead time, days" : "Transit days"} optional><Input className="num" inputMode="numeric" value={draft.transit} onChange={(e) => onChange({ transit: digits(e.target.value) })} disabled={disabled} /></Field>
-        {!supply && <Field label="Free days" optional><Input className="num" inputMode="numeric" value={draft.free} onChange={(e) => onChange({ free: digits(e.target.value) })} disabled={disabled} /></Field>}
+      <fieldset className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
+        <legend className="float-left w-full pb-3 text-sm text-muted">Good to know, all optional</legend>
+        <Field label={supply ? "Lead time, days" : "Transit days"}><Input className="num" inputMode="numeric" value={draft.transit} onChange={(e) => onChange({ transit: digits(e.target.value) })} disabled={disabled} /></Field>
+        {!supply && <Field label="Free days"><Input className="num" inputMode="numeric" value={draft.free} onChange={(e) => onChange({ free: digits(e.target.value) })} disabled={disabled} /></Field>}
         <div className={cn("col-span-2", supply && "md:col-span-3")}>
-          <Field label="Rate valid until" optional><Input type="date" min={dayFromNow(0)} value={draft.validUntil} onChange={(e) => onChange({ validUntil: e.target.value })} disabled={disabled} /></Field>
+          <Field label={supply ? "Price valid until" : "Rate valid until"}><Input type="date" min={dayFromNow(0)} value={draft.validUntil} onChange={(e) => onChange({ validUntil: e.target.value })} disabled={disabled} /></Field>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {QUICK.map((n) => { const day = dayFromNow(n); return <Button key={n} size="sm" disabled={disabled} aria-label={`Valid for ${n} days, until ${fmtDate(day)}`} aria-pressed={draft.validUntil === day} className={draft.validUntil === day ? "border-action bg-action-soft text-action" : undefined} onClick={() => onChange({ validUntil: day })}>{n} days</Button>; })}
           </div>
         </div>
-      </div>
+      </fieldset>
       <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-        {!supply && <Field label="Carrier" optional><Input value={draft.carrier} maxLength={255} placeholder="Line, airline or truck fleet" onChange={(e) => onChange({ carrier: e.target.value })} disabled={disabled} /></Field>}
-        {!supply && <Field label="Routing" optional><Input value={draft.routing} maxLength={255} placeholder="Direct, or via which port" onChange={(e) => onChange({ routing: e.target.value })} disabled={disabled} /></Field>}
-        <Field label="Notes" optional className="sm:col-span-2"><Textarea rows={3} maxLength={5000} value={draft.notes} placeholder="What is not included, conditions, sailing dates" onChange={(e) => onChange({ notes: e.target.value })} disabled={disabled} /></Field>
+        {!supply && <Field label="Carrier"><Input value={draft.carrier} maxLength={255} placeholder="Line, airline or truck fleet" onChange={(e) => onChange({ carrier: e.target.value })} disabled={disabled} /></Field>}
+        {!supply && <Field label="Routing"><Input value={draft.routing} maxLength={255} placeholder="Direct, or via which port" onChange={(e) => onChange({ routing: e.target.value })} disabled={disabled} /></Field>}
+        <Field label="Notes" className="sm:col-span-2"><Textarea rows={3} maxLength={5000} value={draft.notes} placeholder={supply ? "What is not included, stock, delivery terms" : "What is not included, conditions, sailing dates"} onChange={(e) => onChange({ notes: e.target.value })} disabled={disabled} /></Field>
       </div>
     </div>
   );

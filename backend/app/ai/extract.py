@@ -343,10 +343,14 @@ def read_mail(
     expects_rate: bool = False,
     has_files: bool = False,
     file_types: Sequence[str] = (),
+    automatic: bool = False,
     today: Optional[date] = None,
     thread_id: Optional[int] = None,
 ) -> tuple[Triage, Extraction]:
-    """Sorts a mail and reads its details in one call. text: only what they wrote now, without quoted mail."""
+    """Sorts a mail and reads its details in one call. text: only what they wrote now, without quoted mail.
+
+    automatic: sent by a machine, which is not worth a model's time.
+    """
     today = today or utcnow().date()
     labels = list(labels)
     whole = f"{subject}\n{text}"
@@ -364,13 +368,17 @@ def read_mail(
     parts.append(wrap(f"From: {sender}\nSubject: {subject}\n\n{text}"))
     if attachments:
         parts.append(f"Text of the attached files:\n{wrap(attachments[:12_000], 'files')}")
-    mail = client.complete_json(
-        db,
-        operation="triage",
-        system=f"{_TRIAGE}{_FIELDS}\nLeave fields empty when it is not a request.\n\n{SAFETY}",
-        user="\n\n".join(parts),
-        schema=_Mail,
-        thread_id=thread_id,
+    mail = (
+        None
+        if automatic
+        else client.complete_json(
+            db,
+            operation="triage",
+            system=f"{_TRIAGE}{_FIELDS}\nLeave fields empty when it is not a request.\n\n{SAFETY}",
+            user="\n\n".join(parts),
+            schema=_Mail,
+            thread_id=thread_id,
+        )
     )
     if mail is not None:
         names = {x.name.lower(): x.name for x in labels}
@@ -395,6 +403,7 @@ def read_mail(
         expects_rate=expects_rate,
         has_files=has_files,
         file_types=file_types,
+        automatic=automatic,
         labels=labels,
     )
     return Triage(**simple.__dict__), _from_rules(reading, whole)

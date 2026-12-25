@@ -1,6 +1,6 @@
 /** Drafts and queued mail. Shared by Approvals and the inbox. */
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useSendToast } from "@/api/hooks";
@@ -24,6 +24,33 @@ export function useAuthorName() {
 }
 
 type Outbox = S["Page_OutboxOut_"];
+type Tab = "waiting" | "sending" | "sent" | "failed" | "dismissed";
+
+export const TABS: { value: Tab; label: string; statuses: Status[]; empty: string; hint: string }[] = [
+  { value: "waiting", label: "Waiting", statuses: ["pending"], empty: "All clear", hint: "Nothing is waiting for you. When an agent writes something that needs a person, it appears here." },
+  { value: "sending", label: "Sending", statuses: ["scheduled", "sending"], empty: "Nothing is on its way out", hint: "Approved mail waits here for a few seconds, so you can still stop it." },
+  { value: "sent", label: "Sent", statuses: ["sent"], empty: "Nothing sent yet", hint: "Mail that has left, by you or by an agent." },
+  { value: "failed", label: "Failed", statuses: ["failed"], empty: "Nothing failed", hint: "If a mailbox refuses a message, it waits here so you can try again." },
+  { value: "dismissed", label: "Dismissed", statuses: ["dismissed"], empty: "Nothing dismissed", hint: "Drafts you turned down, and drafts that were no longer needed." },
+];
+
+/** One tab of the outbox. "Sending" is two states to the server and one to a person. */
+export function useOutboxTab(tab: (typeof TABS)[number]) {
+  const lists = useQueries({
+    queries: tab.statuses.map((status) => ({
+      queryKey: [...keys.outbox, "list", status],
+      queryFn: () => call(client.GET("/api/v1/outbox", { params: { query: { status, limit: 200 } } })),
+      refetchInterval: tab.value === "sending" ? 3_000 : 20_000,
+    })),
+  });
+  return {
+    items: lists.flatMap((l) => l.data?.items ?? []),
+    total: lists.reduce((n, l) => n + (l.data?.total ?? 0), 0),
+    isPending: lists.some((l) => l.isPending),
+    error: lists.find((l) => l.isError && !l.data)?.error ?? null,
+    refetch: () => { for (const l of lists) void l.refetch(); },
+  };
+}
 
 export function useOutboxActions({ onDecided }: { onDecided?: (item: Item) => void } = {}) {
   const sendToast = useSendToast();

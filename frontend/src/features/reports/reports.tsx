@@ -5,6 +5,7 @@ import { call, client } from "@/api/client";
 import { keys } from "@/api/hooks";
 import { useUrlFilters } from "@/features/vendors/table-tools";
 import { cn } from "@/lib/cn";
+import { daysUntil, fmtDate } from "@/lib/format";
 import { Button, Empty, ErrorState, PageBody, PageHeader, Segmented, Skeleton } from "@/ui";
 import { AiCost, Earnings, Origins, Savings, Speed, WeeklyTable, Wins } from "./sections";
 import { downloadCsv, sinceStart } from "./weekly";
@@ -31,7 +32,10 @@ export function Reports() {
   return (
     <>
       <PageHeader title="Reports" actions={r && r.weekly.length > 0 && <Button icon={<Download className="size-4" />} onClick={() => downloadCsv(r.weekly, r.days)}>Download weekly CSV</Button>}>
-        <Segmented label="Period" value={days} onChange={(v) => set({ days: v === "90" ? null : v })} options={[...PERIODS]} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Segmented label="Period" value={days} onChange={(v) => set({ days: v === "90" ? null : v })} options={[...PERIODS]} />
+          {r && r.weekly.length > 0 && -daysUntil(r.weekly[0].week) < r.days - 14 && <p className="text-sm text-muted">Your records start in the week of {fmtDate(r.weekly[0].week)}</p>}
+        </div>
       </PageHeader>
       <PageBody className="p-0 md:p-6">
         <div className={cn("border-line bg-panel md:rounded md:border", report.isPlaceholderData && "opacity-60 transition-opacity")}>{content}</div>

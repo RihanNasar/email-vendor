@@ -107,7 +107,7 @@ function StepForm({ step, actions, onDone }: { step: Step; actions: ShipmentActi
       <Field label="Happened on" hint={done ? `Marked by ${step.updated_by ?? "someone"} for ${fmtDateTime(step.done_at)}` : undefined}>
         <Input type="date" max={today} value={happened} onChange={(e) => setHappened(e.target.value)} />
       </Field>
-      <Field label="Note" optional hint="Customers see this on their tracking page."><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Vessel berthed late" /></Field>
+      <Field label="Note" optional hint="Only your team sees this."><Input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Vessel berthed late" /></Field>
       {done ? (
         <div className="flex justify-between gap-2">
           <Button size="sm" variant="ghost" onClick={() => save({ done_at: null })}>Not done yet</Button>

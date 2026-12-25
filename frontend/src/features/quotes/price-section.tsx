@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Pencil, Send } from "lucide-react";
+import { Eye, Pencil, Send } from "lucide-react";
 import { call, client } from "@/api/client";
 import { useCompany } from "@/api/hooks";
 import { daysUntil, fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
-import { Button, buttonClass, CopyButton, Empty, Panel, Tag } from "@/ui";
+import { Button, CopyButton, Dialog, Empty, Panel, Tag } from "@/ui";
+import { QuoteDocument } from "@/features/portal/quote-document";
 import { isClosed, type Quote, useQuoteAction } from "./hooks";
 import { MarginPanel } from "./margin-panel";
 import { PriceForm } from "./price-form";
@@ -19,6 +20,7 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
   const [draft, setDraft] = useState<PriceDraft | null>(null);
   // Holds the quote as the server answered, so the letter never quotes the price from before the save.
   const [sending, setSending] = useState<Quote | null>(null);
+  const [preview, setPreview] = useState(false);
   const [tried, setTried] = useState(false);
 
   // Building starts when an offer is chosen or the price is reopened, and starts over for another offer.
@@ -101,12 +103,16 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
         {quote.sent_at ? (
           <>
             <CopyButton text={quote.customer_url}>Copy customer link</CopyButton>
-            <a href={quote.customer_url} target="_blank" rel="noreferrer" className={buttonClass("ghost", "sm")}><ExternalLink className="size-4" aria-hidden />See what they see</a>
+            <Button size="sm" variant="ghost" icon={<Eye className="size-4" />} onClick={() => setPreview(true)}>See what they see</Button>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">Sent {fmtDateTime(quote.sent_at)} {quote.viewed_at ? <Tag tone="transit">Opened {fmtDateTime(quote.viewed_at)}</Tag> : !isClosed(quote) && <Tag>Not opened yet</Tag>}</span>
           </>
         ) : <span className="text-sm text-muted">Not sent. The customer cannot see it yet.</span>}
       </div>
       {sendDialog}
+      {/* Their page, drawn here: opening the real link would count as the customer reading it. */}
+      <Dialog open={preview} onOpenChange={setPreview} size="lg" title={`Quote ${quote.ref} as the customer sees it`}>
+        <QuoteDocument quote={{ ...quote, cargo: quote, currency: quote.sell_currency, lines: quote.sell_lines, total: quote.sell_total!, transit_days: selected?.transit_days ?? null }} />
+      </Dialog>
     </Panel>
   );
 }

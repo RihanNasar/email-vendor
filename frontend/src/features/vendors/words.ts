@@ -8,7 +8,7 @@ type Card = S["Scorecard"];
 export function priceWords(index: number | null | undefined): string | null {
   if (index == null) return null;
   const above = Math.round((index - 1) * 100);
-  return above < 1 ? "At the cheapest price" : `${above}% above the cheapest`;
+  return above < 1 ? "The cheapest" : `${above}% above the cheapest`;
 }
 
 export const answerWords = (card: Card): string | null =>

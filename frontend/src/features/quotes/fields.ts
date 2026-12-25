@@ -67,7 +67,4 @@ export function cargoRows(cargo: S["Cargo"], skip: CargoName[] = []): { name: Ca
   return ALL.filter((n) => !skip.includes(n) && filled(cargo, n)).map((n) => ({ name: n, label: label[n] ?? fieldLabel(n), text: fieldText(cargo, n) + (unit[n] ?? "") }));
 }
 
-export const place = (city?: string | null, country?: string | null) =>
-  city && country && !city.toLowerCase().includes(country.toLowerCase()) ? `${city}, ${country}` : city || country || null;
-
 export const currencyOptions = (...extra: (string | null | undefined)[]) => [...new Set([...extra.filter((c): c is string => !!c), ...CURRENCIES])];

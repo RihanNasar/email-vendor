@@ -87,7 +87,9 @@ function Setup({ onDone }: { onDone: (result: S["SessionOut"]) => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!Object.values(errors).some(Boolean)) setup.mutate();
+    if (!Object.values(errors).some(Boolean)) return setup.mutate();
+    const form = e.currentTarget as HTMLElement;
+    window.setTimeout(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
   };
   const show = (key: keyof typeof errors) => (tried ? errors[key] : undefined);
   return (

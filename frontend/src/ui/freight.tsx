@@ -107,7 +107,7 @@ export function MilestoneRail({ milestones, held, labels }: { milestones: S["Mil
           {milestones.map((m, i) => (
             <span key={m.id} className={cn("flex items-center", i > 0 && "flex-1")}>
               {i > 0 && <span className={cn("h-0.5 flex-1", i <= last ? "bg-transit" : "bg-line")} />}
-              <span className={cn("size-2 rounded-[1px]", i < last && "bg-transit", i === last && (held ? "bg-over" : "bg-transit ring-2 ring-transit/25"), i > last && "border border-edge/70 bg-panel")} />
+              <span className={cn("size-2 rounded-[1px]", i === last ? (held ? "bg-over" : "bg-transit ring-2 ring-transit/25") : m.done_at ? "bg-transit" : "border border-edge/70 bg-panel")} />
             </span>
           ))}
         </span>

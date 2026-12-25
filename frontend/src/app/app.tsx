@@ -57,7 +57,7 @@ function RequireSession() {
     return () => window.removeEventListener("fp-signed-out", out);
   }, [qc]);
   if (!signedIn) return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
-  return <Shell><ErrorBoundary key={location.pathname.startsWith("/inbox") ? "inbox" : location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
+  return <Shell><ErrorBoundary key={/^\/(inbox|invoices)/.exec(location.pathname)?.[1] ?? location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
 }
 
 export function App() {

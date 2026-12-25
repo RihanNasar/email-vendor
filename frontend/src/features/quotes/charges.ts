@@ -22,6 +22,6 @@ export function chargeSuggestions({ kind, mode }: Request): string[] {
 /** Lines to start from: the main charge, or one line per item for goods. */
 export function startingLines(request: Request): S["ChargeLine"][] {
   if (request.kind === "supply" && request.items.length)
-    return request.items.slice(0, 40).map((i) => ({ label: `${fmtNumber(i.quantity, 2)} ${i.unit} ${i.description}`.slice(0, 200), amount: 0 }));
+    return request.items.slice(0, 40).map((i) => ({ label: `${i.description.slice(0, 160)}, ${fmtNumber(i.quantity, 2)} ${i.unit}`, amount: 0 }));
   return [{ label: chargeSuggestions(request)[0], amount: 0 }];
 }

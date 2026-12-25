@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.db import SessionLocal, utcnow
 from app.domain import settings_store
 from app.domain.events import SYSTEM, record
-from app.domain.models import Event, Message, OutboxItem, Partner, Quote, RateRequest, Shipment, Thread
+from app.domain.models import Event, Message, Partner, Quote, RateRequest, Shipment, Thread
 from app.mail import fraud, parser, transport
 from app.mail.parser import ParsedMail
 from app.services import checks, customers, files, partners, threads
@@ -300,10 +300,19 @@ def _known(db: Session) -> Callable[[list[str]], set[str]]:
 
 def _belongs_here(db: Session, mail: ParsedMail) -> bool:
     """From the Sent folder we only take what continues a conversation we have, not somebody's private mail."""
-    if db.scalar(select(OutboxItem.id).where(OutboxItem.status == "sending").limit(1)):
-        # It may be the very mail that is leaving now, which sender.py stores itself.
+    thread = _by_references(db, mail)[0]
+    if thread is None:
         return False
-    return _by_references(db, mail)[0] is not None
+    # Some servers give our own mail a new Message-ID, so the copy looks like another one.
+    window = timedelta(minutes=5)
+    copy = select(Message.id).where(
+        Message.thread_id == thread.id,
+        Message.direction == "out",
+        Message.source != "mailbox",
+        Message.subject == mail.subject,
+        Message.sent_at.between(mail.sent_at - window, mail.sent_at + window),
+    )
+    return db.scalar(copy.limit(1)) is None
 
 
 def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
@@ -324,11 +333,14 @@ def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
             tries: dict[str, int] = dict(saved.get("tries") or {})
             skip = [int(uid) for uid, n in tries.items() if n >= MAX_TRIES]
 
-            def remember(cursor=cursor, tries=tries, key=key) -> None:
+            failed: list[int] = []
+
+            def remember(cursor=cursor, tries=tries, key=key, failed=failed) -> None:
                 value = {
                     "mailbox": [box.email_address, box.imap_server],
                     "uidvalidity": cursor.uidvalidity,
-                    "last_uid": cursor.last_uid,
+                    # Not past one that has to be tried again: somebody may have read it on a phone by then.
+                    "last_uid": min([cursor.last_uid, *(uid - 1 for uid in failed)]),
                     "tries": dict(list(tries.items())[-200:]),
                 }
                 settings_store.put(db, key, value)
@@ -360,6 +372,8 @@ def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
                         db.rollback()
                         log.exception("Could not store a mail")
                         tries[str(fetched.uid)] = tries.get(str(fetched.uid), 0) + 1
+                        if tries[str(fetched.uid)] < MAX_TRIES:
+                            failed.append(fetched.uid)
                         continue
                     tries.pop(str(fetched.uid), None)
                     fetched.mark_seen()
