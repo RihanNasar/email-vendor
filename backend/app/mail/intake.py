@@ -123,6 +123,8 @@ def _customer_request(db: Session, thread: Thread, message: Message, category: s
             return
     elif category not in _REQUESTS or _lookalike(thread):
         return
+    elif category == "customs" and (thread.shipment or not (found.fields or found.items)):
+        return  # trouble with cargo that is on its way, not a new job
     else:
         contact = threads.reply_address(db, thread)
         if contact and customers._is_our_own(db, contact):

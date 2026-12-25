@@ -1,4 +1,5 @@
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,9 +18,7 @@ def make_thread(db, subject="Rates to Jeddah", *, inbound=True, sender="omar@acm
     values = {"needs_reply": inbound, "reply_due_at": now if inbound else None, "last_inbound_at": now, **values}
     thread = m.Thread(subject=subject, contact_name="Omar", contact_email=sender, message_count=1, **values)
     thread.messages.append(
-        m.Message(
-            direction="in", from_email=sender, subject=subject, body_text=text, message_ref=f"<{id(thread)}@x.com>"
-        )
+        m.Message(direction="in", from_email=sender, subject=subject, body_text=text, message_ref=f"<{uuid4()}@x.com>")
     )
     db.add(thread)
     db.commit()
@@ -237,3 +236,15 @@ def test_viewer_can_look_but_not_touch(viewer, db):
         ("post", "/outbox/approve", {"ids": [1]}),
     ):
         assert getattr(viewer, method)(f"{API}{path}", json=body).status_code == 403, path
+
+
+def test_draft_and_reprocess(client, db):
+    thread = make_thread(db, text="Please quote 2x40HC of ceramic tiles from Shanghai to Jeddah, 24 tons")
+    out = client.post(f"{API}/threads/{thread.id}/draft", json={"instruction": "We will call you."}).json()
+    assert out["ai"] is False and "We will call you." in out["body"]
+    out = client.post(f"{API}/threads/{thread.id}/reprocess").json()
+    assert out["category"] == "quote_request" and out["quote"]["ref"].startswith("Q-")
+    empty = m.Thread(subject="only ours", contact_email="a@b.co")
+    db.add(empty)
+    db.commit()
+    assert client.post(f"{API}/threads/{empty.id}/reprocess").status_code == 400
