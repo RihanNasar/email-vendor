@@ -91,6 +91,7 @@ export const OUTBOX_KIND: Record<S["OutboxOut"]["kind"], string> = {
   quote_followup: "Quote follow-up",
   status_update: "Status update",
   document_request: "Document request",
+  cutoff_reminder: "Cut-off reminder",
   invoice_dispute: "Invoice query",
   outcome_notice: "Outcome note",
 };

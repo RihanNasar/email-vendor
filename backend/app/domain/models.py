@@ -433,6 +433,8 @@ class Shipment(Owned, CargoFields, Timestamps, Base):
     cost_total: Mapped[Optional[float]] = mapped_column(Float)
     cost_lines: Mapped[list[dict]] = mapped_column(JSON, default=list)
     sell_total: Mapped[Optional[float]] = mapped_column(Float)
+    # {"si"|"vgm"|"cy": {"due_on", "due_time", "done_at", "source": "email"|"user", "evidence"}}, see services/cutoffs.py
+    cutoffs: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
     legacy_id: Mapped[Optional[int]] = mapped_column(Integer)
@@ -527,7 +529,7 @@ class OutboxItem(Owned, Timestamps, Base):
     # "user", or the key of the agent that wrote it.
     author: Mapped[str] = mapped_column(String(40), default="user", index=True)
     # reply|missing_info|rate_request|rate_reminder|quote|quote_followup|status_update|
-    # document_request|invoice_dispute|outcome_notice
+    # document_request|cutoff_reminder|invoice_dispute|outcome_notice
     kind: Mapped[str] = mapped_column(String(30), default="reply")
     title: Mapped[str] = mapped_column(String(255))
     reason: Mapped[Optional[str]] = mapped_column(Text)  # why the agent wants to send this

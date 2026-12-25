@@ -27,7 +27,7 @@ from app.domain.models import (
     Thread,
 )
 from app.mail import parser
-from app.services import customers, invoices, partners, quotes, shipments, threads
+from app.services import customers, cutoffs, invoices, partners, quotes, shipments, threads
 
 log = logging.getLogger(__name__)
 
@@ -248,6 +248,28 @@ def _shipment_papers(db: Session, thread: Thread, message: Message, shipment: Sh
         shipments.attach_file(db, shipment, file, actor=TRIAGE)
 
 
+def _booking_cutoffs(db: Session, thread: Thread, message: Message, text: str, papers: str) -> None:
+    """Carriers put their cut-offs in the booking confirmation, where they are easy to overlook."""
+    if agent_config.mode(db, "cutoff_watch") == "off" or _lookalike(thread):
+        return
+    found = cutoffs.read(f"{text}\n\n{papers}")
+    if not found:
+        return
+    shipment = thread.shipment or shipments.find_by_reference(db, f"{message.subject}\n{text}\n{papers}")
+    if shipment is None:
+        return
+    if not _is_party(shipment, thread, message):
+        note = (
+            f"This gives cut-offs for {shipment.ref}, but not from an address on that job. Check it and add them there."
+        )
+        record(db, "thread", thread.id, "unclear", note, TRIAGE)
+        return
+    if thread.shipment_id is None:
+        thread.shipment_id, thread.shipment = shipment.id, shipment
+    for said in cutoffs.from_mail(db, shipment, found, Actor.agent("cutoff_watch")):
+        record(db, "thread", thread.id, "cutoff", f"{shipment.ref}. {said}", Actor.agent("cutoff_watch"))
+
+
 def _answer_status(db: Session, thread: Thread, message: Message, shipment: Shipment) -> None:
     if not _is_party(shipment, thread, message) or thread.partner_id:
         return
@@ -399,6 +421,7 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
         if triage.category in (*_REQUESTS, "question", "other", "document"):
             _customer_request(db, thread, message, triage.category, found)
 
+    _booking_cutoffs(db, thread, message, text, papers)
     if triage.category in ("status_check", "document", "question", "other") or (files and not bills):
         clue = "\n".join([message.subject, text, *(str(v) for f in files for v in (f.extracted or {}).values())])
         shipment = thread.shipment or shipments.find_by_reference(db, clue)

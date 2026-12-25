@@ -1221,7 +1221,7 @@ export interface paths {
         };
         /**
          * List Shipments
-         * @description Sorted by next step date. attention: exception open, step overdue, free time running out, or documents missing near arrival.
+         * @description Sorted by next step date. attention: exception open, cut-off close, step overdue, free time running out, or documents missing near arrival.
          */
         get: operations["list_shipments_api_v1_shipments_get"];
         put?: never;
@@ -1269,6 +1269,23 @@ export interface paths {
          * @description Completing one moves the shipment status along.
          */
         patch: operations["update_milestone_api_v1_shipments__shipment_id__milestones__milestone_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/cutoffs/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Cutoff */
+        patch: operations["update_cutoff_api_v1_shipments__shipment_id__cutoffs__code__patch"];
         trace?: never;
     };
     "/api/v1/shipments/{shipment_id}/documents/{slot_id}": {
@@ -1774,7 +1791,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+            key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             /** Name */
             name: string;
             /** Description */
@@ -2191,6 +2208,41 @@ export interface components {
             revenue_base: number;
             /** Last Contact At */
             last_contact_at: string | null;
+        };
+        /**
+         * CutoffOut
+         * @description The last day, and perhaps time, the carrier accepts something. Port local time, exactly as they wrote it.
+         */
+        CutoffOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "si" | "vgm" | "cy";
+            /** Label */
+            label: string;
+            /** Due On */
+            due_on?: string | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Done At */
+            done_at?: string | null;
+            /** Source */
+            source?: ("email" | "user") | null;
+            /** Evidence */
+            evidence?: string | null;
+        };
+        /**
+         * CutoffPatch
+         * @description Saving anything also confirms a date that was read from an email.
+         */
+        CutoffPatch: {
+            /** Due On */
+            due_on?: string | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Done */
+            done?: boolean | null;
         };
         /**
          * DeskItem
@@ -2894,7 +2946,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "invoice_dispute" | "outcome_notice";
+            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "cutoff_reminder" | "invoice_dispute" | "outcome_notice";
             /** Title */
             title: string;
             /** Reason */
@@ -4289,6 +4341,8 @@ export interface components {
             thread_id: number | null;
             /** Documents */
             documents: components["schemas"]["DocumentSlotOut"][];
+            /** Cutoffs */
+            cutoffs: components["schemas"]["CutoffOut"][];
             /** Files */
             files: components["schemas"]["FileOut"][];
             /** Invoices */
@@ -6336,7 +6390,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+                key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             };
             cookie?: never;
         };
@@ -7574,6 +7628,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MilestonePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_cutoff_api_v1_shipments__shipment_id__cutoffs__code__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: number;
+                code: "si" | "vgm" | "cy";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CutoffPatch"];
             };
         };
         responses: {

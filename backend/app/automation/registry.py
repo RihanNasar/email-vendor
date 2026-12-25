@@ -85,6 +85,23 @@ AGENTS: dict[str, AgentSpec] = {
             option_labels={"days_before_eta": "Days before arrival to start", "repeat_days": "Days between reminders"},
         ),
         AgentSpec(
+            "customer_updates",
+            "Customer updates",
+            "Writes to the customer when their cargo leaves, arrives or is delayed, before they have to ask.",
+            "ask",
+            options={"delay_days": 2},
+            option_labels={"delay_days": "Days of delay worth telling them about"},
+        ),
+        AgentSpec(
+            "cutoff_watch",
+            "Cut-off watch",
+            "Reads the carrier's cut-offs from booking emails, and asks the customer for shipping instructions and "
+            "the verified weight before they pass.",
+            "ask",
+            options={"days_before": 3},
+            option_labels={"days_before": "Days before the cut-off to ask"},
+        ),
+        AgentSpec(
             "quote_followup",
             "Quote follow-up",
             "Checks in with customers who have not answered a quote.",

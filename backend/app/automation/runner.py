@@ -17,7 +17,7 @@ from app.domain import outbox
 from app.domain.events import Actor, record
 from app.domain.models import Event, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread
 from app.mail import sender
-from app.services import invoices, quotes, shipments
+from app.services import cutoffs, invoices, quotes, shipments
 
 log = logging.getLogger(__name__)
 
@@ -137,6 +137,95 @@ def document_chaser(db: Session) -> None:
             thread=db.get(Thread, shipment.thread_id) if shipment.thread_id else None,
             shipment=shipment,
             dedupe_key=f"docs:{shipment.id}:{missing}:{count}",
+        )
+
+
+def customer_updates(db: Session) -> None:
+    """One mail for what happened since the last one, so three steps ticked off in a row are one update."""
+    delay, now = agent_config.options(db, "customer_updates")["delay_days"], utcnow()
+    news = db.scalars(
+        select(Event)
+        .where(
+            Event.entity_type == "shipment",
+            Event.verb.in_(("milestone", "eta_changed")),
+            Event.created_at >= now - timedelta(days=2),
+        )
+        .order_by(Event.id)
+    )
+    latest: dict[int, tuple[Event, str, str]] = {}
+    for event in news.all():
+        shipment = db.get(Shipment, event.entity_id)
+        if shipment is None or shipment.status == "cancelled":
+            continue
+        if event.verb == "milestone":
+            code = event.data.get("code")
+            step = next((x for x in shipment.milestones if x.code == code), None)
+            # Old steps filled in later are bookkeeping, not news.
+            if code not in ("departed", "arrived", "delivered") or not step or not step.done_at:
+                continue
+            if step.done_at < now - timedelta(days=5):
+                continue
+            latest[shipment.id] = (event, code, f"{step.label} on {shipments.day(step.done_at)}")
+        else:
+            before, after = event.data.get("from"), event.data.get("to")
+            if not before or not after or shipment.eta is None or shipment.eta.isoformat() != after:
+                continue
+            days = (datetime.fromisoformat(after) - datetime.fromisoformat(before)).days
+            if days >= delay and shipment.status in ("planned", "booked", "in_transit"):
+                what = f"Arrival moved {days} days, to {shipments.day(shipment.eta)}"
+                latest[shipment.id] = (event, f"eta:{after}", what)
+    for shipment_id, (event, what, reason) in latest.items():
+        shipment = db.get(Shipment, shipment_id)
+        to = shipment.contact_email or (shipment.customer.email if shipment.customer else None)
+        key = f"update:{shipment.id}:{what}"
+        if not to or db.scalar(select(OutboxItem.id).where(OutboxItem.dedupe_key == key)):
+            continue
+        told = _sent(db, "status_update", shipment_id=shipment.id)[1]
+        if told and told >= event.created_at:
+            continue  # somebody has written to them since
+        outbox.cancel_agent_drafts(
+            db, reason="There is newer news", shipment_id=shipment.id, kind="status_update", author="customer_updates"
+        )
+        if _open_mail(db, "status_update", shipment_id=shipment.id):
+            continue
+        subject, body = shipments.status_email(db, shipment)
+        outbox.queue(
+            db,
+            author="customer_updates",
+            kind="status_update",
+            title=f"Tell the customer: {shipment.ref}",
+            reason=reason,
+            to=[to],
+            subject=subject,
+            body=body,
+            thread=db.get(Thread, shipment.thread_id) if shipment.thread_id else None,
+            shipment=shipment,
+            dedupe_key=key,
+        )
+
+
+def cutoff_watch(db: Session) -> None:
+    until = utcnow().date() + timedelta(days=agent_config.options(db, "cutoff_watch")["days_before"])
+    today = utcnow().date()
+    for shipment in shipments.active(db, Shipment.status.in_(("planned", "booked"))):
+        due = [c for c in cutoffs.pending(shipment) if c[0] in ("si", "vgm") and today <= c[1] <= until]
+        to = shipment.contact_email or (shipment.customer.email if shipment.customer else None)
+        if not due or not to or _open_mail(db, "cutoff_reminder", shipment_id=shipment.id):
+            continue
+        subject, body = shipments.cutoff_email(db, shipment, due)
+        code, on, at = due[0]
+        outbox.queue(
+            db,
+            author="cutoff_watch",
+            kind="cutoff_reminder",
+            title=f"Ask before the cut-off: {shipment.ref}",
+            reason=f"{cutoffs.applies(shipment)[code]}: cut-off {shipments.day(on)}{f' at {at}' if at else ''}",
+            to=[to],
+            subject=subject,
+            body=body,
+            thread=db.get(Thread, shipment.thread_id) if shipment.thread_id else None,
+            shipment=shipment,
+            dedupe_key=f"cutoff:{shipment.id}:" + ",".join(f"{c}{d:%m%d}" for c, d, _ in due),
         )
 
 
@@ -263,6 +352,8 @@ JOBS: dict[str, Callable[[Session], None]] = {
     "price_builder": quoting.price_builder,
     "rate_chaser": rate_chaser,
     "document_chaser": document_chaser,
+    "customer_updates": customer_updates,
+    "cutoff_watch": cutoff_watch,
     "quote_followup": quote_followup,
     "free_time_watch": free_time_watch,
     "invoice_auditor": invoice_auditor,

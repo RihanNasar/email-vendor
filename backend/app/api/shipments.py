@@ -8,7 +8,7 @@ from app.core.security import current_user
 from app.domain import schemas as s
 from app.domain.events import Actor, history, record
 from app.domain.models import Customer, Partner, User
-from app.services import checks, customers, files, shipments
+from app.services import checks, customers, cutoffs, files, shipments
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ def list_shipments(
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ):
-    """Sorted by next step date. attention: exception open, step overdue, free time running out, or documents missing near arrival."""
+    """Sorted by next step date. attention: exception open, cut-off close, step overdue, free time running out, or documents missing near arrival."""
     rows, total = shipments.listing(
         db,
         view=view,
@@ -90,6 +90,20 @@ def update_milestone(
     if milestone is None:
         raise HTTPException(404, "This shipment has no such step")
     shipments.update_milestone(db, shipment, milestone, body.model_dump(exclude_unset=True), Actor.user(user))
+    db.commit()
+    return shipments.to_out(db, shipment)
+
+
+@router.patch("/shipments/{shipment_id}/cutoffs/{code}", response_model=s.ShipmentOut)
+def update_cutoff(
+    shipment_id: int,
+    code: s.CutoffCode,
+    body: s.CutoffPatch,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    shipment = shipments.get(db, shipment_id)
+    cutoffs.change(db, shipment, code, body, Actor.user(user))
     db.commit()
     return shipments.to_out(db, shipment)
 

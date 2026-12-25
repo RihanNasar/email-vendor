@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertOctagon, Ban, ChevronLeft, Mail, MoreHorizontal, RotateCcw, Ship } from "lucide-react";
+import { AlertOctagon, Ban, ChevronLeft, ClipboardCopy, Mail, MoreHorizontal, RotateCcw, Ship } from "lucide-react";
+import { toast } from "sonner";
 import { ApiError, type S } from "@/api/client";
 import { useCan } from "@/api/hooks";
 import { daysUntil, fmtAgo, fmtDate } from "@/lib/format";
@@ -11,6 +12,8 @@ import {
   Button, buttonClass, Confirm, CopyButton, Dialog, Empty, ErrorState, Field, FileChip, Fold, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,
   NoteBox, PageBody, Panel, Ref, Skeleton, Tag, Textarea,
 } from "@/ui";
+import { asTable } from "./copy";
+import { cutoffNote, Cutoffs, hasCutoffs } from "./cutoffs";
 import { useShipment, useShipmentActions, useShipmentEvents, type ShipmentActions } from "./data";
 import { Details } from "./details";
 import { DocumentsPanel } from "./documents";
@@ -44,6 +47,9 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
   const ask = () => actions.requestDocuments.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Ask for documents" }) });
   const update = () => actions.sendUpdate.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Update for the customer" }) });
   const cancelled = s.status === "cancelled";
+  const cut = cutoffNote(s.cutoffs);
+  const [cutOpen, setCutOpen] = useState<boolean | null>(null);
+  const copy = () => navigator.clipboard.writeText(asTable(s)).then(() => toast.success("Copied. Paste it into a spreadsheet or your other system."), () => toast.error("Could not copy"));
   const missing = s.documents.filter((d) => d.required && (d.status === "missing" || d.status === "rejected")).length;
   const clock = hasFreeTime(s) && <FreeTimePanel shipment={s} actions={actions} canEdit={canEdit} />;
   const documents = <DocumentsPanel shipment={s} actions={actions} canEdit={canEdit} onAsk={ask} asking={actions.requestDocuments.isPending} />;
@@ -65,8 +71,10 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
           <>
             <CopyButton text={s.tracking_url}>Tracking link</CopyButton>
             {canEdit && !cancelled && <Button icon={<Mail className="size-4" />} loading={actions.sendUpdate.isPending} onClick={update}>Send update</Button>}
+            {!canEdit && <Button onClick={copy}>Copy details</Button>}
             {canEdit && (
               <Menu trigger={<IconButton label="More actions"><MoreHorizontal /></IconButton>}>
+                <MenuItem icon={<ClipboardCopy />} onSelect={copy}>Copy all details</MenuItem>
                 {!s.exception && !cancelled && <MenuItem icon={<AlertOctagon />} onSelect={() => setProblem(true)}>Report a problem</MenuItem>}
                 {!cancelled && (
                   <>
@@ -88,6 +96,7 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
       {s.exception && <ProblemBanner shipment={s} actions={actions} canEdit={canEdit} onEdit={() => setProblem(true)} />}
       <PageBody className="max-w-[920px] pt-6">
         <div className="relief mb-8 px-5 py-2 md:px-8 md:py-4"><Journey shipment={s} actions={actions} canEdit={canEdit} /></div>
+        {hasCutoffs(s) && <Fold title="Cut-offs" note={<span className={cut.tone}>{cut.text}</span>} open={cutOpen ?? cut.close} onOpenChange={setCutOpen}><Cutoffs shipment={s} actions={actions} canEdit={canEdit} /></Fold>}
         <Fold title="Documents" note={missing ? <span className="text-flag-text">{missing} missing</span> : s.documents.length ? "All here" : "None needed"}>{documents}</Fold>
         {clock && <Fold title="Free time" note={s.free_time ? <span className={freeTimeText(s.free_time).tone}>{freeTimeText(s.free_time).text}</span> : "Not set"}>{clock}</Fold>}
         <Fold title="Details" note={s.commodity}><div className="grid gap-x-12 gap-y-8 md:grid-cols-2 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:text-muted"><Details shipment={s} actions={actions} canEdit={canEdit && !cancelled} /></div></Fold>

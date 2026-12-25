@@ -2395,6 +2395,8 @@
         "rate_chaser",
         "status_responder",
         "document_chaser",
+        "customer_updates",
+        "cutoff_watch",
         "quote_followup",
         "free_time_watch",
         "invoice_auditor"
@@ -4250,7 +4252,7 @@
      "shipments"
     ],
     "summary": "List Shipments",
-    "description": "Sorted by next step date. attention: exception open, step overdue, free time running out, or documents missing near arrival.",
+    "description": "Sorted by next step date. attention: exception open, cut-off close, step overdue, free time running out, or documents missing near arrival.",
     "operationId": "list_shipments_api_v1_shipments_get",
     "security": [
      {
@@ -4574,6 +4576,77 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/MilestonePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShipmentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/{shipment_id}/cutoffs/{code}": {
+   "patch": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Update Cutoff",
+    "operationId": "update_cutoff_api_v1_shipments__shipment_id__cutoffs__code__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "shipment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Shipment Id"
+      }
+     },
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "si",
+        "vgm",
+        "cy"
+       ],
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CutoffPatch"
        }
       }
      }
@@ -6066,6 +6139,8 @@
        "rate_chaser",
        "status_responder",
        "document_chaser",
+       "customer_updates",
+       "cutoff_watch",
        "quote_followup",
        "free_time_watch",
        "invoice_auditor"
@@ -7393,6 +7468,133 @@
      "last_contact_at"
     ],
     "title": "CustomerRow"
+   },
+   "CutoffOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "enum": [
+       "si",
+       "vgm",
+       "cy"
+      ],
+      "title": "Code"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "due_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Time"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "email",
+         "user"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "evidence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Evidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "label"
+    ],
+    "title": "CutoffOut",
+    "description": "The last day, and perhaps time, the carrier accepts something. Port local time, exactly as they wrote it."
+   },
+   "CutoffPatch": {
+    "properties": {
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "due_time": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Time"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "CutoffPatch",
+    "description": "Saving anything also confirms a date that was read from an email."
    },
    "DeskItem": {
     "properties": {
@@ -9721,6 +9923,7 @@
        "quote_followup",
        "status_update",
        "document_request",
+       "cutoff_reminder",
        "invoice_dispute",
        "outcome_notice"
       ],
@@ -15548,6 +15751,13 @@
       "type": "array",
       "title": "Documents"
      },
+     "cutoffs": {
+      "items": {
+       "$ref": "#/components/schemas/CutoffOut"
+      },
+      "type": "array",
+      "title": "Cutoffs"
+     },
      "files": {
       "items": {
        "$ref": "#/components/schemas/FileOut"
@@ -15613,6 +15823,7 @@
      "quote",
      "thread_id",
      "documents",
+     "cutoffs",
      "files",
      "invoices",
      "tracking_url"

@@ -570,6 +570,13 @@ class _Demo:
             self.live("Verde", "Desert", LANES[3], done={"booked": 3, "picked_up": 1.5, "departed": 1.2}, eta=1, cost=[("Freight", 6100)], sell=7050, currency="SAR",
                       vessel="Truck RUH 4471", etd=self.today - timedelta(days=1), shipper="Verde Foods FZE", consignee="Verde Foods Riyadh"),
             "commercial_invoice", "packing_list")  # fmt: skip
+        # Booked, with the first cut-off tomorrow.
+        s5 = self.live("Tamkeen", "Gulf", LANES[0], done={"booked": 1}, eta=27, cost=[("Ocean freight", 1910), ("Origin charges", 210)], sell=2480,
+                       booking_no="GLB7741205", vessel="Gulf Crest 124W", carrier="Gulf Line", etd=self.today + timedelta(days=4))  # fmt: skip
+        s5.cutoffs = {
+            code: {"due_on": (self.today + timedelta(days=ahead)).isoformat(), "due_time": at, "source": "email", "evidence": words}
+            for code, ahead, at, words in (("si", 1, "17:00", "SI cut-off"), ("vgm", 2, "12:00", "VGM cut-off"), ("cy", 3, "18:00", "CY closing"))
+        }  # fmt: skip
         self.live(
             "Lotus",
             "Skybridge",

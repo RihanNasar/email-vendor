@@ -13,11 +13,11 @@ vendor bills are checked against the price that was agreed.
 - **Quotes**: ask several vendors at once, compare their offers side by side, add margin, send the customer a link.
 - **Vendor links**: vendors answer rate requests, update shipments and send documents and invoices from a link. No account.
 - **Customer links**: customers accept or decline a quote and follow their shipment from a link.
-- **Shipments**: milestones, document checklist, and a free-time clock that warns before demurrage starts.
+- **Shipments**: milestones, carrier cut-offs, document checklist, and a free-time clock that warns before demurrage starts.
 - **Invoices**: every vendor bill is compared line by line with the agreed rate.
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
-- **Agents**: ten of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
-  them, one compares the offers and prices the quote, others chase rates, documents and answers. Prices, rate requests
+- **Agents**: twelve of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
+  them, one compares the offers and prices the quote, others chase rates, documents and answers, read cut-offs from booking emails and tell customers when cargo moves. Prices, rate requests
   and money disputes always wait for a person. Every mail has an undo window.
 - **Ask**: questions about quotes, vendors and shipments, answered from your own records, with a button for the next step.
 - **Clients**: whoever runs the installation adds companies, sets an AI budget for each, sees how much they use it, and

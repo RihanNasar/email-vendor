@@ -21,7 +21,7 @@ from app.domain import settings_store
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import File, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread, User
 from app.mail import transport
-from app.services import files, quotes, shipments, threads
+from app.services import cutoffs, files, quotes, shipments, threads
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +69,12 @@ def overtaken(db: Session, item: OutboxItem) -> Optional[str]:
     elif item.kind == "document_request":
         if shipment is None or shipment.status in shipments.CLOSED or not shipments.documents_from_customer(shipment):
             return "All documents have arrived"
+    elif item.kind == "cutoff_reminder":
+        if shipment is None or not any(c in ("si", "vgm") for c, _, _ in cutoffs.pending(shipment)):
+            return "Everything for the cut-off is in"
+    elif item.kind == "status_update" and item.author == "customer_updates":
+        if shipment is None or shipment.status == "cancelled":
+            return "The shipment was cancelled"
     elif item.kind == "invoice_dispute":
         invoice = db.get(Invoice, item.invoice_id) if item.invoice_id else None
         if invoice is None or not invoice.findings or invoice.status in ("approved", "paid"):

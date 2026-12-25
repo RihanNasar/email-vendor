@@ -74,7 +74,7 @@ export function Fold({ title, note, children, open, onOpenChange }: { title: str
     <section className="fold border-b border-line">
       <h2>
         <button type="button" aria-expanded={on} aria-controls={id} onClick={() => { setOwn(!on); onOpenChange?.(!on); }} className="group flex min-h-16 w-full items-center gap-4 rounded-sm py-3 text-left">
-          <span className="flex-1 text-lg">{title}</span>
+          <span className="flex-1 whitespace-nowrap text-lg">{title}</span>
           {note && <span className="num min-w-0 truncate font-sans text-base font-normal tracking-normal text-muted">{note}</span>}
           <Plus className={cn("size-5 shrink-0 stroke-[1.5] text-muted transition-transform duration-200 group-hover:text-ink", on && "rotate-45")} aria-hidden />
         </button>

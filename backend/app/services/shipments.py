@@ -26,7 +26,7 @@ from app.domain.models import (
     Thread,
     User,
 )
-from app.services import checks, files
+from app.services import checks, cutoffs, files
 
 CARGO_FIELDS = tuple(s.Cargo.model_fields)
 CLOSED = ("delivered", "cancelled")
@@ -929,6 +929,13 @@ def next_step(shipment: Shipment, today: Optional[date] = None) -> tuple[str, Op
     if shipment.status == "delivered":
         return (_get_documents(missing) if missing else "All done"), None
 
+    step = next_milestone(shipment)
+    cut = next(iter(cutoffs.pending(shipment)), None)
+    if cut and (
+        cut[1] <= today + timedelta(days=cutoffs.WARN_DAYS) or cut[1] <= (step and step.planned_on or date.max)
+    ):
+        return cutoffs.action(shipment, cut[0]), cut[1]
+
     clock = free_time_ending(shipment, today)
     if clock:
         what = "Move the box" if shipment.mode in (None, "sea", "rail") else "Collect the goods"
@@ -936,7 +943,6 @@ def next_step(shipment: Shipment, today: Optional[date] = None) -> tuple[str, Op
             return f"{what}: {_plural(-clock.days_left, 'day')} past free time", clock.last_free_day
         return f"{what}: free time ends {_when(clock.last_free_day, today)}", clock.last_free_day
 
-    step = next_milestone(shipment)
     docs_on = shipment.eta - timedelta(days=DOCS_DUE_DAYS) if shipment.eta else None
     if missing and step:
         docs_first = docs_on <= (step.planned_on or today) if docs_on else shipment.status in ("arrived", "customs")
@@ -953,12 +959,14 @@ def _get_documents(missing: list[str]) -> str:
 
 
 def attention(shipment: Shipment, today: Optional[date] = None) -> Optional[str]:
-    """The most pressing reason to look at a shipment: exception|free_time|eta_passed|overdue|documents."""
+    """The most pressing reason to look at a shipment: exception|cutoff|free_time|eta_passed|overdue|documents."""
     today = today or utcnow().date()
     if shipment.status in CLOSED:
         return None
     if shipment.exception:
         return "exception"
+    if cutoffs.pressing(shipment, today):
+        return "cutoff"
     if free_time_ending(shipment, today):
         return "free_time"
     if shipment.eta and shipment.eta < today and RANK[shipment.status] < RANK["arrived"]:
@@ -1137,6 +1145,22 @@ def document_request_email(db: Session, shipment: Shipment) -> tuple[str, str]:
     return subject, body
 
 
+def cutoff_email(db: Session, shipment: Shipment, due: list[tuple[str, date, Optional[str]]]) -> tuple[str, str]:
+    """Asks the customer for what the carrier needs from them. The box itself is ours to move."""
+    asks = {
+        "si": "Shipping instructions: shipper, consignee, notify party, goods, packages and gross weight, as they must appear on the transport document",
+        "vgm": "The verified gross mass (VGM) of each container, with the name of the person signing for it",
+    }
+    lines = [f"- {asks[code]}. Needed by {day(on)}{f' at {at}' if at else ''}." for code, on, at in due]
+    paragraphs = [
+        f"The carrier's cut-off for shipment {_about(shipment)} is close. Please send us:",
+        "\n".join(lines),
+        "The times are local time at the port. After that the carrier may move the cargo to a later departure.",
+        "If you have already sent this, thank you, and there is nothing more to do.",
+    ]
+    return f"Needed before the cut-off: shipment {shipment.ref}", letter(db, _contact(shipment), paragraphs)
+
+
 def status_email(db: Session, shipment: Shipment) -> tuple[str, str]:
     """Only what is on file. Never the vendor, our cost, or how we describe a problem internally."""
     today = utcnow().date()
@@ -1289,6 +1313,7 @@ def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
         ],
         files=[files.to_out(db, f) for f in papers],
         invoices=[invoices.to_row(b) for b in bills],
+        cutoffs=cutoffs.to_out(shipment),
         tracking_url=refs.tracking_url(shipment),
     )
 

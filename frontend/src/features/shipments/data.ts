@@ -37,6 +37,10 @@ export function useShipmentActions(id: number) {
     run: (m) => call(client.PATCH("/api/v1/shipments/{shipment_id}/milestones/{milestone_id}", { params: { path: { ...path, milestone_id: m.id } }, body: m.patch })),
     refresh, onDone: store,
   });
+  const cutoff = useAction<{ code: S["CutoffOut"]["code"]; patch: S["CutoffPatch"] }, S["ShipmentOut"]>({
+    run: (c) => call(client.PATCH("/api/v1/shipments/{shipment_id}/cutoffs/{code}", { params: { path: { ...path, code: c.code } }, body: c.patch })),
+    refresh: [...refresh, keys.desk], onDone: store,
+  });
   const slot = useAction<{ id: number; patch: S["DocumentSlotPatch"] }, S["ShipmentOut"]>({
     run: (d) => call(client.PATCH("/api/v1/shipments/{shipment_id}/documents/{slot_id}", { params: { path: { ...path, slot_id: d.id } }, body: d.patch })),
     refresh, onDone: store,
@@ -57,7 +61,7 @@ export function useShipmentActions(id: number) {
     run: (text) => call(client.POST("/api/v1/shipments/{shipment_id}/notes", { params: { path }, body: { text } })),
     refresh: [one(id)],
   });
-  return { patch, milestone, slot, upload, requestDocuments, sendUpdate, note };
+  return { patch, milestone, cutoff, slot, upload, requestDocuments, sendUpdate, note };
 }
 export type ShipmentActions = ReturnType<typeof useShipmentActions>;
 

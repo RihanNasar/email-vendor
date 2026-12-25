@@ -27,7 +27,7 @@ from app.domain.models import (
     Shipment,
     Thread,
 )
-from app.services import invoices, partners, shipments
+from app.services import cutoffs, invoices, partners, shipments
 from app.services.invoices import money
 
 MAX_ITEMS = 60
@@ -325,6 +325,11 @@ def _shipment_items(db: Session, today: date) -> list[s.DeskItem]:
         if reason == "exception":
             severity, title, detail = "over", f"Problem on {row.ref}", row.exception
             action, due = "Solve", row.exception_at
+        elif reason == "cutoff":
+            code, on, at = cutoffs.pressing(row, today)
+            severity, title = "over" if on < today else "soon", f"{cutoffs.action(row, code)}: {row.ref}"
+            detail = _join(f"cut-off {_days(on, today)}{f' at {at}' if at else ''}", where)
+            action, due = "Open", shipments.end_of_day(on)
         elif reason == "free_time":
             due, action = shipments.end_of_day(clock.last_free_day), "Arrange pickup"
             if clock.days_left < 0:

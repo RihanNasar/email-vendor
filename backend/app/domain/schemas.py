@@ -53,6 +53,7 @@ OutboxKind = Literal[
     "quote_followup",
     "status_update",
     "document_request",
+    "cutoff_reminder",
     "invoice_dispute",
     "outcome_notice",
 ]
@@ -65,6 +66,8 @@ AgentKey = Literal[
     "rate_chaser",
     "status_responder",
     "document_chaser",
+    "customer_updates",
+    "cutoff_watch",
     "quote_followup",
     "free_time_watch",
     "invoice_auditor",
@@ -558,6 +561,29 @@ class FreeTime(BaseModel):
     currency: Currency
 
 
+CutoffCode = Literal["si", "vgm", "cy"]
+
+
+class CutoffOut(BaseModel):
+    """The last day, and perhaps time, the carrier accepts something. Port local time, exactly as they wrote it."""
+
+    code: CutoffCode
+    label: str
+    due_on: Optional[date] = None
+    due_time: Optional[str] = None  # "17:00"
+    done_at: Optional[Utc] = None
+    source: Optional[Literal["email", "user"]] = None  # email: read by software, nobody has checked it
+    evidence: Optional[str] = None
+
+
+class CutoffPatch(In):
+    """Saving anything also confirms a date that was read from an email."""
+
+    due_on: Optional[date] = None
+    due_time: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    done: Optional[bool] = None
+
+
 class ShipmentBrief(Out):
     id: int
     ref: str
@@ -609,6 +635,7 @@ class ShipmentOut(ShipmentRow, Cargo):
     quote: Optional[QuoteBrief]
     thread_id: Optional[int]
     documents: list[DocumentSlotOut]
+    cutoffs: list[CutoffOut]
     files: list[FileOut]
     invoices: list["InvoiceRow"]
     tracking_url: str
