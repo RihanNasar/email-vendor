@@ -15,10 +15,13 @@ from typing import Any, Optional, TypeVar
 
 import openai
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.config import settings
-from app.domain.models import AICall
+from app.core.db import utcnow
+from app.domain.models import AICall, Workspace
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +89,15 @@ def _note_result(reached: bool) -> None:
 def cost(model: str, input_tokens: int, output_tokens: int) -> Optional[float]:
     price = PRICES.get(re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model))
     return None if price is None else round((input_tokens * price[0] + output_tokens * price[1]) / 1e6, 6)
+
+
+def over_budget(db: Session) -> bool:
+    """This client has used up its AI budget for the month. Everything carries on with the rules that need no AI."""
+    limit = db.scalar(select(Workspace.ai_budget_usd).where(Workspace.id == tenancy.required(db)))
+    if limit is None:
+        return False
+    month = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return (db.scalar(select(func.sum(AICall.cost_usd)).where(AICall.created_at >= month)) or 0) >= limit
 
 
 # --- Structured output ------------------------------------------------------------------
@@ -162,7 +174,7 @@ def _complete(
     images: Sequence[Image] = (),
     schema: Optional[type[BaseModel]] = None,
 ) -> Any:
-    if not enabled() or time.monotonic() < _paused_until:
+    if not enabled() or time.monotonic() < _paused_until or over_budget(db):
         return None
     model = settings.ai_model
     call = AICall(operation=operation[:60], model=model[:60], thread_id=thread_id, ok=False)

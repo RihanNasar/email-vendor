@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.db import utcnow
 from app.core.security import verify_password
 from app.domain import settings_store
@@ -24,14 +25,17 @@ from app.domain.models import (
     DocumentSlot,
     File,
     Label,
+    Membership,
     Message,
     Milestone,
     Partner,
     Shipment,
     Thread,
     User,
+    Workspace,
 )
 from app.domain.refs import next_ref
+from app.services import workspaces
 
 log = logging.getLogger(__name__)
 
@@ -130,7 +134,14 @@ def _weight_kg(value: Any) -> float | None:
 
 def _mode(value: Any) -> str | None:
     value = str(value or "").lower()
-    for word, mode in (("air", "air"), ("sea", "sea"), ("ocean", "sea"), ("road", "road"), ("truck", "road"), ("rail", "rail")):
+    for word, mode in (
+        ("air", "air"),
+        ("sea", "sea"),
+        ("ocean", "sea"),
+        ("road", "road"),
+        ("truck", "road"),
+        ("rail", "rail"),
+    ):
         if word in value:
             return mode
     return None
@@ -142,15 +153,16 @@ def _cut(value: Any, size: int) -> str | None:
 
 
 def run(db: Session) -> None:
-    if settings_store.get(db, "v1_import") is not None:
+    if settings_store.platform_get(db, "v1_import") is not None:
         return
     tables = set(inspect(db.get_bind()).get_table_names())
     if not {"emails", "vendors"} <= tables:
-        settings_store.put(db, "v1_import", {"found": False})
+        settings_store.platform_put(db, "v1_import", {"found": False})
         db.commit()
         return
 
     log.info("Importing data from v1")
+    workspaces.create(db, "My company")
     _settings(db)
     partners = _vendors(db)
     labels = _labels(db)
@@ -164,7 +176,7 @@ def run(db: Session) -> None:
         "threads": len({t.id for t in threads.values()}),
         "shipments": shipments,
     }
-    settings_store.put(db, "v1_import", summary)
+    settings_store.platform_put(db, "v1_import", summary)
     record(
         db, "workspace", 0, "imported",
         f"Brought over {summary['threads']} conversations, {len(partners)} vendors and {shipments} shipments "
@@ -183,23 +195,27 @@ def _settings(db: Session) -> None:
         company.signature_name = mail.get("user_name") or ""
         company.signature_title = mail.get("user_position") or ""
         settings_store.save_company(db, company)
+        db.get(Workspace, tenancy.required(db)).name = company.company_name or "My company"
     if mail.get("email_address"):
         settings_store.save_mailbox(
             db,
             password=mail.get("email_password"),
-            **{k: mail[k] for k in ("email_address", "imap_server", "imap_port", "smtp_server", "smtp_port") if mail.get(k)},
+            **{
+                k: mail[k]
+                for k in ("email_address", "imap_server", "imap_port", "smtp_server", "smtp_port")
+                if mail.get(k)
+            },
         )
     username, password_hash = config.get("admin_username"), config.get("admin_password_hash")
     if username and password_hash and not db.scalar(select(User.id).limit(1)):
-        db.add(
-            User(
-                login=username,
-                name=mail.get("user_name") or username,
-                role="owner",
-                password_hash=password_hash,
-                must_change_password=verify_password(V1_DEFAULT_PASSWORD, password_hash),
-            )
+        user = User(
+            login=username,
+            name=mail.get("user_name") or username,
+            platform_admin=True,
+            password_hash=password_hash,
+            must_change_password=verify_password(V1_DEFAULT_PASSWORD, password_hash),
         )
+        db.add(Membership(workspace_id=tenancy.required(db), user=user, role="owner"))
         db.flush()
 
 
@@ -288,7 +304,9 @@ def _mail(db: Session, labels: dict[str, Label], partners: dict[int, Partner]):
                 contact_name=_cut(row.get("sender_name"), 255),
                 contact_email=address,
                 partner=partner,
-                customer=None if partner or category in ("spam", "other") else customer_for(address, row.get("sender_name")),
+                customer=None
+                if partner or category in ("spam", "other")
+                else customer_for(address, row.get("sender_name")),
                 label=labels.get(str(row.get("custom_category") or "").lower()),
                 last_message_at=row["received_at"],
                 created_at=row["received_at"],
@@ -356,6 +374,7 @@ def _jobs(db: Session, threads: dict[int, Thread], customers: dict, partners: di
         thread = threads.get(row.get("email_id"))
         status = STATUS.get(str(row.get("status") or "").lower(), "planned")
         partner = partners.get(row.get("vendor_id"))
+
         # Column names changed during v1's life; either may hold the value.
         def first(*names: str, row=row):
             return next((row[n] for n in names if row.get(n) not in (None, "")), None)
@@ -390,7 +409,13 @@ def _jobs(db: Session, threads: dict[int, Thread], customers: dict, partners: di
             done = 5
         shipment.milestones = [
             # v1 never recorded when a step happened, only the latest status.
-            Milestone(position=i, code=code, label=label, done_at=updated if i < done else None, updated_by="v1 import" if i < done else None)
+            Milestone(
+                position=i,
+                code=code,
+                label=label,
+                done_at=updated if i < done else None,
+                updated_by="v1 import" if i < done else None,
+            )
             for i, (code, label) in enumerate(STEPS)
         ]
         transport_doc = "air_waybill" if shipment.mode == "air" else "bill_of_lading"
@@ -403,7 +428,13 @@ def _jobs(db: Session, threads: dict[int, Thread], customers: dict, partners: di
         if thread and thread.shipment_id is None:
             thread.shipment_id = shipment.id
         if row.get("vendor_reply_content"):
-            record(db, "shipment", shipment.id, "note", f"Vendor reply kept from the previous version:\n{row['vendor_reply_content'][:4000]}")
+            record(
+                db,
+                "shipment",
+                shipment.id,
+                "note",
+                f"Vendor reply kept from the previous version:\n{row['vendor_reply_content'][:4000]}",
+            )
         count += 1
     return count
 
@@ -421,7 +452,15 @@ def _usage(db: Session, threads: dict[int, Thread]) -> None:
 def fingerprint(db: Session) -> str:
     """Hash of every v1 row. Tests use it to prove the import leaves the old tables alone."""
     digest = hashlib.sha256()
-    for table in ("vendors", "emails", "email_responses", "clearance_jobs", "custom_categories", "system_config", "ai_usage_logs"):
+    for table in (
+        "vendors",
+        "emails",
+        "email_responses",
+        "clearance_jobs",
+        "custom_categories",
+        "system_config",
+        "ai_usage_logs",
+    ):
         for row in _rows(db, table):
             digest.update(repr(sorted((k, str(v)) for k, v in row.items())).encode())
     return digest.hexdigest()

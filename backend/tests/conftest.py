@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.core import security  # noqa: E402
+from app.core import security, tenancy  # noqa: E402
 from app.core.db import Base, SessionLocal, engine  # noqa: E402
 from app.domain import models, settings_store  # noqa: E402
 from app.main import app  # noqa: E402
@@ -47,25 +47,49 @@ def _empty_tables():
 @pytest.fixture(autouse=True)
 def _clean_database(_tables):
     _empty_tables()
+    with SessionLocal() as session:
+        session.add(models.Workspace(name="Test company"))  # gets id 1
+        session.commit()
     settings_store._secret_cache.clear()
-    for limiter in (security.login_limiter, security.login_total_limiter, security.public_limiter, security.public_write_limiter):
+    for limiter in (
+        security.login_limiter,
+        security.login_total_limiter,
+        security.public_limiter,
+        security.public_write_limiter,
+    ):
         limiter.hits.clear()
     yield
+
+
+WORKSPACE = 1
 
 
 @pytest.fixture
 def db():
     with SessionLocal() as session:
+        tenancy.use(session, WORKSPACE)
         yield session
 
 
-def make_user(db, role="owner", login="owner@example.com"):
-    user = models.User(
-        login=login, name=role.title(), role=role, password_hash=security.hash_password("a good password")
-    )
-    db.add(user)
+@pytest.fixture
+def scoped():
+    """For code that opens its own sessions, as the worker does."""
+    with tenancy.scope(WORKSPACE):
+        yield
+
+
+def make_user(db, role="owner", login="owner@example.com", workspace_id=WORKSPACE):
+    user = models.User(login=login, name=role.title(), password_hash=security.hash_password("a good password"))
+    user.role = role
+    db.add(models.Membership(workspace_id=workspace_id, user=user, role=role))
     db.commit()
     return user
+
+
+def sign_in(db, user, workspace_id=WORKSPACE):
+    c = TestClient(app)
+    c.headers["Authorization"] = f"Bearer {security.issue_token(db, user, workspace_id)}"
+    return c
 
 
 @pytest.fixture
@@ -77,7 +101,7 @@ def owner(db):
 def client(db, owner):
     """Signed in as the owner. The app's startup (migrations, worker) does not run."""
     c = TestClient(app)
-    c.headers["Authorization"] = f"Bearer {security.issue_token(db, owner)}"
+    c.headers["Authorization"] = f"Bearer {security.issue_token(db, owner, WORKSPACE)}"
     return c
 
 

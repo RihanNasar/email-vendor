@@ -10,8 +10,8 @@ from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.db import utcnow
-from app.core.security import hash_password
 from app.domain import outbox, settings_store
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import (
@@ -28,7 +28,7 @@ from app.domain.models import (
     User,
 )
 from app.domain.refs import next_ref
-from app.services import files, invoices, shipments
+from app.services import files, invoices, shipments, workspaces
 
 LOGIN = "demo@fortunepro.example"
 PASSWORD = "demo-password"
@@ -99,14 +99,28 @@ class _Demo:
 
     def people(self) -> None:
         db = self.db
-        self.owner = User(login=LOGIN, name="Noor Rahman", role="owner", password_hash=hash_password(PASSWORD))
-        self.mate = User(login="layla@fortunepro.example", name="Layla Aziz", role="operator", password_hash=hash_password(PASSWORD))
-        viewer = User(login="accounts@fortunepro.example", name="Peter Lim", role="viewer", password_hash=hash_password(PASSWORD))
-        db.add_all([self.owner, self.mate, viewer])
+        here = workspaces.create(db, "FortunePro Demo Freight").id
+
+        def person(login: str, name: str, role: str) -> User:
+            return workspaces.add_person(
+                db, here, login=login, name=name, password=PASSWORD, role=role, temporary=False
+            ).user
+
+        self.owner = person(LOGIN, "Noor Rahman", "owner")
+        self.owner.platform_admin = True
+        self.mate = person("layla@fortunepro.example", "Layla Aziz", "operator")
+        person("sales@fortunepro.example", "Imran Shah", "sales")
+        person("ops@fortunepro.example", "Grace Mendoza", "operations")
+        person("accounts@fortunepro.example", "Peter Lim", "accounts")
+        person("viewer@fortunepro.example", "Ana Costa", "viewer")
         for row in PARTNERS:
             row = dict(row)
             lanes = [{"origin": o, "destination": d} for o, d in row.pop("lanes")]
-            insurance, license_days, number = row.pop("insurance", None), row.pop("license_days", None), row.pop("license", None)
+            insurance, license_days, number = (
+                row.pop("insurance", None),
+                row.pop("license_days", None),
+                row.pop("license", None),
+            )
             partner = Partner(
                 **row, lanes=lanes, license_number=number,
                 insurance_expires_on=self.today + timedelta(days=insurance) if insurance is not None else None,
@@ -119,7 +133,9 @@ class _Demo:
             customer = Customer(**row, domain=row["email"].split("@")[1], created_at=self.now - timedelta(days=200))
             self.customers[customer.name.split()[0]] = customer
             db.add(customer)
-        self.vip = Label(name="Key account", description="Najd Home and Bluepeak", keywords=["najd", "bluepeak"], color="#7a5c00")
+        self.vip = Label(
+            name="Key account", description="Najd Home and Bluepeak", keywords=["najd", "bluepeak"], color="#7a5c00"
+        )
         db.add_all([
             self.vip,
             Label(name="Claims", description="Damage, shortage or loss", keywords=["damaged", "claim", "shortage"], color="#9b2c2c"),
@@ -146,7 +162,16 @@ class _Demo:
         self.db.flush()
         return thread
 
-    def mail(self, thread: Thread, body: str, *, hours: float, out: bool = False, html: Optional[str] = None, source: Optional[str] = None) -> Message:
+    def mail(
+        self,
+        thread: Thread,
+        body: str,
+        *,
+        hours: float,
+        out: bool = False,
+        html: Optional[str] = None,
+        source: Optional[str] = None,
+    ) -> Message:
         self.serial += 1
         at = self.now - timedelta(hours=hours)
         ref = f"<demo-{self.serial}@{'fortunepro' if out else 'sender'}.example>"
@@ -181,16 +206,29 @@ class _Demo:
             draw.text((90, 200 + i * 46), line, fill="black", font=ImageFont.load_default(26))
         out = io.BytesIO()
         page.save(out, "PDF", resolution=150)
-        file = files.store(self.db, filename=name, data=out.getvalue(), content_type="application/pdf", source=links.pop("source", "email"), **links)
+        file = files.store(
+            self.db,
+            filename=name,
+            data=out.getvalue(),
+            content_type="application/pdf",
+            source=links.pop("source", "email"),
+            **links,
+        )
         file.text = "\n".join([title, *lines])
         return file
 
     # --- quotes ---
 
-    def quote(self, customer: Customer, lane: dict, *, days: float, stage: str, thread: Optional[Thread] = None, **values: Any) -> Quote:
+    def quote(
+        self, customer: Customer, lane: dict, *, days: float, stage: str, thread: Optional[Thread] = None, **values: Any
+    ) -> Quote:
         fields = {k: v for k, v in lane.items() if k != "cost"} | values
         at = self.now - timedelta(days=days)
-        meta = {k: {"source": "email", "confidence": 0.9, "verified": stage != "new"} for k in fields if k in ("weight_kg", "origin", "destination", "commodity", "equipment")}
+        meta = {
+            k: {"source": "email", "confidence": 0.9, "verified": stage != "new"}
+            for k in fields
+            if k in ("weight_kg", "origin", "destination", "commodity", "equipment")
+        }
         fields.setdefault("field_meta", meta)
         quote = Quote(
             ref=next_ref(self.db, "Q"), stage=stage, customer=customer, contact_name=customer.contact_name, contact_email=customer.email,
@@ -200,10 +238,20 @@ class _Demo:
         self.db.flush()
         if thread:
             thread.quote_id = quote.id
-        record(self.db, "quote", quote.id, "created", f"Created {quote.ref} from email", Actor.agent("triage")).created_at = at
+        record(
+            self.db, "quote", quote.id, "created", f"Created {quote.ref} from email", Actor.agent("triage")
+        ).created_at = at
         return quote
 
-    def ask(self, quote: Quote, partner: Partner, *, days: float, status: str = "sent", answered_after: Optional[float] = None) -> RateRequest:
+    def ask(
+        self,
+        quote: Quote,
+        partner: Partner,
+        *,
+        days: float,
+        status: str = "sent",
+        answered_after: Optional[float] = None,
+    ) -> RateRequest:
         sent = self.now - timedelta(days=days)
         request = RateRequest(
             quote=quote, partner=partner, status=status, sent_at=sent, respond_by=sent + timedelta(hours=24), created_at=sent,
@@ -214,7 +262,9 @@ class _Demo:
         self.db.flush()
         return request
 
-    def offer(self, request: RateRequest, lines: list[tuple[str, float]], *, currency="USD", source="portal", **values: Any) -> Offer:
+    def offer(
+        self, request: RateRequest, lines: list[tuple[str, float]], *, currency="USD", source="portal", **values: Any
+    ) -> Offer:
         offer = Offer(
             quote=request.quote, partner=request.partner, rate_request_id=request.id, source=source, currency=currency,
             lines=[{"label": label, "amount": amount} for label, amount in lines], total=round(sum(a for _, a in lines), 2),
@@ -223,7 +273,9 @@ class _Demo:
         self.db.add(offer)
         self.db.flush()
         text = f"{request.partner.company} offered {currency} {offer.total:,.2f}"
-        record(self.db, "quote", request.quote_id, "offer", text, Actor.partner(request.partner)).created_at = offer.created_at
+        record(
+            self.db, "quote", request.quote_id, "offer", text, Actor.partner(request.partner)
+        ).created_at = offer.created_at
         return offer
 
     def price(self, quote: Quote, offer: Offer, markup: float, *, days: float) -> None:
@@ -253,12 +305,22 @@ class _Demo:
                 if rng.random() < {"Desert": 0.3, "Harbour": 0.25}.get(name, 0.08):
                     self.ask(quote, self.partners[name], days=days - 0.1, status="closed")
                     continue
-                request = self.ask(quote, self.partners[name], days=days - 0.1, status="answered", answered_after=speed[name] * rng.uniform(0.6, 1.5))
+                request = self.ask(
+                    quote,
+                    self.partners[name],
+                    days=days - 0.1,
+                    status="answered",
+                    answered_after=speed[name] * rng.uniform(0.6, 1.5),
+                )
                 cost = round(lane["cost"] * rng.uniform(0.9, 1.18) * (0.96 if name == "Gulf" else 1), -1)
                 offers.append(self.offer(request, [("Freight", cost), ("Terminal handling", 180)], transit_days=rng.randint(3, 28),
                                          free_days=10, valid_until=self.today - timedelta(days=int(days) - 14)))  # fmt: skip
             if not offers:
-                quote.stage, quote.lost_reason, quote.decided_at = "lost", "No capacity", self.now - timedelta(days=days - 2)
+                quote.stage, quote.lost_reason, quote.decided_at = (
+                    "lost",
+                    "No capacity",
+                    self.now - timedelta(days=days - 2),
+                )
                 continue
             best = min(offers, key=lambda o: o.total)
             self.price(quote, best, rng.choice([9, 11, 13, 15, 18]), days=days - rng.uniform(0.2, 1.6))
@@ -267,7 +329,9 @@ class _Demo:
             won = rng.random() < 0.58
             quote.stage, quote.decided_at = ("won" if won else "lost"), decided
             if not won:
-                quote.lost_reason = rng.choice(["Price too high", "Price too high", "Too slow", "Customer cancelled", "Chose another forwarder"])
+                quote.lost_reason = rng.choice(
+                    ["Price too high", "Price too high", "Too slow", "Customer cancelled", "Chose another forwarder"]
+                )
             for request in quote.rate_requests:
                 request.outcome = "won" if won and request.partner_id == best.partner_id else "lost"
             if won:
@@ -335,27 +399,65 @@ class _Demo:
                         priority="urgent", unread=False, summary="One 40HC of sofas, FOB Shanghai to Jeddah port, ready next week. Wants an answer today.")  # fmt: skip
         body = ("Dear Noor,\n\nPlease quote 1 x 40HC, sofas, 9,400 kg, FOB Shanghai to Jeddah port. Cargo ready on {ready}.\n"
                 "We need your best rate by today, another forwarder has already answered.\n\nBest,\nSara Al-Harbi").format(ready=f"{self.today + timedelta(days=8):%d %B}")  # fmt: skip
-        self.mail(t, body, hours=26, html="<div style='font-family:Arial'>" + body.replace("\n", "<br>") + "<br><br><b style='color:#0a5'>Najd Home Furnishing</b><br><small>Riyadh, King Fahd Road</small></div>")
-        self.mail(t, "Dear Sara,\n\nThank you. We have our partners pricing this now and you will have an answer today.\n\nNoor", hours=25, out=True)
+        self.mail(
+            t,
+            body,
+            hours=26,
+            html="<div style='font-family:Arial'>"
+            + body.replace("\n", "<br>")
+            + "<br><br><b style='color:#0a5'>Najd Home Furnishing</b><br><small>Riyadh, King Fahd Road</small></div>",
+        )
+        self.mail(
+            t,
+            "Dear Sara,\n\nThank you. We have our partners pricing this now and you will have an answer today.\n\nNoor",
+            hours=25,
+            out=True,
+        )
         self.mail(t, "Thanks Noor. If you can keep it under USD 2,600 we can confirm right away.\n\nSara", hours=3)
         t.needs_reply, t.reply_due_at = True, self.now + timedelta(hours=1)
         q = self.quote(c["Najd"], LANES[0], days=1.08, stage="sourcing", thread=t, commodity="Sofas", weight_kg=9400, due_at=self.now + timedelta(hours=2),
                        ready_on=self.today + timedelta(days=8))  # fmt: skip
         q.owner = self.owner
         r = self.ask(q, p["Gulf"], days=1, status="answered", answered_after=2.5)
-        self.offer(r, [("Ocean freight", 1840), ("Origin charges", 210), ("Documentation", 65)], transit_days=24, free_days=14, carrier="Gulf Line", routing="Direct")
+        self.offer(
+            r,
+            [("Ocean freight", 1840), ("Origin charges", 210), ("Documentation", 65)],
+            transit_days=24,
+            free_days=14,
+            carrier="Gulf Line",
+            routing="Direct",
+        )
         r = self.ask(q, p["Eastwind"], days=1, status="answered", answered_after=7)
         self.offer(r, [("Ocean freight", 1620), ("Origin charges", 260)], source="email", needs_review=True, transit_days=31, free_days=7,
                    carrier="Orient Star", routing="Via Port Klang", evidence="All in USD 1,880 per 40HC, 31 days via Port Klang, 7 days free")  # fmt: skip
         r = self.ask(q, p["Harbour"], days=1, status="answered", answered_after=19)
-        self.offer(r, [("Seefracht / Ocean freight", 1990), ("THC", 175)], currency="EUR", transit_days=27, free_days=10, carrier="Nordhaf")
+        self.offer(
+            r,
+            [("Seefracht / Ocean freight", 1990), ("THC", 175)],
+            currency="EUR",
+            transit_days=27,
+            free_days=10,
+            carrier="Nordhaf",
+        )
 
         # 3. Still waiting for vendors: the chaser has a reminder ready.
         t = self.thread("Air freight Mumbai to Dubai, 640 kg", person=c["Lotus"], category="quote_request", hours=20, state="waiting", unread=False,
                         summary="640 kg of auto spares by air, Mumbai to Dubai.")  # fmt: skip
-        self.mail(t, "Hi team,\n\nPlease share your air rate for 640 kg / 3.1 cbm of brake parts, BOM to DXB, FCA. Ready now.\n\nRavi", hours=20)
+        self.mail(
+            t,
+            "Hi team,\n\nPlease share your air rate for 640 kg / 3.1 cbm of brake parts, BOM to DXB, FCA. Ready now.\n\nRavi",
+            hours=20,
+        )
         self.mail(t, "Hi Ravi,\n\nOn it. You will hear from us tomorrow morning.\n\nLayla", hours=19, out=True)
-        q = self.quote(c["Lotus"], LANES[2], days=0.8, stage="sourcing", thread=t, commodity="Brake parts", due_at=self.now + timedelta(hours=5))
+        q = self.quote(
+            c["Lotus"],
+            LANES[2],
+            days=0.8,
+            stage="sourcing",
+            thread=t,
+            commodity="Brake parts",
+            due_at=self.now + timedelta(hours=5),
+        )
         late = self.ask(q, p["Skybridge"], days=0.7, status="viewed")
         self.ask(q, p["Eastwind"], days=0.7)
         outbox.queue(db, author="rate_chaser", kind="rate_reminder", title="Remind Skybridge Cargo about " + q.ref, to=[p["Skybridge"].email],
@@ -365,10 +467,20 @@ class _Demo:
                           "If it does not suit you, a quick decline helps us too.\n\nKind regards,\nNoor Rahman")  # fmt: skip
 
         # 4. Quotes with customers.
-        for name, lane, days, markup, viewed in (("Orchid", LANES[1], 3.2, 12, True), ("Verde", LANES[3], 1.1, 16, False)):
+        for name, lane, days, markup, viewed in (
+            ("Orchid", LANES[1], 3.2, 12, True),
+            ("Verde", LANES[3], 1.1, 16, False),
+        ):
             q = self.quote(c[name], lane, days=days + 1, stage="quoted")
-            r = self.ask(q, p["Gulf" if lane is LANES[1] else "Desert"], days=days + 0.9, status="answered", answered_after=4)
-            self.price(q, self.offer(r, [("Freight", lane["cost"]), ("Handling", 140)], transit_days=20, free_days=10), markup, days=days)
+            r = self.ask(
+                q, p["Gulf" if lane is LANES[1] else "Desert"], days=days + 0.9, status="answered", answered_after=4
+            )
+            self.price(
+                q,
+                self.offer(r, [("Freight", lane["cost"]), ("Handling", 140)], transit_days=20, free_days=10),
+                markup,
+                days=days,
+            )
             q.viewed_at = self.now - timedelta(days=days - 0.5) if viewed else None
 
         # 5. A supply request: vendors and dealers quoting goods, not freight.
@@ -377,19 +489,44 @@ class _Demo:
                               {"description": "Tile adhesive C2TE, 20 kg bag", "sku": None, "quantity": 420, "unit": "bag"}])  # fmt: skip
         self.ask(q, p["Al"], days=0.5, status="viewed")
         r = self.ask(q, p["Pacific"], days=0.5, status="answered", answered_after=5)
-        self.offer(r, [("Floor tile 60x60, 1800 m2", 11340), ("Adhesive, 420 bags", 2310)], transit_days=21, notes="Ex-works Foshan. Sample can be sent by courier.")
+        self.offer(
+            r,
+            [("Floor tile 60x60, 1800 m2", 11340), ("Adhesive, 420 bags", 2310)],
+            transit_days=21,
+            notes="Ex-works Foshan. Sample can be sent by courier.",
+        )
 
         self.live_shipments()
         self.other_mail()
 
-    def live(self, customer: str, partner: str, lane: dict, *, done: dict[str, float], eta: int, cost: list[tuple[str, float]], sell: float, **values: Any) -> Shipment:
+    def live(
+        self,
+        customer: str,
+        partner: str,
+        lane: dict,
+        *,
+        done: dict[str, float],
+        eta: int,
+        cost: list[tuple[str, float]],
+        sell: float,
+        **values: Any,
+    ) -> Shipment:
         """done: step -> days ago."""
         fields = {k: v for k, v in lane.items() if k != "cost"} | values
         fields |= {"eta": self.today + timedelta(days=eta), "cost_lines": [{"label": a, "amount": b} for a, b in cost],
                    "cost_total": sum(b for _, b in cost), "sell_total": sell}  # fmt: skip
-        shipment = shipments.create(self.db, fields=fields, customer=self.customers[customer], partner=self.partners[partner], owner=self.owner, actor=SYSTEM)
+        shipment = shipments.create(
+            self.db,
+            fields=fields,
+            customer=self.customers[customer],
+            partner=self.partners[partner],
+            owner=self.owner,
+            actor=SYSTEM,
+        )
         for code, days in done.items():
-            shipments.complete_milestone(self.db, shipment, code, done_at=self.now - timedelta(days=days), actor=Actor.user(self.owner))
+            shipments.complete_milestone(
+                self.db, shipment, code, done_at=self.now - timedelta(days=days), actor=Actor.user(self.owner)
+            )
         return shipment
 
     def documents(self, shipment: Shipment, *kinds: str) -> None:
@@ -413,7 +550,11 @@ class _Demo:
                        sell=2680, container_no="HLXU2008419", bl_no="HGHAM55102", vessel="Elbe Trader 44E", free_days=10, demurrage_per_day=110, carrier="Nordhaf",
                        etd=self.today - timedelta(days=33), shipper="Weiss Medizintechnik", consignee="Bluepeak Medical", temperature="+2 to +8 C")  # fmt: skip
         self.documents(s2, "commercial_invoice", "bill_of_lading")
-        s2.status, s2.exception, s2.exception_at = "customs", "Held at customs: HS code on the invoice does not match the declaration", self.now - timedelta(hours=9)
+        s2.status, s2.exception, s2.exception_at = (
+            "customs",
+            "Held at customs: HS code on the invoice does not match the declaration",
+            self.now - timedelta(hours=9),
+        )
         record(db, "shipment", s2.id, "exception", s2.exception, Actor.partner(p["Red"])).created_at = s2.exception_at
         # At sea, arriving soon with papers missing.
         s3 = self.live("Najd", "Gulf", LANES[0], done={"booked": 25, "picked_up": 22, "departed": 20}, eta=4, cost=[("Ocean freight", 1840), ("Origin charges", 210)],
@@ -428,10 +569,25 @@ class _Demo:
             self.live("Verde", "Desert", LANES[3], done={"booked": 3, "picked_up": 1.5, "departed": 1.2}, eta=1, cost=[("Freight", 6100)], sell=7050, currency="SAR",
                       vessel="Truck RUH 4471", etd=self.today - timedelta(days=1), shipper="Verde Foods FZE", consignee="Verde Foods Riyadh"),
             "commercial_invoice", "packing_list")  # fmt: skip
-        self.live("Lotus", "Skybridge", LANES[2], done={"booked": 0.5}, eta=3, cost=[("Air freight", 1420)], sell=1690, bl_no="176-55012345", etd=self.today + timedelta(days=2))
+        self.live(
+            "Lotus",
+            "Skybridge",
+            LANES[2],
+            done={"booked": 0.5},
+            eta=3,
+            cost=[("Air freight", 1420)],
+            sell=1690,
+            bl_no="176-55012345",
+            etd=self.today + timedelta(days=2),
+        )
 
         # A vendor bill that does not match the agreed price.
-        bill = self.pdf("GLS-20931.pdf", "INVOICE GLS-20931", ["Freight 1,980.00", "Handling 140.00", "Congestion surcharge 260.00", "Total USD 2,380.00"], doc_type="vendor_invoice")
+        bill = self.pdf(
+            "GLS-20931.pdf",
+            "INVOICE GLS-20931",
+            ["Freight 1,980.00", "Handling 140.00", "Congestion surcharge 260.00", "Total USD 2,380.00"],
+            doc_type="vendor_invoice",
+        )
         wrong = invoices.create(db, partner=p["Gulf"], number="GLS-20931", currency="USD", shipment=s1, file=bill, source="email", actor=Actor.partner(p["Gulf"]),
                                 issued_on=self.today - timedelta(days=1), lines=[{"label": "Freight", "amount": 1980.0}, {"label": "Handling", "amount": 140.0}, {"label": "Congestion surcharge", "amount": 260.0}])  # fmt: skip
         subject, body = invoices.dispute_email(db, wrong)
@@ -440,7 +596,14 @@ class _Demo:
                      dedupe_key=f"invoice_dispute:{wrong.id}")  # fmt: skip
 
         # "Where is my shipment?", with the answer drafted.
-        t = self.thread("Status of PO-88142?", person=c["Orchid"], category="status_check", hours=2.1, shipment=s1, summary="Asks when PO-88142 will be delivered.")
+        t = self.thread(
+            "Status of PO-88142?",
+            person=c["Orchid"],
+            category="status_check",
+            hours=2.1,
+            shipment=s1,
+            summary="Asks when PO-88142 will be delivered.",
+        )
         self.mail(t, "Hello,\n\nAny news on PO-88142? Our store team is asking when to expect it.\n\nDaniel", hours=2.1)
         subject, body = shipments.status_email(db, s1)
         outbox.queue(db, author="status_responder", kind="status_update", title=f"Answer Daniel Okafor about {s1.ref}", to=[t.contact_email], subject=f"Re: {t.subject}",
@@ -458,12 +621,30 @@ class _Demo:
                         warnings=[{"kind": "lookalike_domain", "message": "The address gulf1ine.example looks like gulfline.example, a vendor you know, but is not the same."},
                                   {"kind": "bank_change", "message": "It asks you to pay into a different bank account. Call the vendor on a number you already have before paying."}])  # fmt: skip
         t.partner, t.contact_name, t.contact_email = None, "Gulf Line Accounts", "accounts@gulf1ine.example"
-        self.mail(t, "Dear customer,\n\nOur bank account has changed due to audit. Kindly pay all open invoices to the new account below and send confirmation today.\n\nAccounts", hours=5)
-        t = self.thread("Two cartons damaged on delivery", person=c["Orchid"], category="question", hours=30, summary="Reports two crushed cartons and asks how to claim.")
-        self.mail(t, "Hi,\n\nTwo cartons arrived crushed on Tuesday. What do you need from us to make a claim?\n\nDaniel", hours=30)
+        self.mail(
+            t,
+            "Dear customer,\n\nOur bank account has changed due to audit. Kindly pay all open invoices to the new account below and send confirmation today.\n\nAccounts",
+            hours=5,
+        )
+        t = self.thread(
+            "Two cartons damaged on delivery",
+            person=c["Orchid"],
+            category="question",
+            hours=30,
+            summary="Reports two crushed cartons and asks how to claim.",
+        )
+        self.mail(
+            t,
+            "Hi,\n\nTwo cartons arrived crushed on Tuesday. What do you need from us to make a claim?\n\nDaniel",
+            hours=30,
+        )
         t = self.thread("Rate sheet for next month", person=p["Skybridge"], category="other", hours=50, state="done", needs_reply=False, unread=False,
                         priority="low", summary="General air rate sheet for next month.")  # fmt: skip
-        self.mail(t, "Dear partner,\n\nPlease find our tariff for next month. Fuel stays at the current level.\n\nAnita", hours=50)
+        self.mail(
+            t,
+            "Dear partner,\n\nPlease find our tariff for next month. Fuel stays at the current level.\n\nAnita",
+            hours=50,
+        )
         t = self.thread("Pickup moved to Thursday", person=c["Verde"], category="question", hours=70, state="snoozed", needs_reply=False, unread=False,
                         snoozed_until=self.now + timedelta(days=1), summary="The next pickup moves to Thursday.")  # fmt: skip
         self.mail(t, "Hello, the next pickup has to move to Thursday. Same time and place.\n\nLucia", hours=70)
@@ -474,6 +655,30 @@ def build(db: Session) -> None:
     demo.people()
     demo.history()
     demo.desk()
+    db.flush()
+    here = tenancy.required(db)
+    _second_client(db, demo.owner, demo.partners)
+    tenancy.use(db, here)
+
+
+def _second_client(db: Session, owner: User, partners: dict[str, Partner]) -> None:
+    """Another company on the same installation, to show that the two never meet."""
+    copy = [(p.company, p.contact_name, p.email, p.kind) for p in list(partners.values())[:2]]
+    login, name = owner.login, owner.name
+    client = workspaces.create(db, "Harbourline Motors Trading")
+    workspaces.add_person(db, client.id, login=login, name=name, password=None, role="admin")
+    workspaces.add_person(
+        db,
+        client.id,
+        login="owner@harbourline.example",
+        name="Marta Silva",
+        password=PASSWORD,
+        role="owner",
+        temporary=False,
+    )
+    # The same vendors as the first company, but its own records of them.
+    for company, contact, email, kind in copy:
+        db.add(Partner(company=company, contact_name=contact, email=email, kind=kind))
     db.flush()
 
 

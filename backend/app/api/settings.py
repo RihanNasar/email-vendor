@@ -8,13 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings as env
 from app.core.db import get_db, utcnow
-from app.core.security import check_file_link, current_user, owner_only
+from app.core.security import allowed, check_file_link, current_user
 from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.events import Actor, record
 from app.domain.models import File as FileRow
 from app.domain.models import Label, Template, User
-from app.services import files
+from app.services import files, links
 
 router = APIRouter()
 
@@ -25,7 +25,7 @@ def get_company(user: User = Depends(current_user), db: Session = Depends(get_db
 
 
 @router.put("/settings/company", response_model=s.CompanySettings)
-def save_company(body: s.CompanySettings, user: User = Depends(owner_only), db: Session = Depends(get_db)):
+def save_company(body: s.CompanySettings, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
     before = settings_store.company(db)
     body.exchange_rates.pop(body.base_currency, None)
     if body.exchange_rates != before.exchange_rates:
@@ -75,7 +75,7 @@ def _with_saved_password(db: Session, body: s.MailboxIn) -> settings_store.Mailb
 
 
 @router.post("/settings/mailbox/test", response_model=s.MailboxTest)
-def test_mailbox(body: s.MailboxIn, user: User = Depends(owner_only), db: Session = Depends(get_db)):
+def test_mailbox(body: s.MailboxIn, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
     from app.mail.transport import test_connection
 
     ok, message = test_connection(_with_saved_password(db, body))
@@ -83,7 +83,7 @@ def test_mailbox(body: s.MailboxIn, user: User = Depends(owner_only), db: Sessio
 
 
 @router.put("/settings/mailbox", response_model=s.MailboxOut)
-def save_mailbox(body: s.MailboxIn, user: User = Depends(owner_only), db: Session = Depends(get_db)):
+def save_mailbox(body: s.MailboxIn, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
     _with_saved_password(db, body)
     settings_store.save_mailbox(db, **body.model_dump(exclude={"password"}), password=body.password)
     settings_store.put(db, "mailbox_status", {})
@@ -107,7 +107,7 @@ def _unique_name(db: Session, model, name: str, exclude: Optional[int] = None) -
 
 
 @router.post("/labels", response_model=s.LabelOut)
-def create_label(body: s.LabelIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def create_label(body: s.LabelIn, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     _unique_name(db, Label, body.name)
     label = Label(**body.model_dump())
     db.add(label)
@@ -116,7 +116,7 @@ def create_label(body: s.LabelIn, user: User = Depends(current_user), db: Sessio
 
 
 @router.put("/labels/{label_id}", response_model=s.LabelOut)
-def update_label(label_id: int, body: s.LabelIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def update_label(label_id: int, body: s.LabelIn, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     label = db.get(Label, label_id)
     if label is None:
         raise HTTPException(404, "No such label")
@@ -128,7 +128,7 @@ def update_label(label_id: int, body: s.LabelIn, user: User = Depends(current_us
 
 
 @router.delete("/labels/{label_id}", response_model=s.Ok)
-def delete_label(label_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def delete_label(label_id: int, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     label = db.get(Label, label_id)
     if label:
         db.delete(label)
@@ -145,7 +145,7 @@ def list_templates(user: User = Depends(current_user), db: Session = Depends(get
 
 
 @router.post("/templates", response_model=s.TemplateOut)
-def create_template(body: s.TemplateIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def create_template(body: s.TemplateIn, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     _unique_name(db, Template, body.name)
     template = Template(**body.model_dump())
     db.add(template)
@@ -155,7 +155,7 @@ def create_template(body: s.TemplateIn, user: User = Depends(current_user), db: 
 
 @router.put("/templates/{template_id}", response_model=s.TemplateOut)
 def update_template(
-    template_id: int, body: s.TemplateIn, user: User = Depends(current_user), db: Session = Depends(get_db)
+    template_id: int, body: s.TemplateIn, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)
 ):
     template = db.get(Template, template_id)
     if template is None:
@@ -167,7 +167,7 @@ def update_template(
 
 
 @router.delete("/templates/{template_id}", response_model=s.Ok)
-def delete_template(template_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def delete_template(template_id: int, user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     template = db.get(Template, template_id)
     if template:
         db.delete(template)
@@ -179,7 +179,7 @@ def delete_template(template_id: int, user: User = Depends(current_user), db: Se
 
 
 @router.post("/files", response_model=s.FileOut)
-def upload_file(file: UploadFile = File(), user: User = Depends(current_user), db: Session = Depends(get_db)):
+def upload_file(file: UploadFile = File(), user: User = Depends(allowed("mail")), db: Session = Depends(get_db)):
     """For attaching to an email. Shipment documents go through /shipments/{id}/files."""
     row = files.store_upload(db, file, source="user")
     db.commit()
@@ -191,7 +191,7 @@ def download_file(file_id: int, e: int, s: str, download: bool = False, db: Sess
     """Opened through a signed link, so it needs no login header."""
     if not check_file_link(db, file_id, e, s):
         raise HTTPException(403, "This file link has expired. Reload the page to get a new one.")
-    row = db.get(FileRow, file_id)
+    row = links.open_link(db, select(FileRow).where(FileRow.id == file_id))
     if row is None:
         raise HTTPException(404, "No such file")
     return files.response(db, row, download=download)

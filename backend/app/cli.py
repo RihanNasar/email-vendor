@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from app.core.db import SessionLocal
 from app.core.migrate import upgrade
 from app.core.security import hash_password
-from app.domain.models import Partner, Quote, Thread, User
+from app.domain.models import User, Workspace
 
 
 def seed() -> int:
@@ -23,7 +23,7 @@ def seed() -> int:
 
     upgrade()
     with SessionLocal() as db:
-        if any(db.scalar(select(model.id).limit(1)) for model in (User, Partner, Thread, Quote)):
+        if any(db.scalar(select(model.id).limit(1)) for model in (User, Workspace)):
             print("This database already has data in it. The demo only goes into an empty one.", file=sys.stderr)
             return 1
         build(db)

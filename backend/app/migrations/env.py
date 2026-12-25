@@ -8,8 +8,8 @@ OPTIONS = {
     "target_metadata": Base.metadata,
     "version_table": "fp_schema_version",
     "compare_type": True,
-    "include_object": lambda obj, name, type_, reflected, compare_to: not (
-        type_ == "table" and reflected and compare_to is None
+    "include_object": lambda obj, name, type_, reflected, compare_to: (
+        not (type_ == "table" and reflected and compare_to is None)
     ),
 }
 

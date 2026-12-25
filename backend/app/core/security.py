@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import time
 from collections import defaultdict, deque
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Optional
 
@@ -9,11 +10,14 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.config import settings
 from app.core.db import get_db, utcnow
-from app.domain.models import User
+from app.core.roles import PERMISSIONS, ROLES, permissions
+from app.domain.models import Membership, User, Workspace
 from app.domain.settings_store import app_secret
 
 _bearer = HTTPBearer(auto_error=False)
@@ -40,10 +44,24 @@ def authenticate(user: Optional[User], password: str) -> bool:
     return bool(ok and user and user.active)
 
 
-def issue_token(db: Session, user: User) -> str:
+SUPPORT_HOURS = 2
+
+
+def issue_token(db: Session, user: User, workspace_id: int, *, support: bool = False) -> str:
+    """support: a platform admin looking into a client's workspace, view only and not for long."""
     now = int(time.time())
+    hours = SUPPORT_HOURS if support else settings.session_hours
+    claims = {
+        "sub": str(user.id),
+        "ws": workspace_id,
+        "ver": user.session_version,
+        "iat": now,
+        "exp": now + hours * 3600,
+    }
+    if support:
+        claims["support"] = True
     return jwt.encode(
-        {"sub": str(user.id), "ver": user.session_version, "iat": now, "exp": now + settings.session_hours * 3600},
+        claims,
         app_secret(db),
         algorithm="HS256",
     )
@@ -61,10 +79,22 @@ def current_user(
     try:
         claims = jwt.decode(credentials.credentials, app_secret(db), algorithms=["HS256"])
         user = db.get(User, int(claims["sub"]))
+        workspace_id = int(claims["ws"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise unauthorized from None
     if user is None or not user.active or claims.get("ver") != user.session_version:
         raise unauthorized
+    workspace = db.get(Workspace, workspace_id)
+    membership = db.scalar(
+        select(Membership).where(Membership.user_id == user.id, Membership.workspace_id == workspace_id)
+    )
+    if workspace and workspace.active and membership and membership.active:
+        user.role = membership.role
+    elif workspace and claims.get("support") and user.platform_admin:
+        user.role, membership = "viewer", None
+    else:
+        raise unauthorized
+    tenancy.use(db, workspace_id)
     path = request.url.path
     own_account = path.endswith("/auth/password")
     if user.must_change_password and not own_account and not path.endswith("/me"):
@@ -73,15 +103,41 @@ def current_user(
     changes = request.method not in ("GET", "HEAD", "OPTIONS") and not path.endswith("/api/v1/ask")
     if user.role == "viewer" and changes and not own_account:
         raise HTTPException(403, "Your account can view but not change things")
-    if user.last_seen_at is None or utcnow() - user.last_seen_at > timedelta(minutes=5):
-        user.last_seen_at = utcnow()
+    if membership and (membership.last_seen_at is None or utcnow() - membership.last_seen_at > timedelta(minutes=5)):
+        membership.last_seen_at = utcnow()
         db.commit()
     return user
 
 
-def owner_only(user: User = Depends(current_user)) -> User:
-    if user.role != "owner":
-        raise HTTPException(403, "Only a workspace owner can do this")
+def refuse_without(user: User, permission: str) -> None:
+    if permission not in permissions(user.role):
+        label = ROLES[user.role].label if user.role in ROLES else user.role
+        raise HTTPException(403, f"Your role ({label}) does not cover this: {PERMISSIONS[permission].lower()}")
+
+
+def allowed(permission: str) -> Callable[..., User]:
+    """Depends(allowed("manage")): only for people whose role has this permission."""
+
+    def check(user: User = Depends(current_user)) -> User:
+        refuse_without(user, permission)
+        return user
+
+    return check
+
+
+def changes_need(permission: str) -> Callable[..., None]:
+    """For a whole router: everyone may read, changing needs the permission."""
+
+    def check(request: Request, user: User = Depends(current_user)) -> None:
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            refuse_without(user, permission)
+
+    return check
+
+
+def platform_admin(user: User = Depends(current_user)) -> User:
+    if not user.platform_admin or user.role == "viewer":
+        raise HTTPException(403, "Only the team that runs this platform can do this")
     return user
 
 

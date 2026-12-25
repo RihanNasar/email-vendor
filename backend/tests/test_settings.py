@@ -38,7 +38,12 @@ def test_company_settings_round_trip(client):
 def test_labels_and_templates(client):
     label = client.post("/api/v1/labels", json={"name": "VIP", "description": "", "keywords": [], "color": "#112233"})
     assert label.status_code == 200, label.text
-    assert client.post("/api/v1/labels", json={"name": "vip", "description": "", "keywords": [], "color": "#112233"}).status_code == 409
+    assert (
+        client.post(
+            "/api/v1/labels", json={"name": "vip", "description": "", "keywords": [], "color": "#112233"}
+        ).status_code
+        == 409
+    )
     assert client.delete(f"/api/v1/labels/{label.json()['id']}").status_code == 200
     template = client.post("/api/v1/templates", json={"name": "Thanks", "body": "Thank you"}).json()
     client.put(f"/api/v1/templates/{template['id']}", json={"name": "Thanks", "body": "Many thanks"})
@@ -56,14 +61,18 @@ def test_file_links_are_signed_and_expire(client, anon, db):
     assert anon.get(url.replace(f"/files/{file_id}", f"/files/{file_id + 1}")).status_code == 403
     assert anon.get(url[:-1] + ("0" if url[-1] != "0" else "1")).status_code == 403
     assert anon.get(f"/api/v1/files/{file_id}").status_code == 422
-    assert not security.check_file_link(db, file_id, 1, security._file_signature(settings_store.app_secret(db), file_id, 1))
+    assert not security.check_file_link(
+        db, file_id, 1, security._file_signature(settings_store.app_secret(db), file_id, 1)
+    )
 
 
 def test_uploaded_html_is_not_run_on_our_address(client, anon):
     up = client.post("/api/v1/files", files={"file": ("x.html", b"<script>alert(1)</script>", "text/html")})
     if up.status_code == 200:
         got = anon.get(up.json()["url"])
-        assert "attachment" in got.headers["content-disposition"] or "sandbox" in got.headers.get("content-security-policy", "")
+        assert "attachment" in got.headers["content-disposition"] or "sandbox" in got.headers.get(
+            "content-security-policy", ""
+        )
 
 
 def test_upload_name_cannot_break_headers(client, anon):

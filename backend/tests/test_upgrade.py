@@ -67,7 +67,9 @@ CHECK = textwrap.dedent("""
     from alembic.migration import MigrationContext
     from alembic.autogenerate import compare_metadata
     from app.core.db import Base
+    from app.core import tenancy
     with SessionLocal() as db:
+        tenancy.use(db, db.scalar(select(func.min(m.Workspace.id))) or 1)
         n = lambda model: db.scalar(select(func.count(model.id)))
         user = db.scalar(select(m.User))
         ship = db.scalar(select(m.Shipment).where(m.Shipment.legacy_id == 1))
@@ -79,7 +81,7 @@ CHECK = textwrap.dedent("""
         print(json.dumps({
             "same": before == legacy_import.fingerprint(db), "drift": drift,
             "counts": [n(m.Partner), n(m.Thread), n(m.Message), n(m.Shipment), n(m.Customer), n(m.File), n(m.AICall)],
-            "user": user and [user.login, user.role, user.must_change_password],
+            "user": user and [user.login, user.memberships[0].role, user.platform_admin, user.must_change_password],
             "mailbox": [s.mailbox(db).email_address, s.mailbox_password(db) if hasattr(s, "mailbox_password") else None],
             "company": s.company(db).company_name,
             "thread": t and [t.message_count, t.state, t.label.name if t.label else None, t.has_files, t.unread],
@@ -137,7 +139,9 @@ def make_db(request, tmp_path):
         url = f"{POSTGRES.rsplit('/', 1)[0]}/{names[-1]}"
         if rows is not None:
             conn = psycopg2.connect(url)
-            schema = "\n".join(line for line in V1_SCHEMA.splitlines() if not line.startswith(("\\", "SET transaction")))
+            schema = "\n".join(
+                line for line in V1_SCHEMA.splitlines() if not line.startswith(("\\", "SET transaction"))
+            )
             conn.cursor().execute(schema)
             conn.cursor().execute("SET search_path TO public")
             for row in rows:

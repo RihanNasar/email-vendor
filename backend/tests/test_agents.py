@@ -63,7 +63,7 @@ def test_only_owners_change_agents(anon, db):
     from app.core import security
     from tests.conftest import make_user
 
-    token = security.issue_token(db, make_user(db, "member", "m@example.com"))
+    token = security.issue_token(db, make_user(db, "operator", "m@example.com"), 1)
     headers = {"Authorization": f"Bearer {token}"}
     assert anon.get(API, headers=headers).status_code == 200
     assert anon.patch(f"{API}/intake", json={"mode": "auto"}, headers=headers).status_code == 403

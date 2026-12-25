@@ -1,24 +1,27 @@
-"""Everything that happens without a click: sending, reading the mailbox, waking snoozed mail, running agents.
+"""Everything that happens without a click: sending, reading mailboxes, waking snoozed mail, running agents.
 
-However many web processes run, one of them holds the lease and does this work. Sending has its own thread, so a slow
-mailbox or a slow model never holds up an email that is due.
+However many web processes run, one of them holds the lease and does this work, for every client company. Each company's
+mail is sent and read as a job of its own, a few at a time, so one with a slow or broken mailbox never holds up the rest.
+Sending and reading use separate threads: a slow model never delays an email that is due.
 """
 
 import logging
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import update
+from sqlalchemy import or_, select, update
 
-from app.core import lease
+from app.core import lease, tenancy
 from app.core.config import settings
 from app.core.db import SessionLocal, utcnow
 from app.domain import settings_store
 from app.domain.events import SYSTEM, record
-from app.domain.models import Lease, Thread
+from app.domain.models import Lease, OutboxItem, Thread, Workspace
 from app.mail import intake, sender, sync
 from app.mail.transport import MailboxError
 
@@ -27,9 +30,11 @@ log = logging.getLogger(__name__)
 LEASE = "worker"
 LEASE_SECONDS = 90  # longer than one send can take
 SEND_EVERY = 2.0
+SYNC_EVERY = 1.0
 AGENTS_EVERY = 60.0
 SNOOZE_EVERY = 15.0
 MAX_BACKOFF = 900.0
+SENDERS, READERS = 4, 6  # companies served at the same time
 
 
 def wake_snoozed(db) -> int:
@@ -42,14 +47,81 @@ def wake_snoozed(db) -> int:
     return len(due)
 
 
+def active_workspaces() -> list[int]:
+    with SessionLocal() as db:
+        return list(db.scalars(select(Workspace.id).where(Workspace.active.is_(True)).order_by(Workspace.id)))
+
+
+def _workspaces_with_mail() -> list[int]:
+    """One cheap query, so a hundred quiet companies cost nothing."""
+    due = (OutboxItem.status == "scheduled") & (OutboxItem.send_at <= utcnow())
+    query = (
+        select(OutboxItem.workspace_id)
+        .join(Workspace, Workspace.id == OutboxItem.workspace_id)
+        .where(Workspace.active.is_(True), or_(due, OutboxItem.status == "sending"))
+        .distinct()
+    )
+    with SessionLocal() as db, tenancy.everywhere(db):
+        return list(db.scalars(query))
+
+
+class _Pool:
+    """Runs one job per company at a time, and never two for the same one."""
+
+    def __init__(self, size: int, name: str):
+        self._executor = ThreadPoolExecutor(size, thread_name_prefix=f"worker-{name}")
+        self._busy: set[int] = set()
+        self._lock = threading.Lock()
+
+    def submit(self, workspace_id: int, job: Callable[[], None]) -> None:
+        with self._lock:
+            if workspace_id in self._busy:
+                return
+            self._busy.add(workspace_id)
+
+        def run() -> None:
+            try:
+                with tenancy.scope(workspace_id):
+                    job()
+            except Exception:
+                log.exception("Background work failed for workspace %s", workspace_id)
+            finally:
+                with self._lock:
+                    self._busy.discard(workspace_id)
+
+        try:
+            self._executor.submit(run)
+        except RuntimeError:  # shutting down
+            with self._lock:
+                self._busy.discard(workspace_id)
+
+    def idle(self) -> bool:
+        with self._lock:
+            return not self._busy
+
+    def close(self, seconds: float) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
+        end = time.monotonic() + seconds
+        while not self.idle() and time.monotonic() < end:
+            time.sleep(0.05)
+
+
+@dataclass
+class _Mailbox:
+    """How reading one company's mailbox is going."""
+
+    identity: Optional[tuple] = None
+    failures: int = 0
+    next_try: float = 0.0
+
+
 class Worker:
     def __init__(self) -> None:
         self._stop = threading.Event()
         self._leader = threading.Event()
         self._threads: list[threading.Thread] = []
-        self._failures = 0
-        self._next_sync = 0.0
-        self._mailbox: Optional[tuple] = None
+        self._mailboxes: dict[int, _Mailbox] = {}
+        self._senders, self._readers = _Pool(SENDERS, "send"), _Pool(READERS, "read")
 
     def start(self) -> None:
         for name, loop in (("outbox", self._send_loop), ("background", self._background_loop)):
@@ -61,8 +133,10 @@ class Worker:
         self._stop.set()
         for thread in self._threads:
             thread.join(timeout=10)
+        self._senders.close(10)
+        self._readers.close(10)
         # An email may still be on its way. Then the lease runs out by itself, so nobody takes over too early.
-        if self._leader.is_set() and not any(t.is_alive() for t in self._threads):
+        if self._leader.is_set() and not any(t.is_alive() for t in self._threads) and self._senders.idle():
             self._release()
 
     @staticmethod
@@ -91,12 +165,16 @@ class Worker:
         while not self._stop.is_set():
             try:
                 if self._renew():
-                    with SessionLocal() as db:
-                        sender.deliver_due(db, keep_going=self._renew)
+                    for workspace_id in _workspaces_with_mail():
+                        self._senders.submit(workspace_id, self._deliver)
             except Exception:
                 log.exception("Sending failed")
                 self._stop.wait(5)
             self._stop.wait(SEND_EVERY)
+
+    def _deliver(self) -> None:
+        with SessionLocal() as db:
+            sender.deliver_due(db, keep_going=self._renew)
 
     # --- Everything else ---
 
@@ -104,7 +182,7 @@ class Worker:
         def soon(job: Callable[[], None], every: float) -> list:
             return [0.0, every, job]
 
-        jobs = [soon(self._wake, SNOOZE_EVERY), soon(self._sync, 1.0), soon(self._agents, AGENTS_EVERY)]
+        jobs = [soon(self._wake, SNOOZE_EVERY), soon(self._sync, SYNC_EVERY), soon(self._agents, AGENTS_EVERY)]
         while not self._stop.wait(1):
             if not self._leader.is_set():
                 continue
@@ -117,22 +195,33 @@ class Worker:
                     log.exception("Background work failed")
                 job[0] = time.monotonic() + job[1]
 
-    @staticmethod
-    def _wake() -> None:
-        with SessionLocal() as db:
-            wake_snoozed(db)
+    def _for_each(self, job: Callable) -> None:
+        for workspace_id in active_workspaces():
+            if self._stop.is_set():
+                return
+            try:
+                with tenancy.scope(workspace_id), SessionLocal() as db:
+                    job(db)
+            except Exception:
+                log.exception("Background work failed for workspace %s", workspace_id)
 
-    @staticmethod
-    def _agents() -> None:
+    def _wake(self) -> None:
+        self._for_each(wake_snoozed)
+
+    def _agents(self) -> None:
         from app.automation import runner
 
-        with SessionLocal() as db:
-            runner.run_all(db)
+        self._for_each(runner.run_all)
 
     def _sync(self) -> None:
-        """Runs every second, but only looks in the mailbox when it is time or somebody asked."""
         if settings.mail_transport == "console" or not settings.enable_email_monitoring:
             return
+        for workspace_id in active_workspaces():
+            self._readers.submit(workspace_id, self._sync_one)
+
+    def _sync_one(self) -> None:
+        """Asked every second, but only looks in the mailbox when it is time or somebody asked."""
+        state = self._mailboxes.setdefault(tenancy.scoped(), _Mailbox())
         with SessionLocal() as db:
             box = settings_store.mailbox(db)
             status = settings_store.get(db, "mailbox_status") or {}
@@ -140,10 +229,10 @@ class Worker:
         if not box.connected:
             return
         identity = (box.email_address, box.password, box.imap_server, box.imap_port)
-        if identity != self._mailbox:  # somebody just fixed the settings: do not make them wait
-            self._mailbox, self._failures, self._next_sync = identity, 0, 0.0
+        if identity != state.identity:  # somebody just fixed the settings: do not make them wait
+            state.identity, state.failures, state.next_try = identity, 0, 0.0
         tried = status.get("last_try_at") or status.get("last_sync_at")
-        if time.monotonic() < self._next_sync and not (asked and (not tried or asked > tried)):
+        if time.monotonic() < state.next_try and not (asked and (not tried or asked > tried)):
             return
 
         started = utcnow()
@@ -152,16 +241,16 @@ class Worker:
             sync.sync_mailbox(stop=lambda: self._stop.is_set() or not self._leader.is_set())
             with SessionLocal() as db:
                 intake.retry_unprocessed(db)
-            self._failures = 0
+            state.failures = 0
         except MailboxError as exc:
             error = str(exc)
         except Exception:
             log.exception("Reading the mailbox failed")
             error = "Something went wrong while reading your mailbox. Trying again shortly."
         if error:
-            self._failures += 1
-        wait = settings.email_check_interval * 2 ** min(self._failures, 10)
-        self._next_sync = time.monotonic() + (min(wait, MAX_BACKOFF) if error else settings.email_check_interval)
+            state.failures += 1
+        wait = settings.email_check_interval * 2 ** min(state.failures, 10)
+        state.next_try = time.monotonic() + (min(wait, MAX_BACKOFF) if error else settings.email_check_interval)
         self._save_status(started, error, identity)
 
     @staticmethod

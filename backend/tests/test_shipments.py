@@ -514,7 +514,7 @@ def test_create_links_the_customer(client, db):
 
 def test_viewer_cannot_change(db):
     viewer = make_user(db, "viewer", "v@example.com")
-    c = TestClient(app, headers={"Authorization": f"Bearer {security.issue_token(db, viewer)}"})
+    c = TestClient(app, headers={"Authorization": f"Bearer {security.issue_token(db, viewer, 1)}"})
     row = ops.shipment(db)
     assert c.get(f"{API}/{row.id}").status_code == 200
     assert c.patch(f"{API}/{row.id}", json={"vessel": "x"}).status_code == 403

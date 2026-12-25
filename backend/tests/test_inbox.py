@@ -29,7 +29,7 @@ def make_thread(db, subject="Rates to Jeddah", *, inbound=True, sender="omar@acm
 @pytest.fixture
 def viewer(db):
     c = TestClient(app)
-    c.headers["Authorization"] = f"Bearer {security.issue_token(db, make_user(db, 'viewer', 'v@example.com'))}"
+    c.headers["Authorization"] = f"Bearer {security.issue_token(db, make_user(db, 'viewer', 'v@example.com'), 1)}"
     return c
 
 

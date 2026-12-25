@@ -10,13 +10,14 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.db import utcnow
 from app.domain import refs, settings_store
 from app.domain import schemas as s
-from app.domain.models import Event, Offer, Partner, Quote, RateRequest
+from app.domain.models import Event, Offer, Partner, Quote, RateRequest, Workspace
 
 NOT_FOUND = "This link does not work. Check that you copied all of it, or ask us for a new one."
 
@@ -400,8 +401,19 @@ def public_company(db: Session) -> s.PublicCompany:
     )
 
 
+def open_link(db: Session, query: Select) -> Any:
+    """The one row a secret link points to. The session then works for whoever owns it."""
+    with tenancy.everywhere(db):
+        row = db.scalar(query)
+    workspace = db.get(Workspace, row.workspace_id) if row else None
+    if workspace is None or not workspace.active:
+        return None
+    tenancy.use(db, workspace.id)
+    return row
+
+
 def find_rate_request(db: Session, token: str) -> RateRequest:
-    row = db.scalar(select(RateRequest).where(RateRequest.token == token))
+    row = open_link(db, select(RateRequest).where(RateRequest.token == token))
     if row is None:
         raise HTTPException(404, NOT_FOUND)
     return row
@@ -409,7 +421,7 @@ def find_rate_request(db: Session, token: str) -> RateRequest:
 
 def find_quote(db: Session, token: str) -> Quote:
     """Only a price that was sent has a page."""
-    quote = db.scalar(select(Quote).where(Quote.public_token == token))
+    quote = open_link(db, select(Quote).where(Quote.public_token == token))
     if quote is None or quote.sell_total is None:
         raise HTTPException(404, NOT_FOUND)
     if quote.sent_at is None:

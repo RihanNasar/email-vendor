@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.automation import config
 from app.automation.registry import AGENTS
 from app.core.db import get_db, utcnow
-from app.core.security import current_user, owner_only
+from app.core.security import allowed, current_user
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import Event, OutboxItem, User
@@ -76,8 +76,9 @@ def list_agents(db: Session = Depends(get_db), user: User = Depends(current_user
 
 
 @router.patch("/agents/{key}", response_model=s.AgentOut)
-def update_agent(key: s.AgentKey, body: s.AgentPatch, db: Session = Depends(get_db), user: User = Depends(owner_only)):
-    """Owners only."""
+def update_agent(
+    key: s.AgentKey, body: s.AgentPatch, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))
+):
     before = config.mode(db, key)
     try:
         config.save(db, key, mode_=body.mode, options_=body.options)

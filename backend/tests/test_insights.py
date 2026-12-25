@@ -352,6 +352,6 @@ def test_many_emails_do_not_hide_the_vendor(client, db):
 @pytest.mark.parametrize("path", ["/desk", "/reports", "/search?q=ab"])
 def test_a_login_is_needed_and_a_viewer_may_read(db, path):
     viewer = make_user(db, "viewer", "v@example.com")
-    headers = {"Authorization": f"Bearer {security.issue_token(db, viewer)}"}
+    headers = {"Authorization": f"Bearer {security.issue_token(db, viewer, 1)}"}
     assert TestClient(app, headers=headers).get(f"/api/v1{path}").status_code == 200
     assert TestClient(app).get(f"/api/v1{path}").status_code == 401

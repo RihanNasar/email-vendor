@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 import app.ai
-from app.core import security
+from app.core import security, tenancy
 from app.core.db import SessionLocal, engine, utcnow
 from app.domain import settings_store
 from app.domain.events import Actor
@@ -633,6 +633,7 @@ def test_two_people_accepting_at_once_make_one_shipment(client, db, owner):
     def press(actor_for):
         try:
             with SessionLocal() as session:
+                tenancy.use(session, 1)
                 row = session.get(Quote, quote["id"])
                 actor = actor_for(session)
                 start.wait(timeout=10)
@@ -701,7 +702,7 @@ def test_notes(client):
 def test_viewers_can_look_but_not_touch(client, db, anon):
     quote = new_quote(client)
     viewer = TestClient(fastapi_app)
-    token = security.issue_token(db, make_user(db, "viewer", "viewer@example.com"))
+    token = security.issue_token(db, make_user(db, "viewer", "viewer@example.com"), 1)
     viewer.headers["Authorization"] = f"Bearer {token}"
     url = f"{API}/quotes/{quote['id']}"
     assert viewer.get(url).status_code == 200

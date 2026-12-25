@@ -17,7 +17,8 @@ Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
 Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 Email = Annotated[str, Field(pattern=r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$", max_length=255)]
 
-Role = Literal["owner", "operator", "viewer"]
+Role = Literal["owner", "admin", "operator", "sales", "operations", "accounts", "viewer"]
+Permission = Literal["manage", "mail", "quotes", "contacts", "shipments", "invoices"]
 ThreadState = Literal["open", "waiting", "snoozed", "done", "spam"]
 Category = Literal[
     "quote_request", "customs", "status_check", "rate_reply", "document", "invoice", "question", "other", "spam"
@@ -123,6 +124,21 @@ class SetupIn(In):
 class SessionOut(BaseModel):
     token: str
     user: UserOut
+
+
+class TokenOut(BaseModel):
+    token: str
+
+
+class SwitchIn(In):
+    workspace_id: int
+
+
+class RoleOut(BaseModel):
+    key: Role
+    label: str
+    description: str
+    permissions: list[Permission]
 
 
 class AuthStatus(BaseModel):
@@ -1140,13 +1156,61 @@ class AskOut(BaseModel):
     sources: list[SearchHit]
 
 
+class WorkspaceChoice(BaseModel):
+    id: int
+    name: str
+    role: Role
+
+
 class MeOut(BaseModel):
     user: UserOut
+    workspace: WorkspaceChoice
+    workspaces: list[WorkspaceChoice]  # every company this login works for
+    permissions: list[Permission]
+    platform_admin: bool
+    support: bool  # a platform admin looking into a client's workspace, view only
     company: CompanySettings
     ai_enabled: bool
     mailbox_connected: bool
     pending_approvals: int
     has_data: bool
+
+
+# --- Platform: the client companies ----------------------------------------------------------
+
+
+class WorkspaceIn(In):
+    name: str = Field(min_length=1, max_length=255)
+    owner_name: str = Field(min_length=1, max_length=255)
+    owner_login: Email
+    owner_password: Optional[str] = Field(None, min_length=10, max_length=200)  # not for a login that exists
+    ai_budget_usd: Optional[float] = Field(None, ge=0, le=100_000)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class WorkspacePatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    active: Optional[bool] = None
+    ai_budget_usd: Optional[float] = Field(None, ge=0, le=100_000)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class WorkspaceOut(BaseModel):
+    id: int
+    name: str
+    active: bool
+    ai_budget_usd: Optional[float]
+    note: Optional[str]
+    created_at: Utc
+    people: int
+    last_seen_at: Optional[Utc]
+    mails_30d: int
+    quotes_30d: int
+    shipments_30d: int
+    agent_mails_30d: int
+    ai_cost_month_usd: float
+    mailbox_error: Optional[str]
+    mailbox_synced_at: Optional[Utc]
 
 
 # --- Links that work without a login ---------------------------------------------------------

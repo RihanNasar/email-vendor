@@ -10,7 +10,6 @@ from sqlalchemy import func, select, text
 
 from app.core.config import settings
 from app.core.db import SessionLocal, engine
-from app.core.security import hash_password
 from app.domain.models import User
 
 log = logging.getLogger(__name__)
@@ -44,14 +43,15 @@ def _upgrade_schema() -> None:
 def _create_first_owner(db) -> None:
     if not (settings.admin_email and settings.admin_password) or db.scalar(select(func.count(User.id))):
         return
-    db.add(
-        User(
-            login=settings.admin_email.lower(),
-            name=settings.admin_email.split("@")[0].title(),
-            role="owner",
-            password_hash=hash_password(settings.admin_password),
-        )
-    )
+    from app.services import workspaces
+
+    name = settings.admin_email.split("@")[0].title()
+    workspace = workspaces.create(db, "My company")
+    owner = workspaces.add_person(
+        db, workspace.id, login=settings.admin_email, name=name, password=settings.admin_password, role="owner",
+        temporary=False,
+    )  # fmt: skip
+    owner.user.platform_admin = True
     db.commit()
     log.info("Created the first owner from ADMIN_EMAIL")
 

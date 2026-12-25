@@ -339,7 +339,7 @@ def test_a_persons_category_stays(db, client):
     assert thread.category == "customs"
 
 
-def test_mail_survives_when_reading_it_fails(db, monkeypatch):
+def test_mail_survives_when_reading_it_fails(db, scoped, monkeypatch):
     def explode(*a, **k):
         raise RuntimeError("boom")
 
@@ -403,7 +403,7 @@ def imap(db):
         yield box
 
 
-def test_sync_reads_marks_and_repeats_safely(db, imap):
+def test_sync_reads_marks_and_repeats_safely(db, scoped, imap):
     old = imap.add(make_mail(ref="<old@x>", subject="read long ago"), seen=True)
     new = imap.add(make_mail(ref="<new@acme.com>", text=REQUEST))
     assert sync.sync_mailbox() == 1
@@ -415,7 +415,7 @@ def test_sync_reads_marks_and_repeats_safely(db, imap):
     assert sync.sync_mailbox() == 0
 
 
-def test_sync_survives_a_dropped_connection(db, imap):
+def test_sync_survives_a_dropped_connection(db, scoped, imap):
     for i in range(3):
         imap.add(make_mail(ref=f"<{i}@acme.com>", subject=f"mail {i}"))
     imap.drop_after_fetches = 1
@@ -426,7 +426,7 @@ def test_sync_survives_a_dropped_connection(db, imap):
     assert sync.sync_mailbox() == 2
 
 
-def test_one_mail_that_cannot_be_stored_does_not_block_the_rest(db, imap, monkeypatch):
+def test_one_mail_that_cannot_be_stored_does_not_block_the_rest(db, scoped, imap, monkeypatch):
     bad = imap.add(make_mail(ref="<bad@x>", subject="bad"))
     good = imap.add(make_mail(ref="<good@x>", subject="good"))
     real, tried = sync.ingest, []
@@ -443,7 +443,7 @@ def test_one_mail_that_cannot_be_stored_does_not_block_the_rest(db, imap, monkey
     assert imap.seen(good) and not imap.seen(bad) and len(tried) == sync.MAX_TRIES
 
 
-def test_replies_from_a_phone_come_from_the_sent_folder(db, imap):
+def test_replies_from_a_phone_come_from_the_sent_folder(db, scoped, imap):
     imap.add(make_mail(ref="<a@acme.com>"))
     sync.sync_mailbox()
     thread = db.query(m.Thread).one()

@@ -67,7 +67,7 @@ def _store(db: Session, shipment: Shipment, upload: UploadFile, source: str, **l
 
 
 def find_partner(db: Session, token: str) -> Partner:
-    row = db.scalar(select(Partner).where(Partner.portal_token == token))
+    row = links.open_link(db, select(Partner).where(Partner.portal_token == token))
     if row is None:
         raise HTTPException(404, links.NOT_FOUND)
     return row
@@ -227,7 +227,7 @@ def partner_invoice(db: Session, partner: Partner, body: s.PublicInvoiceIn) -> N
 
 
 def find_shipment(db: Session, token: str) -> Shipment:
-    row = db.scalar(select(Shipment).where(Shipment.public_token == token).options(*shipments.LOAD))
+    row = links.open_link(db, select(Shipment).where(Shipment.public_token == token).options(*shipments.LOAD))
     if row is None:
         raise HTTPException(404, links.NOT_FOUND)
     return row

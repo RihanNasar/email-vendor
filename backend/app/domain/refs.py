@@ -4,13 +4,14 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.config import settings
 from app.domain.models import Counter, Partner, Quote, RateRequest, Shipment
 
 
 def next_ref(db: Session, prefix: str) -> str:
     """The row lock taken by UPDATE keeps two requests from getting the same number."""
-    if db.get(Counter, prefix) is None:
+    if db.get(Counter, (tenancy.required(db), prefix)) is None:
         try:
             with db.begin_nested():
                 db.add(Counter(name=prefix, value=1000))

@@ -5,11 +5,24 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import account, agents, customers, inbox, insights, invoices, outbox, partners, public, quotes, shipments
+from app.api import (
+    account,
+    agents,
+    customers,
+    inbox,
+    insights,
+    invoices,
+    outbox,
+    partners,
+    platform,
+    public,
+    quotes,
+    shipments,
+)
 from app.api import settings as settings_api
 from app.core.config import settings
 from app.core.db import SessionLocal
-from app.core.security import public_access
+from app.core.security import changes_need, public_access
 
 log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,20 +54,27 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-for module in (
-    account,
-    settings_api,
-    inbox,
-    outbox,
-    agents,
-    quotes,
-    partners,
-    customers,
-    shipments,
-    invoices,
-    insights,
+# What a role needs to change something in each area. None: the routes decide for themselves.
+for module, permission in (
+    (account, None),
+    (platform, None),
+    (settings_api, None),
+    (inbox, "mail"),
+    (outbox, "mail"),
+    (agents, "manage"),
+    (quotes, "quotes"),
+    (partners, "contacts"),
+    (customers, "contacts"),
+    (shipments, "shipments"),
+    (invoices, "invoices"),
+    (insights, None),
 ):
-    app.include_router(module.router, prefix="/api/v1", tags=[module.__name__.rsplit(".", 1)[-1]])
+    app.include_router(
+        module.router,
+        prefix="/api/v1",
+        tags=[module.__name__.rsplit(".", 1)[-1]],
+        dependencies=[Depends(changes_need(permission))] if permission else [],
+    )
 app.include_router(public.router, prefix="/api/v1", tags=["public"], dependencies=[Depends(public_access)])
 
 

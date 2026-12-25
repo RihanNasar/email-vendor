@@ -5,7 +5,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.security import current_user
+from app.core.roles import MAIL_KIND_NEEDS
+from app.core.security import current_user, refuse_without
 from app.domain import outbox
 from app.domain import schemas as s
 from app.domain.models import OutboxItem, User
@@ -34,7 +35,14 @@ def _too_late(item: OutboxItem) -> str:
     return f"This email {_NOW[item.status]}"
 
 
+def _may(user: User, item: OutboxItem) -> None:
+    """Mail about prices or invoices needs the right for those, whoever may answer mail."""
+    if needed := MAIL_KIND_NEEDS.get(item.kind):
+        refuse_without(user, needed)
+
+
 def _approve(db: Session, item: OutboxItem, user: User) -> bool:
+    _may(user, item)
     if not outbox.approve(db, item, user):
         return False
     if item.thread and item.kind in threads.ANSWER_KINDS:
@@ -43,6 +51,7 @@ def _approve(db: Session, item: OutboxItem, user: User) -> bool:
 
 
 def _dismiss(db: Session, item: OutboxItem, user: User) -> bool:
+    _may(user, item)
     was_leaving = item.status == "scheduled"
     if not outbox.dismiss(db, item, user):
         return False
@@ -59,7 +68,13 @@ def _many(db: Session, ids: list[int], act, user: User) -> s.BulkResult:
         item = found.get(item_id)
         if item is None:
             result.skipped[item_id] = "No such email"
-        elif act(db, item, user):
+            continue
+        try:
+            done = act(db, item, user)
+        except HTTPException as exc:
+            result.skipped[item_id] = str(exc.detail)
+            continue
+        if done:
             result.done.append(item_id)
         else:
             result.skipped[item_id] = _too_late(item)
@@ -104,6 +119,7 @@ def edit_outbox_item(
 ):
     """Only while pending or failed. Keeps the original wording to compare against."""
     item = _get(db, item_id)
+    _may(user, item)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     values = {}
     if "to" in changes:
@@ -149,6 +165,7 @@ def approve_outbox_item(item_id: int, db: Session = Depends(get_db), user: User 
 def undo_outbox_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """409 once it has left."""
     item = _get(db, item_id)
+    _may(user, item)
     if not outbox.undo(db, item, user):
         raise HTTPException(409, _too_late(item))
     if item.kind in threads.ANSWER_KINDS:

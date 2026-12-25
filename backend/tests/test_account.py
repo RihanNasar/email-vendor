@@ -1,9 +1,7 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.core import security
 from app.main import app
-from tests.conftest import make_user
+from tests.conftest import make_user, sign_in
 
 OPEN = {
     ("GET", "/api/v1/health"),
@@ -19,10 +17,7 @@ def routes():
             yield method.upper(), path
 
 
-def as_user(db, user):
-    c = TestClient(app)
-    c.headers["Authorization"] = f"Bearer {security.issue_token(db, user)}"
-    return c
+as_user = sign_in
 
 
 def test_every_route_needs_a_login(anon, db, owner):
@@ -44,7 +39,12 @@ def test_viewer_cannot_change_anything(db, owner):
     viewer = as_user(db, make_user(db, "viewer", "viewer@example.com"))
     assert viewer.get("/api/v1/me").status_code == 200
     for method, path in routes():
-        if method == "GET" or (method, path) in OPEN or path.startswith("/api/v1/public/") or path.endswith(("/auth/password", "/ask")):
+        if (
+            method == "GET"
+            or (method, path) in OPEN
+            or path.startswith("/api/v1/public/")
+            or path.endswith(("/auth/password", "/ask"))
+        ):
             continue
         url = path
         while "{" in url:
@@ -90,11 +90,15 @@ def test_changing_the_password_signs_out_other_devices(client, db, owner):
 def test_temporary_password_must_be_replaced_first(client, anon):
     member = {"login": "new@example.com", "name": "New", "role": "operator", "password": "temporary one"}
     assert client.post("/api/v1/team", json=member).status_code == 200
-    token = anon.post("/api/v1/auth/login", json={"login": "new@example.com", "password": "temporary one"}).json()["token"]
+    token = anon.post("/api/v1/auth/login", json={"login": "new@example.com", "password": "temporary one"}).json()[
+        "token"
+    ]
     anon.headers["Authorization"] = f"Bearer {token}"
     assert anon.get("/api/v1/me").json()["user"]["must_change_password"] is True
     assert anon.get("/api/v1/team").status_code == 403
-    done = anon.post("/api/v1/auth/password", json={"current_password": "temporary one", "new_password": "my own password"})
+    done = anon.post(
+        "/api/v1/auth/password", json={"current_password": "temporary one", "new_password": "my own password"}
+    )
     anon.headers["Authorization"] = f"Bearer {done.json()['token']}"
     assert anon.get("/api/v1/team").status_code == 200
 

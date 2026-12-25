@@ -25,7 +25,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, deferred, mapped_column, relationship
 
 from app.core.db import Base, utcnow
 
@@ -44,25 +44,67 @@ class Timestamps:
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
-# --- People and companies -------------------------------------------------------------
+# --- Clients, and who works for them --------------------------------------------------
+
+
+class Workspace(Timestamps, Base):
+    """One client company. Everything it owns points back here."""
+
+    __tablename__ = "workspaces"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    # Agents and AI reading pause for the rest of the month at this amount. Null: no limit.
+    ai_budget_usd: Mapped[Optional[float]] = mapped_column(Float)
+    note: Mapped[Optional[str]] = mapped_column(Text)  # for the platform team, never shown to the client
+
+
+class Owned:
+    """Belongs to one workspace. core/tenancy.py filters and stamps these; nothing else sets workspace_id."""
+
+    @declared_attr
+    def workspace_id(cls) -> Mapped[int]:
+        return mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True, nullable=False)
+
+
+class Membership(Timestamps, Base):
+    """A person can work for several companies, with a different role in each."""
+
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = fk("workspaces.id", cascade=True)
+    user_id: Mapped[int] = fk("users.id", cascade=True)
+    role: Mapped[str] = mapped_column(String(20), default="operator")  # see core/roles.py
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    user: Mapped["User"] = relationship(back_populates="memberships")
+    workspace: Mapped[Workspace] = relationship()
 
 
 class User(Timestamps, Base):
+    """A login. What it may do is decided per workspace by its membership."""
+
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     # An email address, or the v1 username for the imported admin.
     login: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="operator")  # owner|operator|viewer
+    # Runs the platform: adds client companies. Says nothing about what they may see inside one.
+    platform_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     password_hash: Mapped[str] = mapped_column(String(255))
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Bumped on password change or deactivation: older sessions stop working.
     session_version: Mapped[int] = mapped_column(Integer, default=1)
-    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    # Not a column: the role in the workspace this request is for. Set by core.security.current_user.
+    role = "viewer"
+
+    memberships: Mapped[list[Membership]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
-class Customer(Timestamps, Base):
+class Customer(Owned, Timestamps, Base):
     __tablename__ = "customers"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
@@ -75,14 +117,15 @@ class Customer(Timestamps, Base):
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
 
-class Partner(Timestamps, Base):
+class Partner(Owned, Timestamps, Base):
     """Anyone we buy from: carriers, truckers, brokers, warehouses, suppliers, dealers."""
 
     __tablename__ = "partners"
+    __table_args__ = (UniqueConstraint("workspace_id", "email"), UniqueConstraint("workspace_id", "legacy_id"))
     id: Mapped[int] = mapped_column(primary_key=True)
     company: Mapped[str] = mapped_column(String(255), index=True)
     contact_name: Mapped[Optional[str]] = mapped_column(String(255))
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50))
     address: Mapped[Optional[str]] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(30), default="other", index=True)
@@ -99,23 +142,24 @@ class Partner(Timestamps, Base):
     insurance_expires_on: Mapped[Optional[date]] = mapped_column(Date)
     notes: Mapped[Optional[str]] = mapped_column(Text)
     portal_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
-    legacy_id: Mapped[Optional[int]] = mapped_column(Integer, unique=True)
+    legacy_id: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 # --- Mail -----------------------------------------------------------------------------
 
 
-class Label(Timestamps, Base):
+class Label(Owned, Timestamps, Base):
     __tablename__ = "labels"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text, default="")
     keywords: Mapped[list[str]] = mapped_column(JSON, default=list)
     color: Mapped[str] = mapped_column(String(20), default="#2f6f8f")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
-class Thread(Timestamps, Base):
+class Thread(Owned, Timestamps, Base):
     __tablename__ = "threads"
     id: Mapped[int] = mapped_column(primary_key=True)
     # Message-ID of the first mail in the conversation.
@@ -167,13 +211,14 @@ class Thread(Timestamps, Base):
     )
 
 
-class Message(Base):
+class Message(Owned, Base):
     __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("workspace_id", "message_ref"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     thread_id: Mapped[int] = fk("threads.id", cascade=True)
     direction: Mapped[str] = mapped_column(String(3))  # in|out
     # RFC 5322 Message-ID. Unique, so syncing the same mailbox twice is harmless.
-    message_ref: Mapped[Optional[str]] = mapped_column(String(500), unique=True)
+    message_ref: Mapped[Optional[str]] = mapped_column(String(500))
     in_reply_to: Mapped[Optional[str]] = mapped_column(String(500))
     from_name: Mapped[Optional[str]] = mapped_column(String(255))
     from_email: Mapped[str] = mapped_column(String(255), index=True)
@@ -191,7 +236,7 @@ class Message(Base):
     files: Mapped[list["File"]] = relationship(back_populates="message")
 
 
-class File(Base):
+class File(Owned, Base):
     __tablename__ = "files"
     id: Mapped[int] = mapped_column(primary_key=True)
     filename: Mapped[str] = mapped_column(String(500))
@@ -247,12 +292,13 @@ class CargoFields:
     special_instructions: Mapped[Optional[str]] = mapped_column(Text)
 
 
-class Quote(CargoFields, Timestamps, Base):
+class Quote(Owned, CargoFields, Timestamps, Base):
     """One customer request, from first mail to won or lost."""
 
     __tablename__ = "quotes"
+    __table_args__ = (UniqueConstraint("workspace_id", "ref"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    ref: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # Q-1042
+    ref: Mapped[str] = mapped_column(String(20), index=True)  # Q-1042
     kind: Mapped[str] = mapped_column(String(20), default="freight")  # freight|customs|supply
     # new|sourcing|quoted|won|lost. Missing info and rates received are derived, not stages.
     stage: Mapped[str] = mapped_column(String(20), default="new", index=True)
@@ -300,7 +346,7 @@ class Quote(CargoFields, Timestamps, Base):
     shipment: Mapped[Optional["Shipment"]] = relationship(back_populates="quote", uselist=False)
 
 
-class RateRequest(Timestamps, Base):
+class RateRequest(Owned, Timestamps, Base):
     """One quote sent to one partner for pricing."""
 
     __tablename__ = "rate_requests"
@@ -328,7 +374,7 @@ class RateRequest(Timestamps, Base):
     partner: Mapped[Partner] = relationship()
 
 
-class Offer(Timestamps, Base):
+class Offer(Owned, Timestamps, Base):
     __tablename__ = "offers"
     id: Mapped[int] = mapped_column(primary_key=True)
     quote_id: Mapped[int] = fk("quotes.id", cascade=True)
@@ -356,10 +402,11 @@ class Offer(Timestamps, Base):
 # --- Shipments ------------------------------------------------------------------------
 
 
-class Shipment(CargoFields, Timestamps, Base):
+class Shipment(Owned, CargoFields, Timestamps, Base):
     __tablename__ = "shipments"
+    __table_args__ = (UniqueConstraint("workspace_id", "ref"), UniqueConstraint("workspace_id", "legacy_id"))
     id: Mapped[int] = mapped_column(primary_key=True)
-    ref: Mapped[str] = mapped_column(String(20), unique=True, index=True)  # S-2031
+    ref: Mapped[str] = mapped_column(String(20), index=True)  # S-2031
     # planned|booked|in_transit|arrived|customs|delivered|cancelled
     status: Mapped[str] = mapped_column(String(20), default="planned", index=True)
     # Set while something is wrong ("Held at customs: HS code mismatch"). Null means on track.
@@ -388,7 +435,7 @@ class Shipment(CargoFields, Timestamps, Base):
     sell_total: Mapped[Optional[float]] = mapped_column(Float)
     delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
-    legacy_id: Mapped[Optional[int]] = mapped_column(Integer, unique=True)
+    legacy_id: Mapped[Optional[int]] = mapped_column(Integer)
 
     quote_id: Mapped[Optional[int]] = fk("quotes.id")
     customer_id: Mapped[Optional[int]] = fk("customers.id")
@@ -404,7 +451,7 @@ class Shipment(CargoFields, Timestamps, Base):
     documents: Mapped[list["DocumentSlot"]] = relationship(order_by="DocumentSlot.id", cascade="all, delete-orphan")
 
 
-class Milestone(Base):
+class Milestone(Owned, Base):
     __tablename__ = "milestones"
     id: Mapped[int] = mapped_column(primary_key=True)
     shipment_id: Mapped[int] = fk("shipments.id", cascade=True)
@@ -418,7 +465,7 @@ class Milestone(Base):
     updated_by: Mapped[Optional[str]] = mapped_column(String(255))
 
 
-class DocumentSlot(Base):
+class DocumentSlot(Owned, Base):
     """One line of a shipment's document checklist."""
 
     __tablename__ = "document_slots"
@@ -434,7 +481,7 @@ class DocumentSlot(Base):
     file: Mapped[Optional[File]] = relationship()
 
 
-class Invoice(Timestamps, Base):
+class Invoice(Owned, Timestamps, Base):
     """A bill from a partner, checked against the rate they agreed to."""
 
     __tablename__ = "invoices"
@@ -463,7 +510,7 @@ class Invoice(Timestamps, Base):
 # --- Agents, outbox, history ----------------------------------------------------------
 
 
-class OutboxItem(Timestamps, Base):
+class OutboxItem(Owned, Timestamps, Base):
     """Every email the system sends, whoever wrote it.
 
     pending   -> waiting for a person to approve
@@ -474,7 +521,7 @@ class OutboxItem(Timestamps, Base):
     """
 
     __tablename__ = "outbox"
-    __table_args__ = (Index("ix_outbox_due", "status", "send_at"),)
+    __table_args__ = (Index("ix_outbox_due", "status", "send_at"), UniqueConstraint("workspace_id", "dedupe_key"))
     id: Mapped[int] = mapped_column(primary_key=True)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     # "user", or the key of the agent that wrote it.
@@ -492,7 +539,7 @@ class OutboxItem(Timestamps, Base):
     original_body: Mapped[Optional[str]] = mapped_column(Text)  # set when a person edits an agent draft
     file_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
     # One per real-world event, so a repeated agent run never queues the same mail twice.
-    dedupe_key: Mapped[Optional[str]] = mapped_column(String(255), unique=True)
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(255))
     send_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     error: Mapped[Optional[str]] = mapped_column(Text)
@@ -511,15 +558,16 @@ class OutboxItem(Timestamps, Base):
     rate_request: Mapped[Optional[RateRequest]] = relationship()
 
 
-class AgentConfig(Base):
+class AgentConfig(Owned, Base):
     __tablename__ = "agent_configs"
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     mode: Mapped[str] = mapped_column(String(10))  # off|ask|auto
     options: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
-class Event(Base):
+class Event(Owned, Base):
     """Append-only history. Internal notes are events with verb "note"."""
 
     __tablename__ = "events"
@@ -535,14 +583,15 @@ class Event(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
-class Template(Timestamps, Base):
+class Template(Owned, Timestamps, Base):
     __tablename__ = "templates"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
     body: Mapped[str] = mapped_column(Text)
 
 
-class AICall(Base):
+class AICall(Owned, Base):
     __tablename__ = "ai_calls"
     id: Mapped[int] = mapped_column(primary_key=True)
     operation: Mapped[str] = mapped_column(String(60), index=True)
@@ -556,11 +605,20 @@ class AICall(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
-class Setting(Base):
+class Setting(Owned, Base):
     __tablename__ = "settings"
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     value: Mapped[Any] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class PlatformSetting(Base):
+    """Shared by every workspace: the key that signs logins."""
+
+    __tablename__ = "platform_settings"
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
 
 
 class Lease(Base):
@@ -572,9 +630,10 @@ class Lease(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
-class Counter(Base):
+class Counter(Owned, Base):
     """Source of the Q-1001 / S-1001 reference numbers."""
 
     __tablename__ = "counters"
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
     name: Mapped[str] = mapped_column(String(20), primary_key=True)
     value: Mapped[int] = mapped_column(Integer)
