@@ -1,6 +1,6 @@
 # Architecture
 
-FortunePro turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
+Purser turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
 rates, a won quote becomes a shipment, and vendor bills are checked against what was agreed.
 
 FastAPI serves the API from a few processes. One of them, whoever holds a lease in the database, also runs the background

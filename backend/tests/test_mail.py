@@ -15,7 +15,7 @@ from app.mail import fraud, intake, parser, sender, sync, transport
 from app.services import quotes, threads
 from tests.mail_servers import PASSWORD, imap_server, make_mail, smtp_server
 
-US = "us@fortunepro.com"
+US = "us@purser.com"
 REQUEST = (
     "Hi,\n\nPlease quote 2x40HC of ceramic tiles from Shanghai to Jeddah.\nTotal weight 24 tons. "
     "Cargo ready 5 May 2030.\n\nRegards,\nOmar"
@@ -49,7 +49,7 @@ def vendor(db, company="Gulf Line", email="rates@gulfline.com", **kw):
     return row
 
 
-def asked(db, quote, partner, ref="<ask-1@fortunepro.com>", status="sent"):
+def asked(db, quote, partner, ref="<ask-1@purser.com>", status="sent"):
     row = m.RateRequest(
         quote=quote, partner=partner, status=status, message_ref=ref, sent_at=utcnow() - timedelta(hours=1)
     )
@@ -207,7 +207,7 @@ def test_a_vendor_price_becomes_an_offer_to_check(db):
         db,
         sender="Sam <sam@gulfline.com>",
         subject=f"RE: [{quote.ref}] Rate request",
-        reply_to="<ask-1@fortunepro.com>",
+        reply_to="<ask-1@purser.com>",
         text="Hi, our rate is USD 1,850 per 40HC. Transit 24 days, 14 free days.",
     )
     assert thread.id != customer_thread.id
@@ -225,16 +225,14 @@ def test_a_vendor_price_becomes_an_offer_to_check(db):
 def test_a_vendor_who_declines(db):
     _, quote = sourcing_quote(db)
     asked(db, quote, vendor(db))
-    take_in(
-        db, sender="rates@gulfline.com", reply_to="<ask-1@fortunepro.com>", text="Sorry, we cannot quote this lane."
-    )
+    take_in(db, sender="rates@gulfline.com", reply_to="<ask-1@purser.com>", text="Sorry, we cannot quote this lane.")
     assert db.query(m.RateRequest).one().status == "declined" and not quote.offers
 
 
 def test_a_vendor_question_stays_open_for_a_person(db):
     _, quote = sourcing_quote(db)
     asked(db, quote, vendor(db))
-    thread = take_in(db, sender="rates@gulfline.com", reply_to="<ask-1@fortunepro.com>", text="Is the cargo stackable?")
+    thread = take_in(db, sender="rates@gulfline.com", reply_to="<ask-1@purser.com>", text="Is the cargo stackable?")
     assert (thread.state, thread.needs_reply) == ("open", True) and not quote.offers
     assert db.query(m.RateRequest).one().status == "sent"
 
@@ -244,7 +242,7 @@ def test_a_late_price_on_a_closed_quote_does_not_stop_anything(db):
     asked(db, quote, vendor(db))
     quote.stage = "lost"
     db.commit()
-    thread = take_in(db, sender="rates@gulfline.com", reply_to="<ask-1@fortunepro.com>", text="Our rate is USD 1,850.")
+    thread = take_in(db, sender="rates@gulfline.com", reply_to="<ask-1@purser.com>", text="Our rate is USD 1,850.")
     assert not quote.offers and "unclear" in event_verbs(db, thread)
     assert thread.category == "rate_reply"
 
@@ -484,11 +482,11 @@ def test_a_reply_is_sent_and_filed(db, smtp, owner):
     file = m.File(filename="rates.pdf", content_type="application/pdf", data=b"%PDF-1", size=6, source="user")
     db.add(file)
     db.commit()
-    item = queued(db, thread=thread, user=owner, bcc=["boss@fortunepro.com"], file_ids=[file.id], body="Hé\n.\nBye <b>")
+    item = queued(db, thread=thread, user=owner, bcc=["boss@purser.com"], file_ids=[file.id], body="Hé\n.\nBye <b>")
     assert sender.deliver_due(db) == 1
     ((to, raw),) = smtp.mails
     sent = parser.parse(raw)
-    assert sorted(to) == ["boss@fortunepro.com", "omar@acme.com"] and b"boss@" not in raw
+    assert sorted(to) == ["boss@purser.com", "omar@acme.com"] and b"boss@" not in raw
     assert (sent.in_reply_to, sent.from_name, sent.text.strip()) == (
         "<a@acme.com>",
         "Fortune Freight",

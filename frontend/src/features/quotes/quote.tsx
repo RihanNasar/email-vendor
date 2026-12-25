@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { NAME } from "@/lib/brand";
 import { ApiError } from "@/api/client";
 import { useCan, useCompany } from "@/api/hooks";
 import { buttonClass, Empty, ErrorState, Fold, PageBody, Skeleton } from "@/ui";
@@ -36,7 +37,7 @@ function Workspace({ quote, embedded }: { quote: Quote; embedded: boolean }) {
 
   useEffect(() => {
     const before = document.title;
-    document.title = `${quote.ref} | FortunePro`;
+    document.title = `${quote.ref} | ${NAME}`;
     return () => { document.title = before; };
   }, [quote.ref]);
 

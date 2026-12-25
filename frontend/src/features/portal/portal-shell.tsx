@@ -1,6 +1,7 @@
 /** The frame around every page a vendor or customer opens from a link. No login, no app navigation. */
 import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, Mail, Phone } from "lucide-react";
+import { NAME } from "@/lib/brand";
 import { ApiError, type S } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { useNoIndex } from "@/lib/no-index";
@@ -71,7 +72,7 @@ export function PortalShell({ company, title, meta, actions, width = "wide", ban
       <footer className="border-t border-line print:hidden">
         <div className={cn(column, "flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4 text-sm text-muted")}>
           <p>This page is private to you. Anyone with the link can open it, so share it with care.</p>
-          <p>Sent with FortunePro</p>
+          <p>Sent with {NAME}</p>
         </div>
       </footer>
     </div>

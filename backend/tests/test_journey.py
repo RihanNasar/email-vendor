@@ -175,7 +175,7 @@ def test_from_the_first_email_to_the_disputed_invoice_for_two_companies_at_once(
 
     with imap_server() as (box1, imap1), smtp_server() as (out1, smtp1), imap_server() as (box2, imap2):
         with smtp_server() as (out2, smtp2):
-            one = Company("ours", "us@fortunepro.example", ours, box1, out1, (imap1, smtp1))
+            one = Company("ours", "us@purser.example", ours, box1, out1, (imap1, smtp1))
             two = Company("rival", "us@rival.example", rival, box2, out2, (imap2, smtp2))
             worker = Worker()
             worker.start()

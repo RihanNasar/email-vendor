@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LogOut } from "lucide-react";
+import { NAME } from "@/lib/brand";
 import { signOut } from "@/app/shell";
 import { ApiError, call, client, session, type S } from "@/api/client";
 import { keys, useAction, useMe, useRoles } from "@/api/hooks";
@@ -19,7 +20,7 @@ export function AccountSettings() {
   return (
     <Section title="My account" intro={`${user.name}, ${user.login}${role ? `. ${role}.` : ""}`} actions={<Button icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>}>
       {user.must_change_password && (
-        <p role="alert" className="mb-4 flex items-start gap-2.5 rounded bg-flag px-4 py-3 font-medium text-flag-ink"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />You signed in with a temporary password. Choose your own to start using FortunePro.</p>
+        <p role="alert" className="mb-4 flex items-start gap-2.5 rounded bg-flag px-4 py-3 font-medium text-flag-ink"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />You signed in with a temporary password. Choose your own to start using {NAME}.</p>
       )}
       <div className="space-y-4">
         <Panel title={user.must_change_password ? "Choose your password" : "Change password"}><PasswordForm login={user.login} required={user.must_change_password} /></Panel>

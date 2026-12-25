@@ -18,7 +18,7 @@ def make_mail(
     subject="Rates to Jeddah",
     text="Hello",
     *,
-    to="us@fortunepro.com",
+    to="us@purser.com",
     ref=None,
     reply_to=None,
     references=(),

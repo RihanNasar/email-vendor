@@ -1,4 +1,4 @@
-"""For whoever runs FortunePro for several companies: add clients, see how they are doing, switch them off."""
+"""For whoever runs this for several companies: add clients, see how they are doing, switch them off."""
 
 from datetime import timedelta
 

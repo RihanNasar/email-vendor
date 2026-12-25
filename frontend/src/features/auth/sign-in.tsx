@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { NAME } from "@/lib/brand";
 import { Logo } from "@/app/shell";
 import { call, client, session, type S } from "@/api/client";
 import { usePlans } from "@/features/website/plans";
@@ -16,7 +17,7 @@ export function SignIn() {
   const [already] = useState(() => Boolean(session.get()));
   const status = useQuery({ queryKey: ["auth-status"], queryFn: () => call(client.GET("/api/v1/auth/status")), enabled: !already, retry: false });
 
-  useEffect(() => { document.title = "Sign in · FortunePro"; return () => { document.title = "FortunePro"; }; }, []);
+  useEffect(() => { document.title = `Sign in · ${NAME}`; return () => { document.title = NAME; }; }, []);
   if (already) return <Navigate to={from} replace />;
 
   const enter = (result: S["SessionOut"]) => {
@@ -152,7 +153,7 @@ export function Container({ children }: { children: ReactNode }) {
         <RouteMap lanes={LANES} className="absolute inset-0" inset={{ top: 60, bottom: 70 }} label="A chart with shipping lanes between Asia, the Gulf and Europe" />
       </div>
       <div className="flex flex-1 flex-col px-5 py-6 md:max-w-[480px] md:px-12 md:py-9">
-        <Link to="/" className="w-fit rounded-sm" aria-label="FortunePro"><Logo className="text-[26px]" /></Link>
+        <Link to="/" className="w-fit rounded-sm" aria-label={NAME}><Logo className="text-[26px]" /></Link>
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-start py-8 md:justify-center">{children}</div>
         <p className="text-sm text-muted">Quotes, shipments and email for freight teams.</p>
       </div>

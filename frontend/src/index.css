@@ -110,4 +110,14 @@
   .sheet .data-table :is(th, td):first-child { @apply pl-0; }
   .sheet .data-table :is(th, td):last-child { @apply pr-0; }
   .data-table tbody tr[data-link] { @apply cursor-pointer transition-colors hover:bg-panel/70; }
+  /* The website's pictures fade into the page, and rise a little as they come into view. */
+  .scene-top { mask-image: linear-gradient(transparent, #000 22%, #000 86%, transparent); }
+  .scene-round { mask-image: radial-gradient(closest-side, #000 74%, transparent); }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .scene > img { animation: scene-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    }
+  }
 }
+
+@keyframes scene-rise { from { transform: translateY(36px); } }

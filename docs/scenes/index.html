@@ -1,0 +1,15 @@
+<!doctype html>
+<title>Website scenes</title>
+<!-- ?scene=port|stack|away  &dark=1  &w=2400 &h=1240 &light=120 : draws the picture on the page, ready to save. -->
+<script>
+  const q = new URLSearchParams(location.search);
+  window.DARK = q.get("dark") === "1";
+  window.MAP = 4096;
+</script>
+<script type="module">
+  import "./scene.js";
+  const n = (k, d) => Number(q.get(k) ?? d);
+  const img = new Image();
+  img.src = await window.draw(q.get("scene") ?? "port", n("w", 1200), n("h", 620), n("light", 40));
+  document.body.append(img);
+</script>

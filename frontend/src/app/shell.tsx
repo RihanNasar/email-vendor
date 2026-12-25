@@ -5,6 +5,7 @@ import {
   Settings, Ship, Sun, Sunrise, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { NAME } from "@/lib/brand";
 import { call, client, session } from "@/api/client";
 import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
@@ -35,15 +36,15 @@ const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
 const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
 
-/** Our mark is the flare that stands for a light on a nautical chart. */
+/** Our mark is a signal flag on its mast, which is nearly a P. */
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-head text-[19px] leading-none", className)}>
       <svg viewBox="0 0 24 24" className="size-[1.15em] shrink-0" aria-hidden>
-        <path d="M8.2 15.8C11 8.2 16.5 3 21.6 2.4C21 7.5 15.8 13 8.2 15.8Z" fill="currentColor" />
-        <circle cx="5.6" cy="18.4" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.9" />
+        <path d="M5 3v18.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <path d="M8 3h13.2l-4.3 5.2 4.3 5.2H8z" fill="currentColor" />
       </svg>
-      FortunePro
+      {NAME}
     </span>
   );
 }
@@ -185,7 +186,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       )}
       <header className="hidden h-[76px] shrink-0 items-center px-6 lg:flex xl:px-10">
-        <div className="flex-1"><NavLink to="/" className="inline-flex rounded-sm" aria-label="FortunePro, go to today"><Logo /></NavLink></div>
+        <div className="flex-1"><NavLink to="/" className="inline-flex rounded-sm" aria-label={`${NAME}, go to today`}><Logo /></NavLink></div>
         <nav aria-label="Main" className="flex items-center gap-1">
           {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
           <MoreMenu />

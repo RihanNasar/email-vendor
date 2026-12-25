@@ -1,4 +1,4 @@
-"""Mail from FortunePro itself: confirm your address, choose a new password. Never a client's mail, never their mailbox."""
+"""Mail from the product itself: confirm your address, choose a new password. Never a client's mail, never their mailbox."""
 
 import logging
 import smtplib

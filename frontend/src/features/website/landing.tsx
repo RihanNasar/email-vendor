@@ -3,17 +3,13 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/app/shell";
+import { NAME } from "@/lib/brand";
 import { plural } from "@/lib/format";
-import { RouteMap, type Lane } from "@/map";
 import { Button, buttonClass, Fold } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
+import { Scene } from "./scene";
 import { Story } from "./story";
 
-const LANES: Lane[] = [
-  { key: 1, from: "Shanghai", to: "Jeddah", mode: "sea", progress: 0.55 },
-  { key: 2, from: "Hamburg", to: "Jeddah", mode: "sea", progress: 0.4 },
-  { key: 3, from: "Mumbai", to: "Jebel Ali", mode: "sea", progress: 0.5 },
-];
 const INSIDE: [string, string][] = [
   ["An inbox that knows freight", "Mail is sorted by what it is about, with a deadline for each reply and a warning when a message looks like payment fraud, such as a carrier's address with one letter changed."],
   ["Contract rates from the carrier's own file", "Upload the Excel or CSV as it is. Merged cells, box sizes across, weight breaks: it is read by rules, and whatever was not understood is listed. You approve a sheet before it counts."],
@@ -32,7 +28,7 @@ const NEVER: [string, string][] = [
 export function Landing() {
   const plans = usePlans();
   const [interval, setInterval] = useState<Interval>("month");
-  useEffect(() => { document.title = "FortunePro, for freight forwarders"; return () => { document.title = "FortunePro"; }; }, []);
+  useEffect(() => { document.title = `${NAME}, for freight forwarders`; return () => { document.title = NAME; }; }, []);
   // On a private install there is nothing to sell: go to the door.
   if (plans.isError || (plans.data && !plans.data.signup_open && !plans.data.contact_email)) return <Navigate to="/sign-in" replace />;
   if (!plans.data) return <div className="min-h-dvh" />;
@@ -56,23 +52,36 @@ export function Landing() {
       </header>
 
       <main id="main">
-        <section className="relative">
-          <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[56%] lg:block" style={{ maskImage: "linear-gradient(90deg, transparent, #000 45%), linear-gradient(0deg, transparent, #000 30%)", maskComposite: "intersect" }}>
-            <RouteMap lanes={LANES} className="absolute inset-0" inset={{ top: 110, bottom: 190, left: 240, right: 90 }} label="" />
+        <section className="overflow-x-clip">
+          <div className={`${wrap} relative z-10 pt-12 md:pt-20`}>
+            <h1 className="text-[44px] leading-[1.02] md:text-[clamp(46px,5.9vw,84px)]">Your inbox does <br className="max-md:hidden" />the freight work. <span className="text-muted">You say yes.</span></h1>
+            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the check of the carrier's bill.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, no card</p>}</div>
           </div>
-          <div className={`${wrap} relative pb-16 pt-14 md:pb-28 md:pt-28`}>
-          <h1 className="max-w-[15ch] text-[44px] leading-[1.04] md:text-[84px]">Your inbox does the freight work. You say yes.</h1>
-          <p className="mt-7 max-w-[52ch] text-lg text-muted md:mt-9 md:text-xl md:leading-8">FortunePro reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the reminder, the check of the carrier's bill.</p>
-          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, everything included, no card</p>}</div>
+          <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" className="scene scene-top h-[400px] object-[46%_50%] md:-mt-[11vw] md:h-auto" />
+        </section>
+
+        <section className={`${wrap} py-24 md:py-40`}>
+          <p className="max-w-[24ch] font-head text-[34px] leading-[1.12] md:text-[clamp(42px,4.5vw,64px)] md:leading-[1.06]">A purser is the officer on a ship who looks after the papers and the money. <span className="text-muted">This one looks after yours.</span></p>
+        </section>
+
+        <section id="how" aria-labelledby="how-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+          <h2 id="how-title" className="mb-10 max-w-[16ch] text-[34px] leading-[1.1] md:mb-16 md:text-[52px]">From the first email to the checked bill</h2>
+          <Story />
+        </section>
+
+        <section className={`${wrap} grid items-center gap-x-10 gap-y-2 pb-24 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:pb-40`}>
+          <Scene name="stack" alt="A stack of white containers with a single red one pulled out" sizes="(min-width: 768px) 60vw, 100vw" className="scene scene-round -mx-5 md:-ml-[8vw] md:mr-0" />
+          <div>
+            <h2 className="max-w-[12ch] text-[34px] leading-[1.1] md:text-[52px]">It finds the one that is wrong</h2>
+            <p className="mt-5 max-w-[44ch] text-lg text-muted">Each line of a carrier's bill is held against the price you agreed. The one that is off comes forward, with the cell of the rate sheet it should have matched.</p>
           </div>
         </section>
 
-        <section id="how" aria-label="How it works" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}><Story /></section>
-
         <section className="bg-ink text-ground">
-          <div className={`${wrap} grid gap-x-16 gap-y-10 py-20 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:py-32`}>
-            <h2 className="max-w-[12ch] text-[34px] leading-[1.1] md:text-[52px]">Three things it will never do</h2>
-            <ul className="divide-y divide-ground/15">{NEVER.map(([title, text]) => <li key={title} className="py-6 first:pt-0 last:pb-0"><h3 className="text-xl">{title}</h3><p className="mt-1.5 max-w-[56ch] text-ground/75">{text}</p></li>)}</ul>
+          <div className={`${wrap} py-20 md:py-32`}>
+            <h2 className="max-w-[14ch] text-[34px] leading-[1.1] md:text-[52px]">Three things it will never do</h2>
+            <ul className="mt-10 grid gap-x-10 gap-y-8 md:mt-20 md:grid-cols-3">{NEVER.map(([title, text]) => <li key={title} className="border-t border-ground/25 pt-5"><h3 className="text-xl">{title}</h3><p className="mt-2 max-w-[44ch] text-ground/75">{text}</p></li>)}</ul>
           </div>
         </section>
 
@@ -103,15 +112,16 @@ export function Landing() {
           </div>
         </section>
 
-        <section className={`${wrap} pb-24 md:pb-40`}>
-          <div className="rounded-lg bg-panel px-6 py-14 shadow-relief md:px-16 md:py-24">
-            <h2 className="max-w-[18ch] text-[34px] leading-[1.1] md:text-[56px]">Start with last month's carrier bills</h2>
-            <p className="mt-5 max-w-[54ch] text-lg text-muted">Add a rate sheet and a few invoices. You will see the same day whether they match what you agreed.</p>
+        <section className="overflow-x-clip">
+          <div className={`${wrap} relative z-10 pt-6 md:pt-16`}>
+            <h2 className="max-w-[16ch] text-[38px] leading-[1.06] md:text-[clamp(52px,5.6vw,80px)]">Start with last month's carrier bills</h2>
+            <p className="mt-5 max-w-[46ch] text-lg text-muted">Add a rate sheet and a few invoices, and see whether they match what you agreed.</p>
             <div className="mt-8">{start()}</div>
           </div>
+          <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" className="scene scene-top h-[320px] object-[62%_50%] md:-mt-[13vw] md:h-auto" />
         </section>
       </main>
-      <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><span className="mr-auto">FortunePro, for freight forwarders</span><Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>
+      <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><Logo className="mr-auto text-ink" /><Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>
     </div>
   );
 }

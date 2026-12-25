@@ -1,4 +1,4 @@
-# FortunePro
+# Purser
 
 A work desk for freight forwarders, and for the vendors and dealers they buy from. One installation serves many client
 companies, each with its own data, team, mailbox and agents. It reads the shared mailbox and
@@ -47,7 +47,7 @@ pnpm install
 pnpm dev                        # http://localhost:5173
 ```
 
-The demo login is `demo@fortunepro.example` / `demo-password`. `sales@`, `ops@`, `accounts@` and `viewer@` at the same
+The demo login is `demo@purser.example` / `demo-password`. `sales@`, `ops@`, `accounts@` and `viewer@` at the same
 address show the other roles, and `owner@harbourline.example` is a second client. All have the same password. Without the seed, the app asks you to create the first
 account.
 

@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
 
-    app_name: str = "FortunePro"
+    app_name: str = "Purser"
     app_env: str = "development"
     # Public address of the frontend; used in links sent to vendors and customers.
     public_app_url: str = "http://localhost:5173"

@@ -11,7 +11,7 @@ import { AddClient, EditClient } from "./client-forms";
 
 type Client = S["WorkspaceOut"];
 
-/** For whoever runs FortunePro: who uses it, how it is going, what it costs. Counts only, never a client's content. */
+/** For whoever runs the product: who uses it, how it is going, what it costs. Counts only, never a client's content. */
 export function Clients() {
   const me = useMe().data;
   const list = useQuery({ queryKey: keys.clients, queryFn: () => call(client.GET("/api/v1/platform/workspaces")), enabled: me?.platform_admin });

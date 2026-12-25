@@ -65,7 +65,7 @@ def start(db: Session, *, company: str, name: str, email: str, plan: str, interv
         raise HTTPException(403, "Sign-up is not open here. Ask the team that runs this for an account.")
     email = email.strip().lower()
     if workspaces.by_login(db, email):
-        text = "You already have a FortunePro account with this address. Sign in here, or choose a new password there."
+        text = f"You already have a {settings.app_name} account with this address. Sign in here, or choose a new password there."
         return send_link(email, "You already have an account", text, "/sign-in")
     token = _seal(db, "signup", CONFIRM_HOURS, company=company, name=name, email=email, plan=plan, interval=interval)
     text = (

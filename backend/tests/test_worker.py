@@ -29,7 +29,7 @@ def wait_for(check, seconds=15):
 
 
 def connect(db, **kw):
-    settings_store.save_mailbox(db, email_address="us@fortunepro.com", password=PASSWORD, **kw)
+    settings_store.save_mailbox(db, email_address="us@purser.com", password=PASSWORD, **kw)
     db.commit()
 
 
@@ -98,7 +98,7 @@ def test_mailbox_errors_back_off_until_the_settings_change(db, scoped, monkeypat
     worker._sync_one()
     worker._sync_one()
     assert len(calls) == 3
-    settings_store.save_mailbox(db, email_address="us@fortunepro.com", password="new one")
+    settings_store.save_mailbox(db, email_address="us@purser.com", password="new one")
     db.commit()
     worker._sync_one()
     assert len(calls) == 4

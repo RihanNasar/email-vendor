@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MailCheck } from "lucide-react";
+import { NAME } from "@/lib/brand";
 import { call, client, session, type S } from "@/api/client";
 import { usePlans } from "@/features/website/plans";
 import { Button, buttonClass, Field, Input } from "@/ui";
@@ -19,7 +20,7 @@ export function SignUp() {
   const [form, setForm] = useState({ company: "", name: "", email: "" });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  useEffect(() => { document.title = "Start a free trial · FortunePro"; return () => { document.title = "FortunePro"; }; }, []);
+  useEffect(() => { document.title = `Start a free trial · ${NAME}`; return () => { document.title = NAME; }; }, []);
   const errors = {
     company: form.company.trim() ? undefined : "Enter your company name",
     name: form.name.trim() ? undefined : "Enter your name",

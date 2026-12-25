@@ -32,9 +32,9 @@ from app.domain.models import (
 from app.domain.refs import next_ref
 from app.services import files, invoices, rates, shipments, workspaces
 
-LOGIN = "demo@fortunepro.example"
+LOGIN = "demo@purser.example"
 PASSWORD = "demo-password"
-US = "desk@fortunepro.example"
+US = "desk@purser.example"
 
 PARTNERS: list[dict[str, Any]] = [
     dict(company="Gulf Line Shipping", contact_name="Farah Siddiqui", email="rates@gulfline.example", kind="carrier",
@@ -101,7 +101,7 @@ class _Demo:
 
     def people(self) -> None:
         db = self.db
-        here = workspaces.create(db, "FortunePro Demo Freight").id
+        here = workspaces.create(db, "Northstar Freight").id
 
         def person(login: str, name: str, role: str) -> User:
             return workspaces.add_person(
@@ -110,11 +110,11 @@ class _Demo:
 
         self.owner = person(LOGIN, "Noor Rahman", "owner")
         self.owner.platform_admin = True
-        self.mate = person("layla@fortunepro.example", "Layla Aziz", "operator")
-        person("sales@fortunepro.example", "Imran Shah", "sales")
-        person("ops@fortunepro.example", "Grace Mendoza", "operations")
-        person("accounts@fortunepro.example", "Peter Lim", "accounts")
-        person("viewer@fortunepro.example", "Ana Costa", "viewer")
+        self.mate = person("layla@purser.example", "Layla Aziz", "operator")
+        person("sales@purser.example", "Imran Shah", "sales")
+        person("ops@purser.example", "Grace Mendoza", "operations")
+        person("accounts@purser.example", "Peter Lim", "accounts")
+        person("viewer@purser.example", "Ana Costa", "viewer")
         for row in PARTNERS:
             row = dict(row)
             lanes = [{"origin": o, "destination": d} for o, d in row.pop("lanes")]
@@ -145,7 +145,7 @@ class _Demo:
             Template(name="Free time explained", body="Free time starts on the day the vessel discharges. Once it ends the terminal charges for each day until the container leaves."),
         ])  # fmt: skip
         company = settings_store.company(db)
-        company.company_name = "FortunePro Demo Freight"
+        company.company_name = "Northstar Freight"
         company.signature_name, company.signature_title = "Noor Rahman", "Freight desk"
         settings_store.save_company(db, company)
         db.flush()
@@ -176,7 +176,7 @@ class _Demo:
     ) -> Message:
         self.serial += 1
         at = self.now - timedelta(hours=hours)
-        ref = f"<demo-{self.serial}@{'fortunepro' if out else 'sender'}.example>"
+        ref = f"<demo-{self.serial}@{'purser' if out else 'sender'}.example>"
         message = Message(
             thread=thread, direction="out" if out else "in", message_ref=ref, body_text=body.strip(), body_html=html, sent_at=at,
             from_name="Noor Rahman" if out else thread.contact_name, from_email=US if out else thread.contact_email,
@@ -394,7 +394,7 @@ class _Demo:
                      subject="Re: Quote needed - tiles from Foshan", thread=t, quote=q, reason="Vendors cannot price this without the weight and the ready date.",
                      dedupe_key=f"missing_info:{q.id}:1",
                      body="Dear Faisal,\n\nThank you for your request. To price this properly we need two details:\n\n- Total gross weight\n- Date the cargo is ready\n\n"
-                          "As soon as we have these we will come back with a door price including customs.\n\nKind regards,\nNoor Rahman\nFortunePro Demo Freight")  # fmt: skip
+                          "As soon as we have these we will come back with a door price including customs.\n\nKind regards,\nNoor Rahman\nNorthstar Freight")  # fmt: skip
 
         # 2. Offers are in and waiting to be compared.
         t = self.thread("RFQ: 1x40HC Shanghai - Jeddah, sofas", person=c["Najd"], category="quote_request", hours=26, label=self.vip, assignee=self.owner,

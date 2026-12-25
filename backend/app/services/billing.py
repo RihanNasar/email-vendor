@@ -78,7 +78,7 @@ def stripe(method: str, path: str, data: Optional[dict] = None, *, once: Optiona
 def _price(plan: plans.Plan, interval: str) -> str:
     """The price in Stripe for a plan. Made on first use, and made anew when it changes here; old subscribers keep theirs."""
     cents = (plan.month if interval == "month" else plan.year) * 100
-    key = f"fortunepro_{plan.key}_{interval}"
+    key = f"purser_{plan.key}_{interval}"
     found = stripe("GET", "/prices", {"lookup_keys": [key], "active": True, "limit": 1})["data"]
     if found and found[0]["unit_amount"] == cents and found[0]["currency"] == plans.CURRENCY.lower():
         return found[0]["id"]
@@ -88,7 +88,7 @@ def _price(plan: plans.Plan, interval: str) -> str:
         "recurring": {"interval": interval},
         "lookup_key": key,
         "transfer_lookup_key": True,
-        "product_data": {"name": f"FortunePro {plan.name}"},
+        "product_data": {"name": f"{settings.app_name} {plan.name}"},
         "metadata": {"plan": plan.key, "interval": interval},
     }
     return stripe("POST", "/prices", new)["id"]

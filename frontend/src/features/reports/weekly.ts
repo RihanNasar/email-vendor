@@ -32,7 +32,7 @@ export function buckets(weekly: Week[]): Bucket[] {
 export function downloadCsv(weekly: Week[], days: number) {
   const rows = [["Week starting", "Requests", "Quoted", "Won", "Median hours to quote"], ...weekly.map((w) => [w.week, w.requests, w.quoted, w.won, w.median_quote_hours ?? ""])];
   const url = URL.createObjectURL(new Blob([`\uFEFF${rows.map((r) => r.join(",")).join("\r\n")}\r\n`], { type: "text/csv;charset=utf-8" }));
-  const link = Object.assign(document.createElement("a"), { href: url, download: `fortunepro-weekly-${days}-days.csv` });
+  const link = Object.assign(document.createElement("a"), { href: url, download: `purser-weekly-${days}-days.csv` });
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
