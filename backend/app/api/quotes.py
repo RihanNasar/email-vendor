@@ -9,7 +9,7 @@ from app.domain import events
 from app.domain import schemas as s
 from app.domain.events import Actor
 from app.domain.models import Customer, Offer, Partner, Quote, RateRequest, User
-from app.services import checks, partners, quotes
+from app.services import checks, partners, quotes, rates
 
 router = APIRouter()
 
@@ -116,6 +116,22 @@ def request_rates(
 def remind_partner(quote_id: int, request_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     quote = quotes.get(db, quote_id)
     quotes.remind(db, _part_of(db, quote, RateRequest, request_id, "rate request"), user)
+    return _saved(db, quote)
+
+
+@router.post("/quotes/{quote_id}/contract-rates", response_model=s.QuoteOut)
+def look_up_contract_rates(quote_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Adds an offer for every vendor whose rate sheet covers this job. 404 says why there is none."""
+    quote = quotes.get(db, quote_id)
+    if not rates.add_offers(db, quote, Actor.user(user)) and not any(o.source == "sheet" for o in quote.offers):
+        lacks = [
+            name for name, value in (("the origin", quote.origin), ("the destination", quote.destination)) if not value
+        ]
+        lacks += [] if quote.equipment or quote.weight_kg or quote.volume_cbm else ["the containers or the weight"]
+        why = (
+            f"Add {' and '.join(lacks)} first" if lacks else "No rate sheet in use covers this lane, equipment and date"
+        )
+        raise HTTPException(404, f"{why}.")
     return _saved(db, quote)
 
 

@@ -16,7 +16,7 @@ from app.domain import outbox, settings_store
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import Event, Offer, OutboxItem, Quote
-from app.services import links, partners, quotes
+from app.services import links, partners, quotes, rates
 from app.services.money import sell_lines
 
 NEW_FOR = timedelta(days=5)  # switching an agent on must not wake up old quotes
@@ -45,6 +45,31 @@ def _did(db: Session, quote: Quote, verb: str, actor: Actor) -> bool:
 
 def _suspicious(quote: Quote) -> bool:
     return bool(quote.thread and quote.thread.warnings)
+
+
+def rate_finder(db: Session) -> None:
+    """Our own contracts first: they answer in seconds, and nobody has to be asked."""
+    now = utcnow()
+    fresh = db.scalars(
+        select(Quote)
+        .where(
+            Quote.stage == "new",
+            Quote.created_at > now - NEW_FOR,
+            Quote.updated_at < now - SETTLE,
+            ~Quote.offers.any(),
+            ~Quote.rate_requests.any(),
+            Quote.sell_total.is_(None),
+        )
+        .options(selectinload(Quote.thread))
+    )
+    for quote in fresh.all():
+        if quotes.missing_fields(quote) or _suspicious(quote):
+            continue
+        try:
+            with db.begin_nested():
+                rates.add_offers(db, quote, Actor.agent("rate_finder"))
+        except HTTPException as exc:
+            record(db, "quote", quote.id, "note", f"Contract rate not used: {exc.detail}", Actor.agent("rate_finder"))
 
 
 def rate_buyer(db: Session) -> None:
@@ -165,12 +190,13 @@ def _draft(db: Session, quote: Quote, offer: Offer, why: str, markup: float, cos
     drafted = db.scalar(
         select(func.count(OutboxItem.id)).where(OutboxItem.quote_id == quote.id, OutboxItem.kind == "quote")
     )
+    check = f" Check before sending: {offer.notes}" if offer.source == "sheet" and offer.notes else ""
     outbox.queue(
         db,
         author="price_builder",
         kind="quote",
         title=f"Quote {quote.ref}: {price}",
-        reason=f"Based on {chosen}. {why} With your usual {markup:g}% on top you keep {keep}.",
+        reason=f"Based on {chosen}. {why} With your usual {markup:g}% on top you keep {keep}.{check}",
         to=[quote.contact_email],
         subject=subject,
         body=text,

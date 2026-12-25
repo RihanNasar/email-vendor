@@ -8,6 +8,7 @@ import { keys, useAction, useCan } from "@/api/hooks";
 import { fmtDate, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
 import { Aside, Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
+import { RateSheets } from "@/features/rates/vendor-sheets";
 import { VendorOffers } from "./offers";
 import { Scorecard } from "./scorecard";
 import { VendorForm } from "./vendor-form";
@@ -33,6 +34,7 @@ export function VendorPage({ id: given }: { id?: number }) {
       <PageBody className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4 lg:space-y-6">
           <Panel title="Track record" flush><Scorecard card={v.scorecard} /></Panel>
+          <RateSheets vendorId={id} />
           <VendorOffers id={id} />
           <Panel title="History" className="hidden lg:block">
             {events.isPending ? <SkeletonRows rows={3} className="-m-4" /> : events.isError ? <ErrorState error={events.error} retry={() => void events.refetch()} /> : <History events={events.data} />}

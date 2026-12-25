@@ -23,7 +23,7 @@ export function StepText({ step, className, wrap }: { step: NextStep; className?
 
 export function answered(row: Pick<Row, "asked_count" | "offer_count">): string {
   if (row.asked_count) return `${Math.min(row.offer_count, row.asked_count)} of ${row.asked_count} answered`;
-  return row.offer_count ? `${row.offer_count} added by hand` : "None asked";
+  return row.offer_count ? `${row.offer_count} without asking` : "None asked";
 }
 
 /** A goods request often has no origin, because the vendor decides that. */

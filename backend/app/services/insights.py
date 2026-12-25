@@ -27,7 +27,7 @@ from app.domain.models import (
     Shipment,
     Thread,
 )
-from app.services import cutoffs, invoices, partners, shipments
+from app.services import cutoffs, invoices, partners, rates, shipments
 from app.services.invoices import money
 
 MAX_ITEMS = 60
@@ -92,6 +92,7 @@ def desk(db: Session, can: Optional[Collection[str]] = None) -> s.DeskOut:
         *_approval_items(db, can),
         *(_shipment_items(db, now.date()) if mine("shipments") else []),
         *(_invoice_items(db, now.date()) if mine("invoices") else []),
+        *(_rate_items(db) if mine("contacts") else []),
         *(_vendor_items(db, now.date()) if mine("contacts") else []),
     ]
     items.sort(key=lambda i: (SEVERITY[i.severity], i.due_at or datetime.max, GROUPS[i.group], i.key))
@@ -424,6 +425,23 @@ def _invoice_items(db: Session, today: date) -> list[s.DeskItem]:
             )
         )
     return result
+
+
+def _rate_items(db: Session) -> list[s.DeskItem]:
+    return [
+        s.DeskItem(
+            key=f"rates-{sheet.id}",
+            group="decide",
+            severity="soon",
+            title=f"New rates from {sheet.partner.company}",
+            detail=f"{_plural(sheet.lane_count, 'rate')} in {sheet.filename}. Not used until you approve them",
+            party=sheet.partner.company,
+            due_at=None,
+            action="Check the rates",
+            href=f"/rates/{sheet.id}",
+        )
+        for sheet in rates.waiting(db)
+    ]
 
 
 def _vendor_items(db: Session, today: date) -> list[s.DeskItem]:

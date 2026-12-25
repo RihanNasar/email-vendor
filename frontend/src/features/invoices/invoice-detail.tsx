@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { daysUntil, fmtDate, fmtMoney, plural } from "@/lib/format";
 import { INVOICE_STATUS } from "@/lib/labels";
 import { Button, buttonClass, Empty, ErrorState, FileChip, Ref, Route, Select, Skeleton, Tag } from "@/ui";
+import { RateLink } from "@/features/rates/link";
 import { CompareTable } from "./compare-table";
 import { useInvoice, useInvoiceActions } from "./data";
 
@@ -58,7 +59,8 @@ function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
 
       <div className="mx-auto w-full max-w-[860px] flex-1 space-y-8 px-5 py-5 md:px-8">
         <Verdict invoice={invoice} />
-        <section aria-label="Charges"><CompareTable invoice={invoice} /></section>
+        <section aria-label="Charges"><CompareTable invoice={invoice} />{invoice.agreed_from && <p className="mt-3 text-sm text-muted">Compared with: {invoice.agreed_from}</p>}</section>
+        {invoice.reminder && <p className="flex items-start gap-2 text-flag-text"><FileText className="mt-0.5 size-4 shrink-0" aria-hidden />{invoice.reminder}</p>}
         <section>
           <h3 className="mb-1.5 text-lg">Shipment</h3>
           {invoice.shipment
@@ -113,7 +115,19 @@ function Verdict({ invoice }: { invoice: Invoice }) {
   return (
     <div className="rounded-md bg-over-soft px-5 py-4">
       <p className="font-head text-xl text-over">{over > 0 ? `${fmtMoney(over, invoice.currency)} more than agreed` : "This needs a look before you pay it"}</p>
-      <ul className="mt-1.5 space-y-1">{invoice.findings.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
+      <ul className="mt-2 space-y-3">
+        {invoice.findings.map((f, i) => (
+          <li key={i}>
+            {f.message}
+            {(f.billed_text || f.rate_ref) && (
+              <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm [&_dt]:text-muted">
+                {f.billed_text && <><dt>Their bill</dt><dd className="break-words">“{f.billed_text}”</dd></>}
+                {f.rate_ref && <><dt>Their rates</dt><dd><RateLink at={f.rate_ref} /></dd></>}
+              </dl>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

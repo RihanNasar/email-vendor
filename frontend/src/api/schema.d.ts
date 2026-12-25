@@ -936,6 +936,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quotes/{quote_id}/contract-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Contract Rates
+         * @description Adds an offer for every vendor whose rate sheet covers this job. 404 says why there is none.
+         */
+        post: operations["look_up_contract_rates_api_v1_quotes__quote_id__contract_rates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quotes/{quote_id}/offers": {
         parameters: {
             query?: never;
@@ -1174,6 +1194,64 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rate Sheets */
+        get: operations["list_rate_sheets_api_v1_rate_sheets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partners/{partner_id}/rate-sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Rate Sheet
+         * @description Read, but not in use until someone has looked at it.
+         */
+        post: operations["upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-sheets/{sheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rate Sheet */
+        get: operations["get_rate_sheet_api_v1_rate_sheets__sheet_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Rate Sheet
+         * @description Taking a sheet into use also checks this vendor's open invoices against it.
+         */
+        patch: operations["update_rate_sheet_api_v1_rate_sheets__sheet_id__patch"];
         trace?: never;
     };
     "/api/v1/customers": {
@@ -1791,7 +1869,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+            key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             /** Name */
             name: string;
             /** Description */
@@ -1913,6 +1991,14 @@ export interface components {
         };
         /** Body_upload_file_api_v1_files_post */
         Body_upload_file_api_v1_files_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post */
+        Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post: {
             /**
              * File
              * Format: binary
@@ -2375,6 +2461,14 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /** ExpectedLine */
+        ExpectedLine: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            ref?: components["schemas"]["RateRef"] | null;
+        };
         /**
          * FieldMeta
          * @description Where a value came from. verified=True once a person set or confirmed it.
@@ -2472,6 +2566,9 @@ export interface components {
             billed?: number | null;
             /** Message */
             message: string;
+            rate_ref?: components["schemas"]["RateRef"] | null;
+            /** Billed Text */
+            billed_text?: string | null;
         };
         /** InvoiceIn */
         InvoiceIn: {
@@ -2528,7 +2625,11 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["ChargeLine"][];
             /** Expected Lines */
-            expected_lines: components["schemas"]["ChargeLine"][];
+            expected_lines: components["schemas"]["ExpectedLine"][];
+            /** Agreed From */
+            agreed_from: string | null;
+            /** Reminder */
+            reminder: string | null;
             /** Note */
             note: string | null;
             /** Paid At */
@@ -2863,7 +2964,8 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "portal" | "email" | "user";
+            source: "portal" | "email" | "user" | "sheet";
+            rate_ref: components["schemas"]["RateRef"] | null;
             /** Currency */
             currency: string;
             /** Lines */
@@ -3943,6 +4045,97 @@ export interface components {
             /** Goods */
             goods: string | null;
         };
+        /** RateBreak */
+        RateBreak: {
+            /** From */
+            from: number;
+            /** Amount */
+            amount: number;
+            /** Cell */
+            cell: string;
+        };
+        /** RateCharge */
+        RateCharge: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Per
+             * @enum {string}
+             */
+            per: "container" | "kg" | "cbm" | "shipment";
+            /** Size */
+            size?: string | null;
+            /** Cell */
+            cell: string;
+        };
+        /** RateGeneral */
+        RateGeneral: {
+            /** Tab */
+            tab: string;
+            /** Row */
+            row: number;
+            /** Currency */
+            currency: string | null;
+            /** Charges */
+            charges: components["schemas"]["RateCharge"][];
+        };
+        /** RateLane */
+        RateLane: {
+            /** Tab */
+            tab: string;
+            /** Row */
+            row: number;
+            /** Origin */
+            origin: string;
+            /** Destination */
+            destination: string;
+            /** Mode */
+            mode: ("sea" | "air" | "road" | "rail") | null;
+            /** Equipment */
+            equipment: string | null;
+            /** Unit */
+            unit: string;
+            /** Currency */
+            currency: string | null;
+            /** Charges */
+            charges: components["schemas"]["RateCharge"][];
+            /** Breaks */
+            breaks: components["schemas"]["RateBreak"][];
+            /** Minimum */
+            minimum: number | null;
+            /** Transit Days */
+            transit_days: number | null;
+            /** Free Days */
+            free_days: number | null;
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Carrier */
+            carrier: string | null;
+            /** Remarks */
+            remarks: string | null;
+        };
+        /**
+         * RateRef
+         * @description The one cell in a carrier's rate sheet that a figure comes from.
+         */
+        RateRef: {
+            /** Sheet Id */
+            sheet_id: number;
+            /** Filename */
+            filename: string;
+            /** Tab */
+            tab: string;
+            /** Row */
+            row: number;
+            /** Cell */
+            cell?: string | null;
+            /** How */
+            how?: string | null;
+        };
         /** RateRequestOut */
         RateRequestOut: {
             /** Id */
@@ -3969,6 +4162,101 @@ export interface components {
             portal_url: string;
             /** Needs Approval */
             needs_approval: boolean;
+        };
+        /** RateSheetOut */
+        RateSheetOut: {
+            /** Id */
+            id: number;
+            partner: components["schemas"]["PartnerBrief"];
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "retired";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "email";
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Ended */
+            ended: boolean;
+            /** Lane Count */
+            lane_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Activated At */
+            activated_at: string | null;
+            /** Activated By */
+            activated_by: string | null;
+            /** Created At */
+            created_at: string;
+            /** Rows */
+            rows: components["schemas"]["RateLane"][];
+            /** General */
+            general: components["schemas"]["RateGeneral"][];
+            /** Notes */
+            notes: string[];
+            /** Skipped */
+            skipped: components["schemas"]["RateSkipped"][];
+            file: components["schemas"]["FileOut"] | null;
+        };
+        /** RateSheetPatch */
+        RateSheetPatch: {
+            /** Status */
+            status?: ("active" | "retired") | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** RateSheetRow */
+        RateSheetRow: {
+            /** Id */
+            id: number;
+            partner: components["schemas"]["PartnerBrief"];
+            /** Filename */
+            filename: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "active" | "retired";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "email";
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Ended */
+            ended: boolean;
+            /** Lane Count */
+            lane_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Activated At */
+            activated_at: string | null;
+            /** Activated By */
+            activated_by: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /** RateSkipped */
+        RateSkipped: {
+            /** Tab */
+            tab: string;
+            /** Row */
+            row: number;
+            /** Why */
+            why: string;
         };
         /** ReplyIn */
         ReplyIn: {
@@ -6390,7 +6678,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "triage" | "intake" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+                key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
             };
             cookie?: never;
         };
@@ -6757,6 +7045,37 @@ export interface operations {
             path: {
                 quote_id: number;
                 request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_up_contract_rates_api_v1_quotes__quote_id__contract_rates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quote_id: number;
             };
             cookie?: never;
         };
@@ -7334,6 +7653,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rate_sheets_api_v1_rate_sheets_get: {
+        parameters: {
+            query?: {
+                partner_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partner_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rate_sheet_api_v1_rate_sheets__sheet_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rate_sheet_api_v1_rate_sheets__sheet_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateSheetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
                 };
             };
             /** @description Validation Error */

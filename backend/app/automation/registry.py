@@ -40,6 +40,14 @@ AGENTS: dict[str, AgentSpec] = {
             "ask",
         ),
         AgentSpec(
+            "rate_finder",
+            "Rate finder",
+            "Reads rate sheets that vendors send, and prices new requests from the ones you have approved. "
+            "It never sends anything.",
+            "auto",
+            ("off", "auto"),
+        ),
+        AgentSpec(
             "rate_buyer",
             "Rate buyer",
             "When a request is complete, picks the vendors that fit the lane and writes each of them a rate request. "

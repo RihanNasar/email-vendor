@@ -14,9 +14,12 @@ vendor bills are checked against the price that was agreed.
 - **Vendor links**: vendors answer rate requests, update shipments and send documents and invoices from a link. No account.
 - **Customer links**: customers accept or decline a quote and follow their shipment from a link.
 - **Shipments**: milestones, carrier cut-offs, document checklist, and a free-time clock that warns before demurrage starts.
-- **Invoices**: every vendor bill is compared line by line with the agreed rate.
+- **Rate sheets**: import a carrier's Excel or CSV as it is. Once a person approves it, new requests are priced from it,
+  with every assumption spelled out. Read by rules, never by AI.
+- **Invoices**: every vendor bill is compared line by line with the agreed rate, or with the contract that held on the day
+  the cargo left. Each difference points at the line on the bill and the cell in the rate sheet.
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
-- **Agents**: twelve of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
+- **Agents**: thirteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
   them, one compares the offers and prices the quote, others chase rates, documents and answers, read cut-offs from booking emails and tell customers when cargo moves. Prices, rate requests
   and money disputes always wait for a person. Every mail has an undo window.
 - **Ask**: questions about quotes, vendors and shipments, answered from your own records, with a button for the next step.

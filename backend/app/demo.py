@@ -23,13 +23,14 @@ from app.domain.models import (
     Partner,
     Quote,
     RateRequest,
+    RateSheet,
     Shipment,
     Template,
     Thread,
     User,
 )
 from app.domain.refs import next_ref
-from app.services import files, invoices, shipments, workspaces
+from app.services import files, invoices, rates, shipments, workspaces
 
 LOGIN = "demo@fortunepro.example"
 PASSWORD = "demo-password"
@@ -497,8 +498,89 @@ class _Demo:
             notes="Ex-works Foshan. Sample can be sent by courier.",
         )
 
+        self.rate_sheets()
         self.live_shipments()
         self.other_mail()
+
+    def rate_sheets(self) -> None:
+        """One in use, and one that came by mail and waits to be looked at."""
+        import openpyxl
+
+        def sheet(name: str, tabs: dict[str, list[list[Any]]], partner: Partner, source: str) -> RateSheet:
+            book = openpyxl.Workbook()
+            book.remove(book.active)
+            for title, rows in tabs.items():
+                tab = book.create_sheet(title)
+                for row in rows:
+                    tab.append(row)
+            out = io.BytesIO()
+            book.save(out)
+            kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            links = {
+                "content_type": kind,
+                "source": "mailbox" if source == "email" else "user",
+                "partner_id": partner.id,
+            }
+            file = files.store(self.db, filename=name, data=out.getvalue(), **links)
+            row = rates.add(self.db, partner, file, source=source, actor=Actor.agent("rate_finder"))
+            row.valid_from, row.valid_until = self.today - timedelta(days=60), self.today + timedelta(days=45)
+            return row
+
+        head = [
+            "POL",
+            "POD",
+            "20GP",
+            "40GP",
+            "40HC",
+            "BAF 20",
+            "BAF 40",
+            "THC",
+            "Docs per B/L",
+            "T/T days",
+            "Free time",
+            "Agent code",
+            "Remarks",
+        ]
+        gulf = sheet(
+            "Gulf Line contract rates.xlsx",
+            {
+                "Asia to Gulf": [
+                    ["GULF LINE SHIPPING"],
+                    ["All rates in USD"],
+                    [],
+                    head,
+                    ["Shanghai / Ningbo", "Jeddah", 1040, 1690, 1840, 110, 210, 165, 45, "22-25", 14, "GA1", None],
+                    [None, "Jebel Ali", 880, 1420, 1540, 110, 210, 150, 45, "18-20", 7, "GA1", None],
+                    ["Shenzhen", "Jeddah", 1090, 1760, 1910, 110, 210, 165, 45, "24-26", 14, "GA2", "Subject to space"],
+                    ["Mumbai", "Jebel Ali", 420, 640, "on request", 60, 120, 140, 45, 5, 7, "GA3", None],
+                    ["Non-stackable and hazardous cargo on request."],
+                ],
+                "Surcharges": [
+                    ["Surcharge", "Amount", "Per", "Currency"],
+                    ["Congestion surcharge", 100, "container", "USD"],
+                    ["Telex release", 35, "B/L", "USD"],
+                    ["ISPS", "8 to 14", "container", "USD"],
+                ],
+            },
+            self.partners["Gulf"],
+            "user",
+        )
+        rates.update(self.db, gulf, {"status": "active"}, Actor.user(self.owner))
+        sheet(
+            "Skybridge air rates.xlsx",
+            {
+                "Ex India": [
+                    ["Air freight, rates in USD per kg"],
+                    ["Origin", "Destination", "Min", "N", "+45", "+100", "+500", "Fuel per kg", "AWB fee"],
+                    ["BOM", "DXB", 65, 2.4, 2.1, 1.85, 1.62, 0.35, 25],
+                    ["DEL", "DXB", 70, 2.6, 2.25, 1.95, 1.7, 0.35, 25],
+                    ["BOM", "RUH", 80, 3.1, 2.8, 2.45, 2.2, 0.35, 25],
+                ]
+            },
+            self.partners["Skybridge"],
+            "email",
+        )
+        # fmt: skip
 
     def live(
         self,

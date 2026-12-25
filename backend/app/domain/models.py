@@ -381,7 +381,7 @@ class Offer(Owned, Timestamps, Base):
     partner_id: Mapped[int] = fk("partners.id", cascade=True)
     rate_request_id: Mapped[Optional[int]] = fk("rate_requests.id")
     message_id: Mapped[Optional[int]] = fk("messages.id")
-    source: Mapped[str] = mapped_column(String(20), default="user")  # portal|email|user
+    source: Mapped[str] = mapped_column(String(20), default="user")  # portal|email|user|sheet
     currency: Mapped[str] = mapped_column(String(3), default="USD")
     lines: Mapped[list[dict]] = mapped_column(JSON, default=list)  # [{"label", "amount"}]
     total: Mapped[float] = mapped_column(Float)
@@ -391,6 +391,8 @@ class Offer(Owned, Timestamps, Base):
     free_days: Mapped[Optional[int]] = mapped_column(Integer)
     valid_until: Mapped[Optional[date]] = mapped_column(Date)
     notes: Mapped[Optional[str]] = mapped_column(Text)
+    # Where a price from a rate sheet came from: {"sheet_id", "filename", "tab", "row", "cells"}.
+    rate_ref: Mapped[Optional[dict]] = mapped_column(JSON)
     # Read out of an email by AI and not yet confirmed by a person.
     needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
     evidence: Mapped[Optional[str]] = mapped_column(Text)
@@ -507,6 +509,32 @@ class Invoice(Owned, Timestamps, Base):
     partner: Mapped[Partner] = relationship()
     shipment: Mapped[Optional[Shipment]] = relationship()
     file: Mapped[Optional[File]] = relationship()
+
+
+class RateSheet(Owned, Timestamps, Base):
+    """A carrier's contracted rates, read from their spreadsheet. Counts for nothing until a person activates it.
+
+    Old ones are kept: an invoice for January is checked against the rates of January.
+    """
+
+    __tablename__ = "rate_sheets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = fk("partners.id", cascade=True)
+    file_id: Mapped[Optional[int]] = fk("files.id")
+    filename: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft|active|retired
+    source: Mapped[str] = mapped_column(String(20), default="user")  # user|email
+    valid_from: Mapped[Optional[date]] = mapped_column(Date)
+    valid_until: Mapped[Optional[date]] = mapped_column(Date)
+    activated_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    activated_by: Mapped[Optional[str]] = mapped_column(String(255))
+    lane_count: Mapped[int] = mapped_column(Integer, default=0)
+    # See services/rate_reader.py for what is in a row.
+    rows: Mapped[list[dict]] = deferred(mapped_column(JSON, default=list, nullable=False))
+    general: Mapped[list[dict]] = deferred(mapped_column(JSON, default=list, nullable=False))
+    notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    skipped: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    partner: Mapped[Partner] = relationship()
 
 
 # --- Agents, outbox, history ----------------------------------------------------------

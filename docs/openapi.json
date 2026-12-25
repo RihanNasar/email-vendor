@@ -2390,6 +2390,7 @@
        "enum": [
         "triage",
         "intake",
+        "rate_finder",
         "rate_buyer",
         "price_builder",
         "rate_chaser",
@@ -3041,6 +3042,54 @@
       "schema": {
        "type": "integer",
        "title": "Request Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QuoteOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/quotes/{quote_id}/contract-rates": {
+   "post": {
+    "tags": [
+     "quotes"
+    ],
+    "summary": "Look Up Contract Rates",
+    "description": "Adds an offer for every vendor whose rate sheet covers this job. 404 says why there is none.",
+    "operationId": "look_up_contract_rates_api_v1_quotes__quote_id__contract_rates_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "quote_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Quote Id"
       }
      }
     ],
@@ -4012,6 +4061,225 @@
           "$ref": "#/components/schemas/EventOut"
          },
          "title": "Response Partner Events Api V1 Partners  Partner Id  Events Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/rate-sheets": {
+   "get": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "List Rate Sheets",
+    "operationId": "list_rate_sheets_api_v1_rate_sheets_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "partner_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Partner Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RateSheetRow"
+         },
+         "title": "Response List Rate Sheets Api V1 Rate Sheets Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/partners/{partner_id}/rate-sheets": {
+   "post": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "Upload Rate Sheet",
+    "description": "Read, but not in use until someone has looked at it.",
+    "operationId": "upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "partner_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Partner Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/rate-sheets/{sheet_id}": {
+   "get": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "Get Rate Sheet",
+    "operationId": "get_rate_sheet_api_v1_rate_sheets__sheet_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sheet_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Sheet Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "Update Rate Sheet",
+    "description": "Taking a sheet into use also checks this vendor's open invoices against it.",
+    "operationId": "update_rate_sheet_api_v1_rate_sheets__sheet_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sheet_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Sheet Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateSheetPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateSheetOut"
         }
        }
       }
@@ -6134,6 +6402,7 @@
       "enum": [
        "triage",
        "intake",
+       "rate_finder",
        "rate_buyer",
        "price_builder",
        "rate_chaser",
@@ -6471,6 +6740,21 @@
      "file"
     ],
     "title": "Body_upload_file_api_v1_files_post"
+   },
+   "Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_rate_sheet_api_v1_partners__partner_id__rate_sheets_post"
    },
    "Body_upload_shipment_file_api_v1_shipments__shipment_id__files_post": {
     "properties": {
@@ -7974,6 +8258,37 @@
     ],
     "title": "EventOut"
    },
+   "ExpectedLine": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Label"
+     },
+     "amount": {
+      "type": "number",
+      "maximum": 1000000000000.0,
+      "minimum": -1000000000000.0,
+      "title": "Amount"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RateRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "amount"
+    ],
+    "title": "ExpectedLine"
+   },
    "FieldMeta": {
     "properties": {
      "source": {
@@ -8251,6 +8566,27 @@
      "message": {
       "type": "string",
       "title": "Message"
+     },
+     "rate_ref": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RateRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "billed_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billed Text"
      }
     },
     "type": "object",
@@ -8466,10 +8802,32 @@
      },
      "expected_lines": {
       "items": {
-       "$ref": "#/components/schemas/ChargeLine"
+       "$ref": "#/components/schemas/ExpectedLine"
       },
       "type": "array",
       "title": "Expected Lines"
+     },
+     "agreed_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agreed From"
+     },
+     "reminder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reminder"
      },
      "note": {
       "anyOf": [
@@ -8522,6 +8880,8 @@
      "created_at",
      "lines",
      "expected_lines",
+     "agreed_from",
+     "reminder",
      "note",
      "paid_at",
      "file"
@@ -9579,9 +9939,20 @@
       "enum": [
        "portal",
        "email",
-       "user"
+       "user",
+       "sheet"
       ],
       "title": "Source"
+     },
+     "rate_ref": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RateRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "currency": {
       "type": "string",
@@ -9753,6 +10124,7 @@
      "id",
      "partner",
      "source",
+     "rate_ref",
      "currency",
      "lines",
      "total",
@@ -14062,6 +14434,340 @@
     ],
     "title": "QuoteRow"
    },
+   "RateBreak": {
+    "properties": {
+     "from": {
+      "type": "integer",
+      "title": "From"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "cell": {
+      "type": "string",
+      "title": "Cell"
+     }
+    },
+    "type": "object",
+    "required": [
+     "from",
+     "amount",
+     "cell"
+    ],
+    "title": "RateBreak"
+   },
+   "RateCharge": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "per": {
+      "type": "string",
+      "enum": [
+       "container",
+       "kg",
+       "cbm",
+       "shipment"
+      ],
+      "title": "Per"
+     },
+     "size": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size"
+     },
+     "cell": {
+      "type": "string",
+      "title": "Cell"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "amount",
+     "per",
+     "cell"
+    ],
+    "title": "RateCharge"
+   },
+   "RateGeneral": {
+    "properties": {
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "charges": {
+      "items": {
+       "$ref": "#/components/schemas/RateCharge"
+      },
+      "type": "array",
+      "title": "Charges"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tab",
+     "row",
+     "currency",
+     "charges"
+    ],
+    "title": "RateGeneral"
+   },
+   "RateLane": {
+    "properties": {
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "destination": {
+      "type": "string",
+      "title": "Destination"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "sea",
+         "air",
+         "road",
+         "rail"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "equipment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "charges": {
+      "items": {
+       "$ref": "#/components/schemas/RateCharge"
+      },
+      "type": "array",
+      "title": "Charges"
+     },
+     "breaks": {
+      "items": {
+       "$ref": "#/components/schemas/RateBreak"
+      },
+      "type": "array",
+      "title": "Breaks"
+     },
+     "minimum": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minimum"
+     },
+     "transit_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transit Days"
+     },
+     "free_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free Days"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "remarks": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remarks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tab",
+     "row",
+     "origin",
+     "destination",
+     "mode",
+     "equipment",
+     "unit",
+     "currency",
+     "charges",
+     "breaks",
+     "minimum",
+     "transit_days",
+     "free_days",
+     "valid_from",
+     "valid_until",
+     "carrier",
+     "remarks"
+    ],
+    "title": "RateLane"
+   },
+   "RateRef": {
+    "properties": {
+     "sheet_id": {
+      "type": "integer",
+      "title": "Sheet Id"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "cell": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cell"
+     },
+     "how": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "How"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sheet_id",
+     "filename",
+     "tab",
+     "row"
+    ],
+    "title": "RateRef",
+    "description": "The one cell in a carrier's rate sheet that a figure comes from."
+   },
    "RateRequestOut": {
     "properties": {
      "id": {
@@ -14166,6 +14872,340 @@
      "needs_approval"
     ],
     "title": "RateRequestOut"
+   },
+   "RateSheetOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "partner": {
+      "$ref": "#/components/schemas/PartnerBrief"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "active",
+       "retired"
+      ],
+      "title": "Status"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "user",
+       "email"
+      ],
+      "title": "Source"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     },
+     "ended": {
+      "type": "boolean",
+      "title": "Ended"
+     },
+     "lane_count": {
+      "type": "integer",
+      "title": "Lane Count"
+     },
+     "skipped_count": {
+      "type": "integer",
+      "title": "Skipped Count"
+     },
+     "activated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated At"
+     },
+     "activated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated By"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/RateLane"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "general": {
+      "items": {
+       "$ref": "#/components/schemas/RateGeneral"
+      },
+      "type": "array",
+      "title": "General"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/RateSkipped"
+      },
+      "type": "array",
+      "title": "Skipped"
+     },
+     "file": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FileOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "partner",
+     "filename",
+     "status",
+     "source",
+     "valid_from",
+     "valid_until",
+     "ended",
+     "lane_count",
+     "skipped_count",
+     "activated_at",
+     "activated_by",
+     "created_at",
+     "rows",
+     "general",
+     "notes",
+     "skipped",
+     "file"
+    ],
+    "title": "RateSheetOut"
+   },
+   "RateSheetPatch": {
+    "properties": {
+     "status": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "active",
+         "retired"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "RateSheetPatch"
+   },
+   "RateSheetRow": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "partner": {
+      "$ref": "#/components/schemas/PartnerBrief"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "active",
+       "retired"
+      ],
+      "title": "Status"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "user",
+       "email"
+      ],
+      "title": "Source"
+     },
+     "valid_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid From"
+     },
+     "valid_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Valid Until"
+     },
+     "ended": {
+      "type": "boolean",
+      "title": "Ended"
+     },
+     "lane_count": {
+      "type": "integer",
+      "title": "Lane Count"
+     },
+     "skipped_count": {
+      "type": "integer",
+      "title": "Skipped Count"
+     },
+     "activated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated At"
+     },
+     "activated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Activated By"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "partner",
+     "filename",
+     "status",
+     "source",
+     "valid_from",
+     "valid_until",
+     "ended",
+     "lane_count",
+     "skipped_count",
+     "activated_at",
+     "activated_by",
+     "created_at"
+    ],
+    "title": "RateSheetRow"
+   },
+   "RateSkipped": {
+    "properties": {
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tab",
+     "row",
+     "why"
+    ],
+    "title": "RateSkipped"
    },
    "ReplyIn": {
     "properties": {

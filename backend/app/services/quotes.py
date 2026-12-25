@@ -593,6 +593,7 @@ def record_offer(
     carrier: Optional[str] = None,
     routing: Optional[str] = None,
     notes: Optional[str] = None,
+    rate_ref: Optional[dict] = None,
     actor: Actor,
 ) -> Offer:
     """A partner has one offer per quote: a new one takes the place of the last. 409 once the quote is closed."""
@@ -613,6 +614,8 @@ def record_offer(
     request = db.scalar(
         select(RateRequest).where(RateRequest.quote_id == quote.id, RateRequest.partner_id == partner.id)
     )
+    if source == "sheet":
+        request = None  # looking up a contract is not an answer from them
     previous = db.scalars(
         select(Offer).where(Offer.quote_id == quote.id, Offer.partner_id == partner.id).order_by(Offer.id)
     ).all()
@@ -638,6 +641,7 @@ def record_offer(
         total=total,
         needs_review=needs_review,
         evidence=evidence,
+        rate_ref=rate_ref,
         **details,
     )
     db.add(offer)
@@ -657,6 +661,13 @@ def record_offer(
         text, verb = f"changed their offer from {old} to {money(currency, total)}", "offer_changed"
     else:
         text, verb = f"offered {money(currency, total)}", "offer_received"
+    if source == "sheet":
+        where = (
+            f"{rate_ref['filename']}, tab {rate_ref['tab']}, row {rate_ref['row']}" if rate_ref else "their rate sheet"
+        )
+        text = f"Contract rate with {partner.company}: {money(currency, total)}, from {where}"
+        record(db, "quote", quote.id, verb, text, actor, **data)
+        return offer
     record(db, "quote", quote.id, verb, f"{partner.company} {text}.{check}".rstrip("."), actor, **data)
     record(db, "partner", partner.id, verb, f"{links.sentence(text)} on {quote.ref}", actor, **data)
     return offer
@@ -671,7 +682,10 @@ def edit_offer(db: Session, quote: Quote, offer: Offer, values: dict[str, Any], 
     if lines is not None:
         if not lines:
             raise HTTPException(400, "An offer needs at least one charge")
+        before_lines = offer.lines
         offer.lines, offer.total = _lines(lines)
+        if offer.source == "sheet" and offer.lines != before_lines:
+            offer.source, offer.rate_ref = "user", None  # changed by hand, so no longer what the sheet says
     if values.get("currency", "") is None:
         del values["currency"]
     for key, value in values.items():
@@ -1122,7 +1136,7 @@ def offer_out(
     on_time_pct: Optional[float] = None,
 ) -> s.OfferOut:
     direct = ("id", "source", "currency", "lines", "total", "carrier", "routing", "transit_days", "free_days")
-    direct += ("valid_until", "notes", "needs_review", "evidence", "message_id", "created_at")
+    direct += ("rate_ref", "valid_until", "notes", "needs_review", "evidence", "message_id", "created_at")
     return s.OfferOut(
         **{f: getattr(offer, f) for f in direct},
         partner=s.PartnerBrief.model_validate(offer.partner),

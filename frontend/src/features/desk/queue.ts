@@ -1,7 +1,7 @@
 /** Everything waiting for a person, in one line, whatever kind of thing it is. */
 import type { S } from "@/api/client";
 
-export type Kind = "thread" | "draft" | "invoice" | "quote" | "shipment" | "vendor";
+export type Kind = "thread" | "draft" | "invoice" | "quote" | "shipment" | "vendor" | "rates";
 export interface Job {
   key: string;
   kind: Kind;
@@ -23,7 +23,7 @@ export const countJobs = (desk: Pick<S["DeskOut"], "items" | "pending_approvals"
 
 /** "thread-6" is conversation 6. Null for anything this screen cannot open. */
 export function parseKey(key: string | null): { kind: Kind; id: number } | null {
-  const found = /^(thread|draft|invoice|quote|shipment|vendor)-(\d+)$/.exec(key ?? "");
+  const found = /^(thread|draft|invoice|quote|shipment|vendor|rates)-(\d+)$/.exec(key ?? "");
   return found && { kind: found[1] as Kind, id: Number(found[2]) };
 }
 

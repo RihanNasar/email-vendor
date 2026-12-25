@@ -5,7 +5,7 @@ import { keys } from "@/api/hooks";
 import { fmtDate, fmtMoney, plural } from "@/lib/format";
 import { Button, ErrorState, Panel, SkeletonRows, Tag } from "@/ui";
 
-const SOURCE: Record<S["OfferOut"]["source"], string> = { portal: "Through their link", email: "Read from email", user: "Typed in by your team" };
+const SOURCE: Record<S["OfferOut"]["source"], string> = { portal: "Through their link", email: "Read from email", user: "Typed in by your team", sheet: "From their rate sheet" };
 
 const FIRST = 8;
 

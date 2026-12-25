@@ -17,6 +17,7 @@ from app.api import (
     platform,
     public,
     quotes,
+    rates,
     shipments,
 )
 from app.api import settings as settings_api
@@ -64,6 +65,7 @@ for module, permission in (
     (agents, "manage"),
     (quotes, "quotes"),
     (partners, "contacts"),
+    (rates, "contacts"),
     (customers, "contacts"),
     (shipments, "shipments"),
     (invoices, "invoices"),

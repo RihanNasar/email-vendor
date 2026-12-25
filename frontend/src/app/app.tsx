@@ -24,6 +24,7 @@ const ShipmentPage = page(() => import("@/features/shipments/shipment"), "Shipme
 const Invoices = page(() => import("@/features/invoices/invoices"), "Invoices");
 const Vendors = page(() => import("@/features/vendors/vendors"), "Vendors");
 const VendorPage = page(() => import("@/features/vendors/vendor"), "VendorPage");
+const RatesPage = page(() => import("@/features/rates/sheet"), "RatesPage");
 const Customers = page(() => import("@/features/customers/customers"), "Customers");
 const CustomerPage = page(() => import("@/features/customers/customer"), "CustomerPage");
 const Reports = page(() => import("@/features/reports/reports"), "Reports");
@@ -86,6 +87,7 @@ export function App() {
                   <Route path="invoices/:id?" element={<Invoices />} />
                   <Route path="vendors" element={<Vendors />} />
                   <Route path="vendors/:id" element={<VendorPage />} />
+                  <Route path="rates/:id" element={<RatesPage />} />
                   <Route path="customers" element={<Customers />} />
                   <Route path="customers/:id" element={<CustomerPage />} />
                   <Route path="reports" element={<Reports />} />

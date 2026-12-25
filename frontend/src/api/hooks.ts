@@ -14,6 +14,7 @@ export const keys = {
   invoices: ["invoices"] as const,
   partners: ["partners"] as const,
   customers: ["customers"] as const,
+  rates: ["rates"] as const,
   labels: ["labels"] as const,
   templates: ["templates"] as const,
   team: ["team"] as const,

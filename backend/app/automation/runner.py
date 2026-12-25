@@ -343,11 +343,13 @@ def invoice_auditor(db: Session) -> None:
             shipment=invoice.shipment,
             partner=invoice.partner,
             invoice=invoice,
+            file_ids=invoices.proof(db, invoice),
             dedupe_key=key,
         )
 
 
 JOBS: dict[str, Callable[[Session], None]] = {
+    "rate_finder": quoting.rate_finder,
     "rate_buyer": quoting.rate_buyer,
     "price_builder": quoting.price_builder,
     "rate_chaser": rate_chaser,

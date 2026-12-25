@@ -144,7 +144,7 @@ def test_changes_are_checked_again(client, db):
     url = f"{API}/{out['id']}"
     out = client.patch(url, json={"shipment_id": job.id}).json()
     assert [f["kind"] for f in out["findings"]] == ["new_charge"] and out["overcharge"] == 100
-    assert out["expected_lines"] == ops.COST
+    assert out["expected_lines"] == [{**line, "ref": None} for line in ops.COST]
     later = ops.bill(db, who, [("Ocean freight", 1850)], "E-2", shipment=job)
     assert later.findings
     out = client.patch(url, json={"lines": [{"label": "THC", "amount": 600}]}).json()

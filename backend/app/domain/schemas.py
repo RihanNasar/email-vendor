@@ -4,15 +4,22 @@ Naming: XOut is a full object, XBrief is what other objects embed, XRow is a lis
 XIn creates, XPatch updates (only the fields that are sent change).
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 T = TypeVar("T")
 
+
 # Columns hold naive UTC; the API always says so explicitly.
-Utc = Annotated[datetime, PlainSerializer(lambda d: d.isoformat(timespec="seconds") + "Z", return_type=str)]
+def _utc_text(moment: datetime) -> str:
+    # One shape is often built from another, and by then the time already carries its zone.
+    naive = moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
+    return naive.isoformat(timespec="seconds") + "Z"
+
+
+Utc = Annotated[datetime, PlainSerializer(_utc_text, return_type=str)]
 Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
 Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 Email = Annotated[str, Field(pattern=r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$", max_length=255)]
@@ -61,6 +68,7 @@ AgentMode = Literal["off", "ask", "auto"]
 AgentKey = Literal[
     "triage",
     "intake",
+    "rate_finder",
     "rate_buyer",
     "price_builder",
     "rate_chaser",
@@ -426,7 +434,8 @@ class OfferPatch(In):
 class OfferOut(Out):
     id: int
     partner: PartnerBrief
-    source: Literal["portal", "email", "user"]
+    source: Literal["portal", "email", "user", "sheet"]
+    rate_ref: Optional["RateRef"]
     currency: Currency
     lines: list[ChargeLine]
     total: float
@@ -697,12 +706,25 @@ class ShipmentPatch(In):
 # --- Invoices ---------------------------------------------------------------------------
 
 
+class RateRef(BaseModel):
+    """The one cell in a carrier's rate sheet that a figure comes from."""
+
+    sheet_id: int
+    filename: str
+    tab: str
+    row: int
+    cell: Optional[str] = None
+    how: Optional[str] = None  # "2 x 1,850"
+
+
 class InvoiceFinding(BaseModel):
     kind: Literal["new_charge", "amount", "currency", "duplicate"]
     label: str
     expected: Optional[float] = None
     billed: Optional[float] = None
     message: str
+    rate_ref: Optional[RateRef] = None
+    billed_text: Optional[str] = None  # the line on their invoice, word for word
 
 
 class InvoiceRow(Out):
@@ -722,9 +744,15 @@ class InvoiceRow(Out):
     created_at: Utc
 
 
+class ExpectedLine(ChargeLine):
+    ref: Optional[RateRef] = None
+
+
 class InvoiceOut(InvoiceRow):
     lines: list[ChargeLine]
-    expected_lines: list[ChargeLine]
+    expected_lines: list[ExpectedLine]
+    agreed_from: Optional[str]  # "Contract rates, Gulf Q1.xlsx"
+    reminder: Optional[str]  # "There is no proof of delivery on S-1005 yet."
     note: Optional[str]
     paid_at: Optional[Utc]
     file: Optional[FileOut]
@@ -840,6 +868,83 @@ class PartnerPatch(In):
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
+
+
+class RateSheetRow(Out):
+    id: int
+    partner: PartnerBrief
+    filename: str
+    status: Literal["draft", "active", "retired"]
+    source: Literal["user", "email"]
+    valid_from: Optional[date]
+    valid_until: Optional[date]
+    ended: bool
+    lane_count: int
+    skipped_count: int
+    activated_at: Optional[Utc]
+    activated_by: Optional[str]
+    created_at: Utc
+
+
+class RateCharge(BaseModel):
+    label: str
+    amount: float
+    per: Literal["container", "kg", "cbm", "shipment"]
+    size: Optional[str] = None
+    cell: str
+
+
+class RateBreak(BaseModel):
+    from_kg: int = Field(alias="from")
+    amount: float
+    cell: str
+
+
+class RateLane(BaseModel):
+    tab: str
+    row: int
+    origin: str
+    destination: str
+    mode: Optional[Mode]
+    equipment: Optional[str]
+    unit: str
+    currency: Optional[str]
+    charges: list[RateCharge]
+    breaks: list[RateBreak]
+    minimum: Optional[float]
+    transit_days: Optional[int]
+    free_days: Optional[int]
+    valid_from: Optional[date]
+    valid_until: Optional[date]
+    carrier: Optional[str]
+    remarks: Optional[str]
+
+
+class RateGeneral(BaseModel):
+    tab: str
+    row: int
+    currency: Optional[str]
+    charges: list[RateCharge]
+
+
+class RateSkipped(BaseModel):
+    tab: str
+    row: int
+    why: str
+
+
+class RateSheetOut(RateSheetRow):
+    rows: list[RateLane]
+    general: list[RateGeneral]
+    notes: list[str]
+    skipped: list[RateSkipped]
+    file: Optional[FileOut]
+
+
+class RateSheetPatch(In):
+    status: Optional[Literal["active", "retired"]] = None
+    valid_from: Optional[date] = None
+    valid_until: Optional[date] = None
 
 
 class ImportResult(BaseModel):
@@ -1424,4 +1529,5 @@ class PublicTracking(BaseModel):
 
 
 ShipmentOut.model_rebuild()
+OfferOut.model_rebuild()
 PublicRateRequest.model_rebuild()

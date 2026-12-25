@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { fmtMoney, fmtNumber } from "@/lib/format";
+import { RateLink } from "@/features/rates/link";
 import { OfferActions, type OffersProps, sourceText } from "./offer-parts";
 
 /** Who, how long, how much, choose. The best one says why in a line; every charge is in the comparison. */
@@ -20,8 +21,12 @@ export function OfferRows({ quote, editable, chosen, onChoose, onOpen }: OffersP
               <Link to={`/vendors/${o.partner.id}`} className="text-md font-medium hover:underline">{o.partner.company}</Link>
               <p className="text-sm text-muted">
                 {o.needs_review ? <span className="text-flag-text">{sourceText(o)}, not checked yet</span> : best && o.tag_reason ? <>Best choice. {o.tag_reason}</> : facts}
+                {o.rate_ref && <span className="mt-1 block">Contract rate, <RateLink at={o.rate_ref} /></span>}
                 {ended && <span className="text-over"> {ended}</span>}
               </p>
+              {o.source === "sheet" && o.notes && (
+                <details className="mt-1 text-sm text-muted"><summary className="w-fit cursor-pointer rounded-sm hover:text-ink">What this price assumes</summary><p className="mt-1.5 max-w-prose">{o.notes}</p></details>
+              )}
             </div>
             <span className={cn("num font-head text-xl", o.needs_review && "rounded-sm border border-dashed border-edge px-2")}>{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</span>
             <OfferActions offer={o} chosen={chosen} editable={editable} onChoose={onChoose} onOpen={onOpen} className="w-40 max-sm:w-full" />

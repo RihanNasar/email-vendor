@@ -12,7 +12,7 @@ export interface OffersProps {
   onOpen: (offer: Offer) => void;
 }
 
-const SOURCE: Record<Offer["source"], string> = { portal: "Filled in by them", email: "From their email", user: "Added by us" };
+const SOURCE: Record<Offer["source"], string> = { portal: "Filled in by them", email: "From their email", user: "Added by us", sheet: "From their rate sheet" };
 export const sourceText = (o: Offer) => (o.needs_review ? "Read by AI from their email" : SOURCE[o.source]);
 
 export function OfferTags({ offer }: { offer: Offer }) {

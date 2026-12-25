@@ -27,7 +27,7 @@ from app.domain.models import (
     Thread,
 )
 from app.mail import parser
-from app.services import customers, cutoffs, invoices, partners, quotes, shipments, threads
+from app.services import customers, cutoffs, invoices, partners, quotes, rates, shipments, threads
 
 log = logging.getLogger(__name__)
 
@@ -248,6 +248,15 @@ def _shipment_papers(db: Session, thread: Thread, message: Message, shipment: Sh
         shipments.attach_file(db, shipment, file, actor=TRIAGE)
 
 
+def _rate_sheets(db: Session, thread: Thread, partner: Partner, files: list[File]) -> None:
+    if agent_config.mode(db, "rate_finder") == "off" or thread.warnings:
+        return
+    for file in files:
+        if sheet := rates.looks_like_rates(db, partner, file):
+            text = f"{file.filename} is a rate sheet with {sheet.lane_count} rates. Check it and take it into use."
+            record(db, "thread", thread.id, "rate_sheet", text, Actor.agent("rate_finder"), sheet_id=sheet.id)
+
+
 def _booking_cutoffs(db: Session, thread: Thread, message: Message, text: str, papers: str) -> None:
     """Carriers put their cut-offs in the booking confirmation, where they are easy to overlook."""
     if agent_config.mode(db, "cutoff_watch") == "off" or _lookalike(thread):
@@ -422,6 +431,8 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
             _customer_request(db, thread, message, triage.category, found)
 
     _booking_cutoffs(db, thread, message, text, papers)
+    if partner:
+        _rate_sheets(db, thread, partner, files)
     if triage.category in ("status_check", "document", "question", "other") or (files and not bills):
         clue = "\n".join([message.subject, text, *(str(v) for f in files for v in (f.extracted or {}).values())])
         shipment = thread.shipment or shipments.find_by_reference(db, clue)

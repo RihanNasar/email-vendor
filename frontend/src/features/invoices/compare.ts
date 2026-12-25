@@ -1,7 +1,7 @@
 import type { S } from "@/api/client";
 
 export type LineState = "ok" | "over" | "new" | "less" | "unbilled" | "unknown";
-export interface CompareRow { label: string; agreedAs?: string; agreed: number | null; billed: number | null; state: LineState }
+export interface CompareRow { label: string; agreedAs?: string; agreed: number | null; billed: number | null; state: LineState; ref?: S["RateRef"] | null }
 
 const NOISE = new Set(["fee", "fees", "charge", "charges", "cost", "surcharge", "the", "for", "of", "and", "per"]);
 const words = (label: string) => label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !NOISE.has(w));
@@ -37,7 +37,7 @@ export function compareLines(invoice: Pick<S["InvoiceOut"], "lines" | "expected_
       : finding(line.label, "amount") ? "over"
       : !match ? "unknown"
       : line.amount < match.amount - 0.005 ? "less" : "ok";
-    return { label: line.label, agreedAs: match && match.label.toLowerCase() !== line.label.toLowerCase() ? match.label : undefined, agreed: match?.amount ?? null, billed: line.amount, state };
+    return { label: line.label, agreedAs: match && match.label.toLowerCase() !== line.label.toLowerCase() ? match.label : undefined, agreed: match?.amount ?? null, billed: line.amount, state, ref: match?.ref };
   });
-  return [...rows, ...agreed.filter((a) => !a.used).map((a): CompareRow => ({ label: a.label, agreed: a.amount, billed: null, state: "unbilled" }))];
+  return [...rows, ...agreed.filter((a) => !a.used).map((a): CompareRow => ({ label: a.label, agreed: a.amount, billed: null, state: "unbilled", ref: a.ref }))];
 }

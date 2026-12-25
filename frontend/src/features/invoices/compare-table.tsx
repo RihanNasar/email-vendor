@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { S } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { fmtMoney } from "@/lib/format";
+import { rateHref, rateText } from "@/features/rates/link";
 import { compareLines, type CompareRow, type LineState } from "./compare";
 
 const NOTE: Record<LineState, string> = { ok: "As agreed", over: "Over", new: "Not agreed", less: "Under", unbilled: "Not billed", unknown: "Not matched" };
@@ -31,7 +33,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
               {row.agreedAs && <span className="block text-xs text-muted">Agreed as {row.agreedAs}</span>}
               {row.state !== "ok" && <span className={cn("num block text-xs sm:hidden", bad ? "font-medium text-over" : "text-muted")}>{note(row)}</span>}
             </Cell>
-            <Num>{n(row.agreed) || <span className="text-muted">None</span>}</Num>
+            <Num>{row.ref && row.agreed != null ? <Link to={rateHref(row.ref)} title={rateText(row.ref)} className="link">{n(row.agreed)}</Link> : n(row.agreed) || <span className="text-muted">None</span>}</Num>
             <Num className={cn(bad && "font-semibold text-over")}>{n(row.billed) || <span className="text-muted">None</span>}</Num>
             <Num className={cn("max-sm:hidden text-xs", bad ? "font-medium text-over" : "text-muted")}>{note(row)}</Num>
           </Row>

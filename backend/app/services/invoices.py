@@ -87,6 +87,11 @@ def charge_key(label: str) -> tuple[str, str]:
     return " ".join(sorted(words)) or text, end
 
 
+def known_charge(label: str) -> bool:
+    text = _plain(label)
+    return any(pattern.search(text) for _, pattern in _CHARGES)
+
+
 def _match(key: tuple[str, str], agreed: Iterable[tuple[str, str]]) -> Optional[tuple[str, str]]:
     agreed = list(agreed)
     if key in agreed:
@@ -116,6 +121,44 @@ def is_duplicate(invoice: Invoice) -> bool:
 
 def agreed_lines(db: Session, invoice: Invoice) -> Optional[list[dict[str, Any]]]:
     """The shipment's agreed cost in the invoice's currency. None: nothing agreed with this vendor, or no rate."""
+    return _basis(db, invoice)[0]
+
+
+def _basis(db: Session, invoice: Invoice) -> tuple[Optional[list[dict[str, Any]]], Optional[dict[str, Any]]]:
+    """(agreed lines, the contract they came from). A price agreed for this very job goes before the general contract."""
+    if (lines := _job_rate(db, invoice)) is not None:
+        return lines, None
+    return _contract_rate(db, invoice)
+
+
+def _contract_rate(db: Session, invoice: Invoice) -> tuple[Optional[list[dict[str, Any]]], Optional[dict[str, Any]]]:
+    from app.services import rates
+
+    found = rates.for_bill(db, invoice)
+    if found is None:
+        return None, None
+    lines = list(found["lines"])
+    known = {charge_key(line["label"]) for line in lines}
+    for billed in invoice.lines or []:
+        if _match(charge_key(billed["label"]), known) is None:
+            if extra := rates.general_charge(found, billed["label"], invoice.shipment):
+                lines.append(extra)
+                known.add(charge_key(extra["label"]))
+    company, sheet, result = settings_store.company(db), found["sheet"], []
+    for line in lines:
+        amount = settings_store.convert(company, line["amount"], found["currency"], invoice.currency)
+        if amount is None:
+            return None, None
+        result.append({"label": line["label"], "amount": amount, "ref": _ref(sheet, line)})
+    return result, found
+
+
+def _ref(sheet: Any, line: dict[str, Any]) -> dict[str, Any]:
+    where = {k: line[k] for k in ("tab", "row", "cell", "how")}
+    return {"sheet_id": sheet.id, "filename": sheet.filename, **where}
+
+
+def _job_rate(db: Session, invoice: Invoice) -> Optional[list[dict[str, Any]]]:
     job = invoice.shipment
     if job is None or (job.partner_id and job.partner_id != invoice.partner_id):
         return None
@@ -150,6 +193,47 @@ def _add(groups: dict, key: tuple[str, str], label: str, amount: float) -> None:
     known[1] = round(known[1] + amount, 2)
 
 
+def _trace(db: Session, invoice: Invoice) -> None:
+    """Every finding points at both papers: the line on the bill, and the cell in the rate sheet."""
+    from app.services import rates
+
+    findings = [dict(f) for f in invoice.findings or []]
+    if not findings or is_duplicate(invoice):
+        return
+    lines, contract = _basis(db, invoice)
+    contract_only = contract is not None
+    contract = contract or rates.for_bill(db, invoice)
+    text = invoice.file.text if invoice.file else None
+    for f in findings:
+        f["billed_text"] = _on_paper(text, f["label"], f.get("billed"))
+        if contract is None or f["kind"] not in ("amount", "new_charge"):
+            continue
+        key = charge_key(f["label"])
+        if contract_only:
+            f["rate_ref"] = next((x["ref"] for x in lines or [] if _match(key, [charge_key(x["label"])])), None)
+            continue
+        same = next((x for x in contract["lines"] if _match(key, [charge_key(x["label"])])), None)
+        if same := same or rates.general_charge(contract, f["label"], invoice.shipment):
+            f["rate_ref"] = _ref(contract["sheet"], same)
+            f["message"] += f". Their rate sheet has it at {money(same['amount'], contract['currency'])}"
+    invoice.findings = findings
+
+
+def _on_paper(text: Optional[str], label: str, amount: Optional[float]) -> Optional[str]:
+    """The line of the bill that says so, word for word."""
+    if not text or amount is None:
+        return None
+    figures = {f"{amount:,.2f}", f"{amount:.2f}", f"{amount:,.2f}".removesuffix(".00")}
+    words = {w for w in _plain(label).split() if w not in _NOISE and len(w) > 2}
+    with_amount = [
+        line
+        for line in text.splitlines()
+        if any(re.search(rf"(?<![\d.,]){re.escape(n)}(?![\d]|[.,]\d)", line) for n in figures)
+    ]
+    best = [line for line in with_amount if words & set(_plain(line).split())]
+    return " ".join((best or [""])[0].split())[:200] or None  # fmt: skip
+
+
 def _finding(kind: str, label: str, message: str, expected: Optional[float] = None, billed: Optional[float] = None):
     return {"kind": kind, "label": label, "expected": expected, "billed": billed, "message": message}
 
@@ -162,6 +246,7 @@ def audit(db: Session, invoice: Invoice) -> list[dict]:
     """
     db.flush()
     invoice.findings, invoice.expected_total = _check(db, invoice)
+    _trace(db, invoice)
     db.flush()
     return invoice.findings
 
@@ -196,7 +281,7 @@ def _check(db: Session, invoice: Invoice) -> tuple[list[dict], Optional[float]]:
             text = f"Same shipment and same amount as invoice {twin.number}"
             return [_finding("duplicate", invoice.number, text, 0.0, invoice.total)], 0.0
 
-    if job.partner_id and job.partner_id != invoice.partner_id:
+    if agreed is None and job.partner_id and job.partner_id != invoice.partner_id:
         if not (job.cost_lines or job.cost_total):
             return [], None
         text = f"There is no agreed rate with this vendor for {job.ref}"
@@ -456,20 +541,27 @@ def dispute_email(db: Session, invoice: Invoice) -> tuple[str, str]:
     """A polite query listing each difference with its numbers."""
     c = invoice.currency
     lines = []
+
+    def source(f: dict) -> str:
+        ref = f.get("rate_ref")
+        return f" (your rate sheet {ref['filename']}, tab {ref['tab']}, cell {ref['cell']})" if ref else ""
+
     for f in invoice.findings or []:
         label, expected, billed = f["label"], f.get("expected"), f.get("billed")
         if f["kind"] == "duplicate":
             lines.append(f"- {f['message']}. Please confirm that this one can be cancelled.")
         elif f["kind"] == "amount":
             over = money((billed or 0) - (expected or 0), c)
-            lines.append(f"- {label}: billed {money(billed, c)}, we expected {money(expected, c)}. Difference: {over}")
+            lines.append(
+                f"- {label}: billed {money(billed, c)}, we expected {money(expected, c)}. Difference: {over}{source(f)}"
+            )
         elif f["kind"] == "currency":
             agreed = invoice.shipment.currency if invoice.shipment else "another currency"
             lines.append(f"- Currency: billed in {c}, while the rate we agreed is in {agreed}")
         elif invoice.expected_total is None:
             lines.append(f"- We have no agreed rate on file with you for this job ({money(billed, c)} billed)")
         else:
-            lines.append(f"- {label}: billed {money(billed, c)}, which is not part of the agreed rate")
+            lines.append(f"- {label}: billed {money(billed, c)}, which is not part of the agreed rate{source(f)}")
     job = f" for shipment {invoice.shipment.ref}" if invoice.shipment else ""
     paragraphs = [f"Thank you for invoice {invoice.number}{job}, total {money(invoice.total, c)}."]
     if lines:
@@ -481,6 +573,17 @@ def dispute_email(db: Session, invoice: Invoice) -> tuple[str, str]:
     paragraphs.append(ask if lines else "Could you help us with a question about this invoice?")
     body = shipments.letter(db, invoice.partner.contact_name, paragraphs)
     return f"Question about invoice {invoice.number}{job}", body
+
+
+def proof(db: Session, invoice: Invoice) -> list[int]:
+    """What goes with a query: their own bill and their own rate sheet."""
+    from app.domain.models import RateSheet
+
+    ids = [invoice.file_id or (invoice.file.id if invoice.file else None)]
+    for f in invoice.findings or []:
+        sheet = db.get(RateSheet, f["rate_ref"]["sheet_id"]) if f.get("rate_ref") else None
+        ids.append(sheet.file_id if sheet and sheet.partner_id == invoice.partner_id else None)
+    return list(dict.fromkeys(i for i in ids if i))
 
 
 def dispute(db: Session, invoice: Invoice, user: User) -> OutboxItem:
@@ -511,6 +614,7 @@ def dispute(db: Session, invoice: Invoice, user: User) -> OutboxItem:
         shipment=invoice.shipment,
         partner=invoice.partner,
         invoice=invoice,
+        file_ids=proof(db, invoice),
         user=user,
     )
     item.status, item.send_at, item.decided_by_id = "pending", None, None
@@ -537,11 +641,32 @@ def to_row(invoice: Invoice) -> s.InvoiceRow:
     )
 
 
+def _missing_proof(invoice: Invoice) -> Optional[str]:
+    job = invoice.shipment
+    if job is None or invoice.status == "paid":
+        return None
+    slot = next((d for d in job.documents if d.doc_type == "proof_of_delivery" and d.required), None)
+    if slot is None or slot.status in ("received", "verified"):
+        return None
+    if any(charge_key(line["label"])[0] in ("delivery", "haulage") for line in invoice.lines or []) or job.delivered_at:
+        return f"There is no proof of delivery on {job.ref} yet."
+    return None
+
+
 def to_out(db: Session, invoice: Invoice) -> s.InvoiceOut:
+    lines, contract = _basis(db, invoice)
+    job = invoice.shipment
+    source = None
+    if contract:
+        source = f"Contract rates, {contract['sheet'].filename}"
+    elif lines:
+        source = f"The price agreed for {job.quote.ref}" if job.quote else f"The price agreed for {job.ref}"
     return s.InvoiceOut(
         **to_row(invoice).model_dump(),
         lines=invoice.lines or [],
-        expected_lines=agreed_lines(db, invoice) or [],
+        expected_lines=lines or [],
+        agreed_from=source,
+        reminder=_missing_proof(invoice),
         note=invoice.note,
         paid_at=invoice.paid_at,
         file=files.to_out(db, invoice.file),
