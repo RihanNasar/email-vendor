@@ -11,17 +11,22 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.security import public_access
 
+log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     from app.core.migrate import upgrade
-    from app.worker import Worker
 
+    if settings.app_env == "production" and settings.sqlalchemy_url.startswith("sqlite"):
+        log.warning("No database configured: using a SQLite file inside the container, which is lost on redeploy")
     upgrade()
-    worker = Worker() if settings.enable_worker else None
-    if worker:
+    worker = None
+    if settings.enable_worker:
+        from app.worker import Worker
+
+        worker = Worker()
         worker.start()
     yield
     if worker:

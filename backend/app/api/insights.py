@@ -5,6 +5,7 @@ from app.core.db import get_db
 from app.core.security import current_user
 from app.domain import schemas as s
 from app.domain.models import User
+from app.services import assistant, insights
 
 router = APIRouter()
 
@@ -12,12 +13,12 @@ router = APIRouter()
 @router.get("/desk", response_model=s.DeskOut)
 def desk(db: Session = Depends(get_db), user: User = Depends(current_user)):
     """The home screen: everything that needs a person, most urgent first."""
-    raise NotImplementedError
+    return insights.desk(db)
 
 
 @router.get("/reports", response_model=s.ReportOut)
 def report(days: int = Query(90, ge=7, le=730), db: Session = Depends(get_db), user: User = Depends(current_user)):
-    raise NotImplementedError
+    return insights.report(db, days)
 
 
 @router.get("/search", response_model=list[s.SearchHit])
@@ -28,10 +29,12 @@ def search(
     user: User = Depends(current_user),
 ):
     """References, companies, subjects, container and B/L numbers."""
-    raise NotImplementedError
+    return insights.search(db, q, limit)
 
 
 @router.post("/ask", response_model=s.AskOut)
 def ask(body: s.AskIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """Answers a question from the workspace data. Read-only."""
-    raise NotImplementedError
+    answer = assistant.ask(db, body.question)
+    db.commit()  # the record of what the AI call cost
+    return answer

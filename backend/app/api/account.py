@@ -14,6 +14,7 @@ from app.core.security import (
     hash_password,
     issue_token,
     login_limiter,
+    login_total_limiter,
     owner_only,
     verify_password,
 )
@@ -53,6 +54,7 @@ def setup(body: s.SetupIn, request: Request, db: Session = Depends(get_db)):
 @router.post("/auth/login", response_model=s.SessionOut)
 def login(body: s.LoginIn, request: Request, db: Session = Depends(get_db)):
     login_limiter.check(f"{client_ip(request)}:{body.login.lower()}")
+    login_total_limiter.check(body.login.lower())
     user = _by_login(db, body.login)
     if not authenticate(user, body.password):
         raise HTTPException(401, "That login and password do not match")

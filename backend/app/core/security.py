@@ -129,6 +129,8 @@ def client_ip(request: Request) -> str:
 
 
 login_limiter = RateLimiter(limit=10, seconds=300)
+# Per login whatever the address, because the address can be faked behind some proxies.
+login_total_limiter = RateLimiter(limit=60, seconds=300)
 public_limiter = RateLimiter(limit=120, seconds=60)
 public_write_limiter = RateLimiter(limit=20, seconds=60)
 

@@ -6,11 +6,12 @@ import { Toaster } from "sonner";
 import { ApiError, session } from "@/api/client";
 import { TooltipProvider } from "@/ui";
 import { ErrorBoundary } from "./error-boundary";
-import { Shell } from "./shell";
 
 const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: keyof T) =>
   lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
 
+// Vendors and customers open one light page; only the team needs the full app frame.
+const Shell = lazy(async () => ({ default: (await import("./shell")).Shell }));
 const SignIn = page(() => import("@/features/auth/sign-in"), "SignIn");
 const Desk = page(() => import("@/features/desk/desk"), "Desk");
 const Inbox = page(() => import("@/features/inbox/inbox"), "Inbox");
@@ -56,7 +57,7 @@ function RequireSession() {
     return () => window.removeEventListener("fp-signed-out", out);
   }, [qc]);
   if (!signedIn) return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
-  return <Shell><ErrorBoundary key={location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
+  return <Shell><ErrorBoundary key={location.pathname.startsWith("/inbox") ? "inbox" : location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
 }
 
 export function App() {

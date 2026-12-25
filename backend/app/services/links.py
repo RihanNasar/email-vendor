@@ -249,7 +249,9 @@ def reminder_email(db: Session, r: RateRequest) -> tuple[str, str]:
     if r.respond_by is None:
         deadline = None
     elif late:
-        deadline = f"We had hoped to hear from you by {moment(r.respond_by)}. A price is still useful if you can send one."
+        deadline = (
+            f"We had hoped to hear from you by {moment(r.respond_by)}. A price is still useful if you can send one."
+        )
     else:
         deadline = f"We need prices by {moment(r.respond_by)}."
     return (
@@ -415,6 +417,16 @@ def find_quote(db: Session, token: str) -> Quote:
     return quote
 
 
+def check_open_for_offers(r: RateRequest) -> None:
+    quote = r.quote
+    if r.status == "closed" or quote.stage in ("won", "lost") or quote_status(quote) == "expired":
+        raise HTTPException(
+            409, "This request has closed, so we cannot take new prices for it. Thank you for your time."
+        )
+    if not r.partner.active:
+        raise HTTPException(409, "We cannot take prices through this link right now. Please reply to our email.")
+
+
 def quote_status(quote: Quote) -> str:
     if quote.stage in ("won", "lost"):
         return "accepted" if quote.stage == "won" else "declined"
@@ -465,7 +477,7 @@ def public_rate_request(db: Session, r: RateRequest) -> s.PublicRateRequest:
         my_offer=s.PublicOffer.model_construct(
             **{f: getattr(offer, f) for f in fields},
             lines=[s.ChargeLine(**line) for line in offer.lines],
-            notes=offer.notes if offer.source != "user" else None
+            notes=offer.notes if offer.source != "user" else None,
         )
         if offer
         else None,

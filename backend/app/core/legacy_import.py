@@ -107,7 +107,7 @@ def _rows(db: Session, table: str) -> list[dict[str, Any]]:
                             row[key] = datetime.fromisoformat(value)
                         except ValueError:
                             row[key] = None
-                    elif value[:1] in "[{" and key in {"value", "attachment_info", "keywords", "extracted_data"}:
+                    elif key in {"value", "attachment_info", "keywords"}:
                         row[key] = json.loads(value)
     return rows
 

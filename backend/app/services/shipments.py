@@ -18,7 +18,6 @@ from app.domain.models import (
     Customer,
     DocumentSlot,
     File,
-    Invoice,
     Milestone,
     OutboxItem,
     Partner,
@@ -27,7 +26,7 @@ from app.domain.models import (
     Thread,
     User,
 )
-from app.services import files
+from app.services import checks, files
 
 CARGO_FIELDS = tuple(s.Cargo.model_fields)
 CLOSED = ("delivered", "cancelled")
@@ -120,7 +119,7 @@ LOAD = (
 
 
 def day(value: date | datetime) -> str:
-    """"4 Jan", with the year when it is not this one."""
+    """ "4 Jan", with the year when it is not this one."""
     text = f"{value.day} {value:%b}"
     return text if value.year == utcnow().year else f"{text} {value.year}"
 
@@ -140,20 +139,6 @@ def _and(words: list[str]) -> str:
 
 def route(shipment: Shipment | Quote) -> str:
     return " to ".join(p for p in (shipment.origin, shipment.destination) if p)
-
-
-def _missing_link(what: str) -> HTTPException:
-    return HTTPException(400, f"That {what} no longer exists")
-
-
-def linked(db: Session, model, row_id: Optional[int], what: str):
-    """The row an incoming id points at, or a clear error."""
-    if row_id is None:
-        return None
-    row = db.get(model, row_id)
-    if row is None:
-        raise _missing_link(what)
-    return row
 
 
 def get(db: Session, shipment_id: int) -> Shipment:
@@ -185,7 +170,7 @@ def container_check(number: Optional[str]) -> Optional[bool]:
 
 
 def normalise_containers(text: Optional[str]) -> Optional[str]:
-    """"msku 123456-7 / TCLU1234567" becomes "MSKU1234567, TCLU1234567"."""
+    """ "msku 123456-7 / TCLU1234567" becomes "MSKU1234567, TCLU1234567"."""
     if not text or not text.strip():
         return None
     numbers = ["".join(m.groups()) for m in _CONTAINER.finditer(text.upper())]
@@ -326,6 +311,7 @@ def create(
     """fields: any Shipment columns. Adds the default steps and document checklist."""
     values = {k: (v or None) if isinstance(v, str) else v for k, v in fields.items()}
     values["container_no"] = normalise_containers(values.get("container_no"))
+    values = checks.fit(Shipment, values)
     shipment = Shipment(
         ref=refs.next_ref(db, "S"),
         status="planned",
@@ -615,7 +601,7 @@ def update(db: Session, shipment: Shipment, changes: dict[str, Any], actor: Acto
         ("owner", User, "person"),
     ):
         if f"{key}_id" in changes:
-            row = linked(db, model, changes.pop(f"{key}_id"), what)
+            row = checks.linked(db, model, changes.pop(f"{key}_id"), what)
             if row is not getattr(shipment, key):
                 setattr(shipment, key, row)
                 name = getattr(row, "company", None) or getattr(row, "name", None)
@@ -624,6 +610,7 @@ def update(db: Session, shipment: Shipment, changes: dict[str, Any], actor: Acto
 
     if "container_no" in changes:
         changes["container_no"] = normalise_containers(changes["container_no"])
+    changes = checks.fit(Shipment, changes)
     if "exception" in changes:
         text = changes.pop("exception")
         if text != shipment.exception:
@@ -888,7 +875,7 @@ def update_slot(db: Session, shipment: Shipment, slot: DocumentSlot, changes: di
                 slot.file, slot.file_id, slot.status, slot.issues = None, None, "missing", []
                 record(db, "shipment", shipment.id, "document", f"{label}: file removed", actor)
         elif changes["file_id"] != slot.file_id:
-            file = linked(db, File, changes["file_id"], "file")
+            file = checks.linked(db, File, changes["file_id"], "file")
             if file.shipment_id not in (None, shipment.id):
                 raise HTTPException(409, "That file belongs to another shipment")
             attach_file(db, shipment, file, doc_type=slot.doc_type, actor=actor)
@@ -1095,12 +1082,15 @@ def find_by_reference(db: Session, text: Optional[str]) -> Optional[Shipment]:
 # --- Emails to the customer --------------------------------------------------------------------------------
 
 
-def _letter(db: Session, shipment: Shipment, paragraphs: Iterable[str]) -> str:
+def letter(db: Session, name: Optional[str], paragraphs: Iterable[str]) -> str:
     company = settings_store.company(db)
-    name = shipment.contact_name or (shipment.customer.contact_name if shipment.customer else None)
     sign_off = [company.signature_name, company.signature_title, company.company_name, company.phone]
-    closing = "\n".join(["Kind regards,", *(x for x in sign_off if x)])
+    closing = "\n".join(["Best regards,", *(x for x in sign_off if x)])
     return "\n\n".join([f"Hello {name}," if name else "Hello,", *paragraphs, closing])
+
+
+def _contact(shipment: Shipment) -> Optional[str]:
+    return shipment.contact_name or (shipment.customer.contact_name if shipment.customer else None)
 
 
 def _about(shipment: Shipment) -> str:
@@ -1125,9 +1115,9 @@ def document_request_email(db: Session, shipment: Shipment) -> tuple[str, str]:
         why = f"It is due to arrive on {day(shipment.eta)}, and we need these before then to avoid delays."
     what = "one document" if len(needed) == 1 else f"{len(needed)} documents"
     subject = f"{'Document' if len(needed) == 1 else 'Documents'} needed for shipment {shipment.ref}"
-    body = _letter(
+    body = letter(
         db,
-        shipment,
+        _contact(shipment),
         [
             f"We are still missing {what} for shipment {_about(shipment)}:",
             "\n".join(lines),
@@ -1163,7 +1153,7 @@ def status_email(db: Session, shipment: Shipment) -> tuple[str, str]:
     if needed:
         parts.append(f"We still need from you: {_and([DOC_LABELS[d] for d in needed])}.")
     parts.append(f"You can follow it here at any time:\n{refs.tracking_url(shipment)}")
-    return f"Update on shipment {shipment.ref}", _letter(db, shipment, parts)
+    return f"Update on shipment {shipment.ref}", letter(db, _contact(shipment), parts)
 
 
 def draft_to_customer(db: Session, shipment: Shipment, kind: str, user: User) -> OutboxItem:
@@ -1233,7 +1223,7 @@ def _row_values(shipment: Shipment) -> dict[str, Any]:
     }
 
 
-def to_row(shipment: Shipment) -> s.ShipmentRow:
+def to_row(db: Session, shipment: Shipment) -> s.ShipmentRow:
     return s.ShipmentRow(**_row_values(shipment))
 
 

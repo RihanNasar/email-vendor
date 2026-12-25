@@ -595,7 +595,9 @@ def import_csv(db: Session, data: bytes, actor: Actor) -> s.ImportResult:
         db.flush()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "Someone added one of these partners just now. Please upload the file again.") from None
+        raise HTTPException(
+            409, "Someone added one of these partners just now. Please upload the file again."
+        ) from None
     for email in created:
         record(db, "partner", known[email].id, "created", f"Added {known[email].company} from a file", actor)
     for email in updated:

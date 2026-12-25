@@ -4,7 +4,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from email import message_from_bytes
 from email.header import decode_header
 from email.message import Message as RawMessage
@@ -357,7 +357,9 @@ _HEADER_BLOCK = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 _FORWARD = re.compile(r"^\s*(?:fwd?|wg|tr|rv|enc)\s*:", re.IGNORECASE)
-_FORWARD_MARK = re.compile(r"^[ \t>]*(?:-{2,}[ \t]*Forwarded message|Begin forwarded message)", re.MULTILINE | re.IGNORECASE)
+_FORWARD_MARK = re.compile(
+    r"^[ \t>]*(?:-{2,}[ \t]*Forwarded message|Begin forwarded message)", re.MULTILINE | re.IGNORECASE
+)
 
 
 def new_text(text: str, subject: str = "") -> str:

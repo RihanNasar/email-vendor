@@ -23,7 +23,7 @@ def _clean_database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     settings_store._secret_cache.clear()
-    for limiter in (security.login_limiter, security.public_limiter, security.public_write_limiter):
+    for limiter in (security.login_limiter, security.login_total_limiter, security.public_limiter, security.public_write_limiter):
         limiter.hits.clear()
     yield
 

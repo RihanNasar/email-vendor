@@ -21,7 +21,16 @@ FREE_MAIL = {
     *("gmx.com", "gmx.de", "gmx.net", "web.de", "mail.com", "mail.ru", "yandex.com", "yandex.ru", "zoho.com"),
     *("zohomail.com", "qq.com", "163.com", "126.com", "sina.com", "foxmail.com", "aliyun.com", "naver.com"),
     *("hanmail.net", "daum.net", "rediffmail.com", "fastmail.com", "hey.com", "tutanota.com", "libero.it"),
-    *("orange.fr", "free.fr", "wanadoo.fr", "t-online.de", "btinternet.com", "comcast.net", "eim.ae", "emirates.net.ae"),
+    *(
+        "orange.fr",
+        "free.fr",
+        "wanadoo.fr",
+        "t-online.de",
+        "btinternet.com",
+        "comcast.net",
+        "eim.ae",
+        "emirates.net.ae",
+    ),
 }
 
 
@@ -67,9 +76,7 @@ def resolve(db: Session, *, email: str, name: Optional[str] = None) -> Optional[
         return found
     domain = company_domain(email)
     if domain:
-        found = db.scalar(
-            select(Customer).where(func.lower(Customer.domain) == domain).order_by(Customer.id).limit(1)
-        )
+        found = db.scalar(select(Customer).where(func.lower(Customer.domain) == domain).order_by(Customer.id).limit(1))
         if found:
             return found
     person = (name or "").strip() or None
@@ -209,6 +216,7 @@ def to_out(db: Session, customer: Customer) -> s.CustomerOut:
     recent_shipments = db.scalars(
         select(Shipment)
         .where(Shipment.customer_id == customer.id)
+        .options(*shipments.LOAD)
         .order_by(Shipment.created_at.desc(), Shipment.id.desc())
         .limit(10)
     ).all()
