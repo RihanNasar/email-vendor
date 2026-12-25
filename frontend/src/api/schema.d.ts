@@ -3261,6 +3261,8 @@ export interface components {
             company: components["schemas"]["PublicCompany"];
             /** Partner Company */
             partner_company: string;
+            /** Clears Customs */
+            clears_customs: boolean;
             /** Currency */
             currency: string;
             scorecard: components["schemas"]["Scorecard"];

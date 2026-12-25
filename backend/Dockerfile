@@ -14,7 +14,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD python -c "import os,urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", 8000)}/api/v1/health', timeout=4)"
 
-# One process is enough for a team: requests run in a thread pool, mail and agents in their own thread.
-# More replicas are safe, a database lease lets only one of them send mail and run agents.
+# Two processes answer requests, WEB_CONCURRENCY sets another number: about one per CPU core. More processes and
+# more replicas are safe, a database lease lets only one of them send mail and run agents.
 # FORWARDED_ALLOW_IPS says which proxies may tell us the visitor's address; the platform's proxy sits in front.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\""]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\""]

@@ -1,6 +1,7 @@
 # FortunePro
 
-A work desk for freight forwarders, and for the vendors and dealers they buy from. It reads the shared mailbox and
+A work desk for freight forwarders, and for the vendors and dealers they buy from. One installation serves many client
+companies, each with its own data, team, mailbox and agents. It reads the shared mailbox and
 turns it into work that moves: requests become quotes, vendors get asked for rates, a won quote becomes a shipment, and
 vendor bills are checked against the price that was agreed.
 
@@ -15,8 +16,13 @@ vendor bills are checked against the price that was agreed.
 - **Shipments**: milestones, document checklist, and a free-time clock that warns before demurrage starts.
 - **Invoices**: every vendor bill is compared line by line with the agreed rate.
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
-- **Agents**: eight of them, each set to off, ask me first, or automatic. Prices, rate requests and money disputes always
-  wait for a person. Every mail has an undo window.
+- **Agents**: ten of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
+  them, one compares the offers and prices the quote, others chase rates, documents and answers. Prices, rate requests
+  and money disputes always wait for a person. Every mail has an undo window.
+- **Ask**: questions about quotes, vendors and shipments, answered from your own records, with a button for the next step.
+- **Clients**: whoever runs the installation adds companies, sets an AI budget for each, sees how much they use it, and
+  can pause them. Looking into a client is view only and is written in the client's history.
+- **Roles**: owner, admin, all-rounder, sales, operations, accounts and view only. The desk shows each what is theirs to do.
 
 Values read by AI show a dashed box until a person confirms them. Without an AI key everything still works; rules take
 over the sorting and reading.
@@ -38,7 +44,8 @@ pnpm install
 pnpm dev                        # http://localhost:5173
 ```
 
-The demo login is `demo@fortunepro.example` / `demo-password`. Without the seed, the app asks you to create the first
+The demo login is `demo@fortunepro.example` / `demo-password`. `sales@`, `ops@`, `accounts@` and `viewer@` at the same
+address show the other roles, and `owner@harbourline.example` is a second client. All have the same password. Without the seed, the app asks you to create the first
 account.
 
 ## Put it online
@@ -52,10 +59,11 @@ The backend is one container (`backend/Dockerfile`), the frontend is static file
 | `CORS_ORIGINS` | Only if people open the app from other addresses too. Comma separated. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Creates the first owner. Without them, whoever opens a new install first can claim it. |
 | `OPENAI_API_KEY` | Turns AI on. `AI_MODEL` picks the model. |
+| `WEB_CONCURRENCY` | Processes that answer requests, 2 by default. About one per CPU core. |
 | `MAIL_TRANSPORT` | `smtp` sends for real (the default). `console` only pretends. |
 | `VITE_API_BASE_URL` | When building the frontend: the backend's address. Defaults to `frontend/.env.production`. |
 
-Every setting is listed in `backend/.env.example`. The mailbox is connected in the app under Settings.
+The first owner also runs the platform, and finds **Clients** in the menu. Every setting is listed in `backend/.env.example`. The mailbox is connected in the app under Settings.
 
 ### Coming from version 1
 

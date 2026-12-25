@@ -1327,6 +1327,7 @@ class PublicHub(BaseModel):
 
     company: PublicCompany
     partner_company: str
+    clears_customs: bool  # only a customs broker may confirm that step
     currency: Currency
     scorecard: Scorecard
     requests: list[PublicHubRequest]

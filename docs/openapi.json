@@ -11108,6 +11108,10 @@
       "type": "string",
       "title": "Partner Company"
      },
+     "clears_customs": {
+      "type": "boolean",
+      "title": "Clears Customs"
+     },
      "currency": {
       "type": "string",
       "pattern": "^[A-Z]{3}$",
@@ -11166,6 +11170,7 @@
     "required": [
      "company",
      "partner_company",
+     "clears_customs",
      "currency",
      "scorecard",
      "requests",

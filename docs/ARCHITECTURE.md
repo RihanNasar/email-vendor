@@ -3,12 +3,13 @@
 FortunePro turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
 rates, a won quote becomes a shipment, and vendor bills are checked against what was agreed.
 
-One FastAPI process serves the API and runs a background worker thread. React talks to it over JSON.
+FastAPI serves the API from a few processes. One of them, whoever holds a lease in the database, also runs the background
+worker. React talks to it over JSON.
 Vendors and customers use signed links under `/p/...` and never need an account.
 
 ```
 backend/app
-  core/        config, database, login and signed links, migrations, leases
+  core/        config, database, tenancy, roles, login and signed links, migrations, leases
   domain/      models.py (all tables), schemas.py (the API contract), outbox, events, settings, refs
   services/    business rules for quotes, partners, customers, shipments, invoices, files, insights
   mail/        parser, transport (IMAP/SMTP), sync (inbound), intake (what a mail means), sender (outbound)
@@ -18,12 +19,31 @@ backend/app
   worker.py    the loop: sync mail, send the outbox, run agents
 ```
 
+## Many companies, many roles
+
+A client company is a `Workspace`. A `User` is a login, and a `Membership` gives it a role in a workspace, so one person
+can work for several companies.
+
+- Tables that belong to a client extend `Owned` and have a `workspace_id`. `core/tenancy.py` adds "only this workspace" to
+  every ORM query and stamps every row. A query that does not know its workspace raises `NoWorkspace`; it never
+  answers with everyone's data. Raw SQL skips this, so do not use it on client data.
+- A request gets its workspace from the login token, a public link from its token, the worker from `tenancy.scope(id)`.
+  `tenancy.everywhere(db)` is the exception, for finding whose link was opened and for counting on the Clients page.
+- `core/roles.py` says what each role may change. Everyone in a company can read everything in it, margins included.
+- `api/platform.py` is for whoever runs the installation (`User.platform_admin`). A visit to a client uses a token with
+  the `support` claim: two hours, view only even for someone who has a role there, and written in the client's history.
+- The worker gives each company its own turn, so a mailbox that hangs or fails holds nobody else up. When a company's
+  AI budget is used up, rules take over until the next month.
+
+`tests/test_journey.py` runs one job from the first email to a disputed invoice, for two companies at once.
+
 ## Rules that keep it safe
 
 1. **Every email goes through `domain/outbox.queue()`.** Nothing else touches SMTP. It decides whether a
    message waits for a person or gets an undo window.
 2. **Agents have a ceiling.** `automation/registry.py` lists the modes each may be given. Prices, rate
-   requests and money disputes always wait for a person.
+   requests and money disputes always wait for a person. The assistant has no way to act: it can suggest one of the
+   actions in `services/actions.py`, which runs when a person presses the button, with that person's rights.
 3. **AI output is a claim, not a fact.** Values read by AI carry `field_meta` (source, evidence, confidence,
    `verified=False`) until a person confirms them. An offer read from email has `needs_review=True`, and a
    quote built on it cannot be sent.

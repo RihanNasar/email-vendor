@@ -81,8 +81,10 @@ def test_only_a_broker_clears_customs(anon, db, world):
     who, _, row, _ = world
     cleared = {"shipment_id": row.id, "code": "customs_cleared"}
     assert anon.post(hub(who, "/milestone"), json=cleared).status_code == 403
+    assert anon.get(hub(who)).json()["clears_customs"] is False
     who.kind = "customs_broker"
     db.commit()
+    assert anon.get(hub(who)).json()["clears_customs"] is True
     assert anon.post(hub(who, "/milestone"), json=cleared).status_code == 200
     assert anon.post(hub(who, "/milestone"), json={**cleared, "code": "nonsense"}).status_code == 404
 

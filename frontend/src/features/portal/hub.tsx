@@ -70,7 +70,7 @@ function Page({ token, hub }: { token: string; hub: Hub }) {
           )}
           <Section title="Your jobs" count={jobs.length}>
             {jobs.length
-              ? <div className="space-y-3">{jobs.map((j, i) => <JobCard lead={i === 0 && !open.length} key={j.shipment_id} token={token} job={j} onHub={onHub} onInvoice={() => setInvoicing({ job: j.shipment_id })} />)}</div>
+              ? <div className="space-y-3">{jobs.map((j, i) => <JobCard lead={i === 0 && !open.length} key={j.shipment_id} token={token} job={j} broker={hub.clears_customs} onHub={onHub} onInvoice={() => setInvoicing({ job: j.shipment_id })} />)}</div>
               : <Quiet>No jobs under way. When a price of yours is chosen, the job appears here.</Quiet>}
           </Section>
           {waiting.length > 0 && (

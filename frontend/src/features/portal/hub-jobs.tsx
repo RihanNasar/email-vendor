@@ -12,16 +12,16 @@ type Job = S["PublicHubJob"];
 type Step = Job["milestones"][number];
 type DocType = S["DocumentSlotOut"]["doc_type"];
 
-interface Props { token: string; job: Job; onHub: (hub: S["PublicHub"]) => void; onInvoice: () => void; lead: boolean }
+interface Props { token: string; job: Job; onHub: (hub: S["PublicHub"]) => void; onInvoice: () => void; lead: boolean; broker: boolean }
 
-export function JobCard({ token, job, onHub, onInvoice, lead }: Props) {
+export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
   const [step, setStep] = useState<Step | null>(null);
   const [sending, setSending] = useState(false);
   const [proof, setProof] = useState(false);
   const last = job.milestones.reduce((max, m, i) => (m.done_at ? i : max), -1);
   const next = job.milestones[last + 1];
-  // Only a customs broker may confirm clearance, and the page does not know who that is. So the step after it is offered as well.
-  const after = next?.code === "customs_cleared" ? job.milestones[last + 2] : undefined;
+  // Only a customs broker may confirm clearance. For others the step after it is the next one they can report.
+  const report = next?.code === "customs_cleared" && !broker ? job.milestones[last + 2] : next;
   const delivering = job.milestones.some((m) => m.done_at && (m.code === "out_for_delivery" || m.code === "delivered"));
   const upload = useAction<{ file: File; doc_type: DocType }, S["PublicHub"]>({
     run: (u) => call(client.POST("/api/v1/public/hub/{token}/files", { params: { path: { token } }, ...form({ file: u.file, doc_type: u.doc_type, shipment_id: job.shipment_id }) })),
@@ -49,8 +49,7 @@ export function JobCard({ token, job, onHub, onInvoice, lead }: Props) {
         )}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-line p-3">
-        {next && <Button size="lg" variant={lead && !after ? "primary" : "secondary"} className={after ? "max-sm:flex-1" : "max-sm:basis-full"} icon={<Check className="size-4" />} onClick={() => setStep(next)}>Mark {next.label.toLowerCase()}</Button>}
-        {after && <Button size="lg" className="max-sm:flex-1" icon={<Check className="size-4" />} onClick={() => setStep(after)}>Mark {after.label.toLowerCase()}</Button>}
+        {report && <Button size="lg" variant={lead ? "primary" : "secondary"} className="max-sm:basis-full" icon={<Check className="size-4" />} onClick={() => setStep(report)}>Mark {report.label.toLowerCase()}</Button>}
         {delivering
           ? <UploadButton icon={<Camera className="size-4" aria-hidden />} busy={upload.isPending} onFile={(file) => upload.mutate({ file, doc_type: "proof_of_delivery" })}>{proof ? "Send another proof" : "Proof of delivery"}</UploadButton>
           : <Button size="lg" variant="ghost" className="max-sm:flex-1 max-sm:px-2" icon={<FileUp className="size-4" />} onClick={() => setSending(true)}>Send a document</Button>}

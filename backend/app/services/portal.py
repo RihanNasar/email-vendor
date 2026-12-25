@@ -108,6 +108,7 @@ def hub(db: Session, partner: Partner) -> s.PublicHub:
     return s.PublicHub(
         company=links.public_company(db),
         partner_company=partner.company,
+        clears_customs=partner.kind == "customs_broker",
         currency=partner.currency,
         scorecard=partners.scorecards(db, [partner.id])[partner.id],
         requests=[_request(r) for r in requests],
