@@ -401,3 +401,19 @@ def test_scans_are_shown_to_the_model(db, ai):
     assert parts[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
     assert file.doc_type == "bill_of_lading" and file.extracted == {"bl_no": "MAEU12345678"}
     assert file.text == "BILL OF LADING MAEU12345678"
+
+
+def test_a_client_over_its_ai_budget_goes_on_without_ai(db, ai):
+    from app.ai import client
+
+    workspace = db.get(m.Workspace, 1)
+    assert not client.over_budget(db)
+    db.add(m.AICall(operation="triage", model="gpt-4o", cost_usd=2.5, ok=True))
+    workspace.ai_budget_usd = 3
+    db.flush()
+    assert not client.over_budget(db)
+    workspace.ai_budget_usd = 2
+    db.flush()
+    assert client.over_budget(db)
+    assert client.complete_text(db, operation="draft", system="s", user="u") is None
+    assert db.query(m.AICall).count() == 1

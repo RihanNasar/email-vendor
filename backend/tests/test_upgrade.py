@@ -160,7 +160,7 @@ def test_fresh_database(make_db):
     got = _run(make_db(None), ADMIN_EMAIL="Boss@Example.com", ADMIN_PASSWORD="a long password")
     assert got["drift"] == []  # the migration builds exactly what the models describe
     assert got["counts"] == [0] * 7
-    assert got["user"] == ["boss@example.com", "owner", False]
+    assert got["user"] == ["boss@example.com", "owner", True, False]
 
 
 def test_v1_data_comes_across_once_and_stays_untouched(make_db):
@@ -172,7 +172,7 @@ def test_v1_data_comes_across_once_and_stays_untouched(make_db):
     assert got["drift"] == []
     # 4 mails + 2 replies; the running twice in CHECK must not double anything.
     assert got["counts"] == [2, 3, 6, 2, 1, 1, 1]
-    assert got["user"] == ["fortunepro", "owner", True]
+    assert got["user"] == ["fortunepro", "owner", True, True]
     assert got["mailbox"][0] == "ops@fortunepro.example"
     assert got["company"] == "Fortune Freight"
     assert "mailbox-secret" not in got["stored"]
@@ -185,7 +185,7 @@ def test_v1_login_with_its_own_password_is_not_forced_to_change(make_db):
     from app.core.security import hash_password
 
     got = _run(make_db([*ROWS, _config_rows(hash_password("their own password"))]))
-    assert got["user"] == ["fortunepro", "owner", False]
+    assert got["user"] == ["fortunepro", "owner", True, False]
 
 
 def test_empty_v1_database(make_db):

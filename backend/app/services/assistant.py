@@ -331,6 +331,8 @@ def ask(db: Session, question: str) -> s.AskOut:
     question = question.replace("\x00", "").strip()
     if not ai.enabled():
         return _from_search(db, question, "Written answers need an AI key, which an owner can add to the server.")
+    if ai.over_budget(db):
+        return _from_search(db, question, "This month's AI budget is used up, so here is a plain search.")
     desk = Desk(db)
     answer = _converse(db, desk, question)
     if not answer:
