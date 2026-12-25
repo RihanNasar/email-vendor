@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { FileText, Plus } from "lucide-react";
 import { keys, useCanEdit, useMe } from "@/api/hooks";
 import type { S } from "@/api/client";
-import { plural } from "@/lib/format";
 import { QUOTE_STAGE } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button, Empty, ErrorState, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows } from "@/ui";
@@ -58,6 +57,7 @@ export function Quotes() {
     .filter((r) => !kind || r.kind === kind)
     .filter((r) => !who || (who === "none" ? !r.owner : who === "act" ? nextStep(r).kind === "act" : r.owner?.id === me?.user.id));
   const count = (s: StageFilter) => rows.filter((r) => inStage(r, s)).length;
+  const waitingOn = (who: "act" | "wait") => rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === who).length;
   const shown = rows.filter((r) => board || inStage(r, stage)).sort(COMPARE[sort] ?? COMPARE.due);
   const filtered = Boolean(q || kind || who || customerId || stage !== "active");
   const clear = () => { setText(""); set({ q: null, kind: null, who: null, customer: null, stage: null }); };
@@ -73,18 +73,18 @@ export function Quotes() {
     <>
       <PageHeader
         title="Quotes"
-        meta={quotes.data ? <span>{plural(rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === "act").length, "quote needs", "quotes need")} something from you, {plural(rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === "wait").length, "is", "are")} waiting for someone else</span> : <span>Loading</span>}
+        meta={quotes.data ? <span>{waitingOn("act")} for you to do, {waitingOn("wait")} waiting for others</span> : <span>Loading</span>}
         actions={
           <>
             <span className="hidden md:block">
               <Segmented label="View" value={board ? "board" : "list"} onChange={(v) => set({ view: v === "board" ? "board" : null })} options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }]} />
             </span>
-            {canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>New quote</Button>}
+            {canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>New<span className="-ml-1 hidden sm:inline">quote</span></Button>}
           </>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={text} onChange={setText} placeholder="Search ref, customer, place or goods" className="w-full md:w-72" />
+          <SearchBox value={text} onChange={setText} placeholder="Search ref, customer, place or goods" className="w-full md:w-80" />
           <div className="grid w-full grid-cols-3 gap-2 md:flex md:w-auto">
             <Select aria-label="Whose quotes" value={who} onChange={(e) => set({ who: e.target.value || null })} className="md:w-36">
               <option value="">Everyone</option><option value="act">Needs us</option><option value="mine">Mine</option><option value="none">No owner</option>
@@ -93,7 +93,7 @@ export function Quotes() {
               <option value="">All kinds</option><option value="freight">Freight</option><option value="customs">Customs</option><option value="supply">Goods</option>
             </Select>
             <Select aria-label="Sort by" value={sort} onChange={(e) => set({ sort: e.target.value === "due" ? null : e.target.value })} className="md:w-40">
-              <option value="due">Deadline first</option><option value="newest">Newest first</option><option value="value">Highest value</option>
+              <option value="due">By deadline</option><option value="newest">Newest</option><option value="value">By value</option>
             </Select>
           </div>
           {customerId && <Button size="sm" onClick={() => set({ customer: null })}>{customerName ? `Only ${customerName}` : "One customer"}: show all</Button>}

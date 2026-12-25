@@ -196,6 +196,7 @@ def test_invoices_and_vendor_papers(db):
     assert money[1].amount == 250.0
     vendor = desk(db, "decide")
     assert [i.title for i in vendor] == ["Gulf Line: insurance expired 1 day ago"]
+    assert vendor[0].detail == f"Insurance expired {shipments.day(days(-1))}"  # "19 Dec", not "19 dec"
 
 
 def test_order_and_cap(db):
@@ -215,6 +216,43 @@ def test_handled_shows_agents_from_the_last_day(client, db):
     record(db, "workspace", 0, "queued", "Long ago", Actor.agent("rate_chaser")).created_at = at(-2)
     db.commit()
     assert [e["text"] for e in client.get("/api/v1/desk").json()["handled"]] == ["Reminded Gulf Line"]
+
+
+def test_a_suspicious_email_is_never_an_ordinary_reply(db):
+    real = ops.partner(db, "Gulf Line")
+    q = ops.quote(db, stage="new")
+    thread(db, subject="Late", reply_due_at=utcnow() - timedelta(days=9))
+    fake = {"contact_name": "Farah Siddiqui", "contact_email": "accounts@gulf1ine.example", "partner_id": real.id}
+    warnings = [
+        {"kind": "lookalike_domain", "message": "gulf1ine.example looks like gulfline.example"},
+        {"kind": "bank_change", "message": "Asks to change bank details"},
+    ]
+    late = thread(db, **fake, warnings=warnings, category="rate_reply", quote_id=q.id)
+    thread(db, **fake, warnings=warnings, state="spam")
+    items = desk(db)
+    first = items[0]
+    assert first.title == "Check a suspicious email from accounts@gulf1ine.example"
+    assert (first.detail, first.action, first.href) == (warnings[0]["message"], "Check", f"/inbox/{late.id}")
+    assert "Farah" not in first.model_dump_json() and "Gulf Line" not in first.model_dump_json()
+    assert [i.action for i in items] == ["Check", "Reply", "Ask the customer"]
+    assert "reply was due" not in items[2].detail
+
+    # It does not have to be late, or need a reply, to be dangerous.
+    late.needs_reply, late.reply_due_at = False, None
+    db.commit()
+    assert (desk(db)[0].action, desk(db)[0].due_at) == ("Check", None)
+
+
+def test_one_draft_is_handled_once(client, db):
+    chaser = Actor.agent("rate_chaser")
+    for outbox_id in (7, 8):
+        for kind in ("thread", "quote", "shipment"):
+            record(db, kind, 1, "drafted", f"Drafted: mail {outbox_id}", chaser, outbox_id=outbox_id)
+    record(db, "thread", 1, "sorted", "Sorted a mail", chaser)
+    record(db, "thread", 2, "sorted", "Sorted a mail", chaser)
+    db.commit()
+    handled = [e["text"] for e in client.get("/api/v1/desk").json()["handled"]]
+    assert handled == ["Sorted a mail", "Sorted a mail", "Drafted: mail 8", "Drafted: mail 7"]
 
 
 # --- Report ----------------------------------------------------------------------------------------

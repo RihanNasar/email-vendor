@@ -7,30 +7,31 @@ type Navigator = Pick<React.ContextType<typeof UNSAFE_NavigationContext>["naviga
 /**
  * Holds every way off the page until `ask` lets it go: links, shortcuts, the back button and closing the tab.
  * React Router's own blocker needs its data router, which this app does not use.
+ *
+ * Going back cannot be cancelled, so a second history entry for this same page sits on top while there is
+ * something to lose. Back lands on the first one, the page stays as it is, and there is time to ask.
  */
 function hold(navigator: Navigator, ask: (go: () => void) => void): () => void {
   const { push, replace } = navigator;
-  const here = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-  let returning = false;
-  navigator.push = (...args) => ask(() => push(...args));
+  const cover = () => {
+    const state = window.history.state as { idx?: number; held?: boolean } | null;
+    if (!state?.held) window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1, held: true }, "");
+  };
+  cover();
+  // Replacing takes the extra entry away again.
+  navigator.push = (...args) => ask(() => replace(...args));
   navigator.replace = (...args) => ask(() => replace(...args));
-  const onPop = (e: PopStateEvent) => {
-    const delta = ((e.state as { idx?: number } | null)?.idx ?? 0) - here;
-    if (returning || delta) e.stopImmediatePropagation();
-    if (returning) returning = false;
-    else if (delta) {
-      returning = true;
-      window.history.go(-delta);
-      ask(() => window.history.go(delta));
-    }
+  const onPop = () => {
+    cover();
+    ask(() => window.history.go(-2));
   };
   const onClose = (e: BeforeUnloadEvent) => e.preventDefault();
-  window.addEventListener("popstate", onPop, true);
+  window.addEventListener("popstate", onPop);
   window.addEventListener("beforeunload", onClose);
   return () => {
     navigator.push = push;
     navigator.replace = replace;
-    window.removeEventListener("popstate", onPop, true);
+    window.removeEventListener("popstate", onPop);
     window.removeEventListener("beforeunload", onClose);
   };
 }

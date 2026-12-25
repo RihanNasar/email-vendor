@@ -63,14 +63,18 @@ export function Inbox() {
   const change = (ids: number[], values: Patch, said?: string, leave = false) => {
     const open = id != null && ids.includes(id);
     // Worked out before the rows move.
-    const after = leave && open ? (rows.slice(place + 1).find((r) => !ids.includes(r.id)) ?? rows.slice(0, Math.max(place, 0)).findLast((r) => !ids.includes(r.id)) ?? null) : null;
-    const was = data && open ? { state: data.state, snoozed_until: data.snoozed_until } : { state: "open" as const };
+    const after = leave && open ? (rows.slice(place + 1).find((r) => !ids.includes(r.id)) ?? rows.slice(0, Math.max(place, 0)).filter((r) => !ids.includes(r.id)).at(-1) ?? null) : null;
+    const before = [...rows, ...(data ? [data] : [])].filter((r, i, every) => ids.includes(r.id) && every.findIndex((x) => x.id === r.id) === i);
     patch.mutate({ ids, patch: values });
     if (leave && open) go(after?.id ?? null);
-    if (said)
-      toast(ids.length > 1 ? `${said}: ${ids.length} conversations` : said, values.state || values.snoozed_until ? {
-        action: { label: "Undo", onClick: () => { patch.mutate({ ids, patch: was.state === "snoozed" && was.snoozed_until ? { snoozed_until: was.snoozed_until } : { state: was.state } }); if (leave && open) go(id); } },
-      } : undefined);
+    if (!said) return;
+    const undo = () => {
+      for (const state of new Set(before.map((r) => r.state)))
+        if (state !== "snoozed") patch.mutate({ ids: before.filter((r) => r.state === state).map((r) => r.id), patch: { state } });
+      for (const r of before) if (r.state === "snoozed" && r.snoozed_until) patch.mutate({ ids: [r.id], patch: { snoozed_until: r.snoozed_until } });
+      if (leave && open) go(id);
+    };
+    toast(ids.length > 1 ? `${said}: ${ids.length} conversations` : said, values.state || values.snoozed_until ? { action: { label: "Undo", onClick: undo } } : undefined);
   };
   const changeOpen = (values: Patch, said?: string, leave?: boolean) => { if (id) change([id], values, said, leave); };
   const changePicked = (values: Patch, said?: string) => { change([...picked], values, said, Boolean(values.state || values.snoozed_until)); setPicked(new Set()); };
@@ -106,15 +110,22 @@ export function Inbox() {
     setEvidence((e) => ({ text, thread: t.id, n: (e?.n ?? 0) + 1 }));
   };
 
-  const act = (run: () => void) => (id && data && canEdit ? run : undefined);
+  const ready = Boolean(id && data && canEdit);
+  const done = () => {
+    if (picked.size) changePicked({ state: "done" }, "Marked done");
+    else if (data && data.state !== "done") changeOpen({ state: "done" }, "Marked done", true);
+  };
   useShortcuts({
-    j: () => step(1), k: () => step(-1),
-    r: act(() => composer.current?.reply()), c: act(() => composer.current?.note()),
-    e: act(() => { if (picked.size) changePicked({ state: "done" }, "Marked done"); else if (data!.state !== "done") changeOpen({ state: "done" }, "Marked done", true); }) ?? (picked.size && canEdit ? () => changePicked({ state: "done" }, "Marked done") : undefined),
-    h: act(() => { if (["open", "waiting"].includes(data!.state)) setPop("snooze"); }), a: act(() => setPop("assign")),
-    q: id && data ? quote : undefined,
+    j: () => step(1),
+    k: () => step(-1),
+    r: () => composer.current?.reply(),
+    c: () => composer.current?.note(),
+    e: canEdit && (picked.size || data) ? done : undefined,
+    h: ready && (data?.state === "open" || data?.state === "waiting") ? () => setPop("snooze") : undefined,
+    a: ready ? () => setPop("assign") : undefined,
+    q: data ? quote : undefined,
     x: id && canEdit ? () => pick(id, false) : undefined,
-    Escape: picked.size ? () => setPicked(new Set()) : id && !panel.wide ? () => go(null) : undefined,
+    Escape: picked.size ? () => setPicked(new Set()) : undefined,
   });
 
   // Other screens can link to a new mail: /inbox?compose=name@company.com

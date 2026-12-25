@@ -7,7 +7,7 @@ import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useAction, useCanEdit } from "@/api/hooks";
 import { fmtDate, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
-import { Button, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
+import { Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
 import { VendorOffers } from "./offers";
 import { Scorecard } from "./scorecard";
 import { VendorForm } from "./vendor-form";
@@ -77,7 +77,7 @@ function Header({ vendor: v }: { vendor: Vendor }) {
           {v.open_requests > 0 && <span>{plural(v.open_requests, "open request")}</span>}
           {!v.active && <Tag tone="over">Inactive</Tag>}
         </>}
-        actions={canEdit && <>
+        actions={<>{v.phone && <a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className={buttonClass("secondary", "md", "lg:hidden")}><Phone className="size-4" aria-hidden />Call</a>}{canEdit && <>
           {!v.active && <Button loading={patch.isPending} onClick={() => patch.mutate({ active: true })}>Activate</Button>}
           <Button icon={<Pencil className="size-4" />} onClick={() => setOpen("edit")}>Edit</Button>
           <Menu trigger={<IconButton label="More actions" variant="secondary"><MoreHorizontal /></IconButton>}>
@@ -86,7 +86,7 @@ function Header({ vendor: v }: { vendor: Vendor }) {
             <MenuSeparator />
             <MenuItem icon={<Trash2 />} danger onSelect={() => setOpen("delete")}>Delete</MenuItem>
           </Menu>
-        </>} />
+        </>}</>} />
       {open === "edit" && <VendorForm vendor={v} onClose={() => setOpen(null)} />}
       <Confirm open={open === "delete"} onOpenChange={(o) => !o && setOpen(null)} title={`Delete ${v.company}?`} action="Delete vendor" pending={remove.isPending} onConfirm={() => remove.mutate()}>
         This cannot be undone. If there are requests, offers, shipments or invoices with them, we keep the record and only deactivate it.

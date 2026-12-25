@@ -70,6 +70,8 @@ describe("comparing offers", () => {
   it("does not merge origin and destination handling", () => {
     expect(chargeKey("Origin THC")).not.toBe(chargeKey("Destination THC"));
     expect(chargeKey("Origin THC")).toBe(chargeKey("OTHC"));
+    expect(chargeKey("Seefracht / Ocean freight")).toBe(chargeKey("Sea freight"));
+    expect(chargeKey("D/O fee")).toBe("delivery order");
   });
   it("places an offer on the lane's past range", () => {
     const lane = { sample: 6, low: 1000, median: 1500, high: 2000 };

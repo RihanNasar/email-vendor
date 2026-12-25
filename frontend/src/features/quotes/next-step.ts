@@ -43,7 +43,7 @@ export function nextStep(quote: Known, now = Date.now()): NextStep {
     return { kind: "wait", section: "outcome", text: quote.sent_at ? `Sent ${fmtAgo(quote.sent_at, now)}, waiting for the customer` : "Waiting for the customer", action: "Record their answer" };
   }
 
-  const review = quote.offers?.filter((o) => o.needs_review).length ?? 0;
+  const review = quote.offers?.filter((o) => o.needs_review).length ?? quote.offers_to_check;
   if (review) return { kind: "act", section: "offers", text: `Check ${plural(review, "offer")} read from email`, action: review === 1 ? "Check the offer" : "Check the offers" };
   if (quote.sell_total != null) return { kind: "act", section: "price", text: `Priced at ${fmtMoney(quote.sell_total, quote.sell_currency)}, not sent yet`, action: "Send to customer" };
 

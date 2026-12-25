@@ -6,7 +6,7 @@ const now = new Date("2026-06-10T12:00:00Z").getTime();
 const row: S["QuoteRow"] = {
   id: 1, ref: "Q-1", kind: "freight", stage: "new", origin: "Shanghai", destination: "Jeddah", commodity: "Tiles", mode: "sea", customer: null,
   contact_name: null, contact_email: null, owner: null, due_at: null, created_at: "2026-06-10T09:00:00Z", sent_at: null, valid_until: null,
-  sell_currency: "USD", sell_total: null, cost_total: null, missing: [], asked_count: 0, offer_count: 0, best_offer: null,
+  sell_currency: "USD", sell_total: null, cost_total: null, missing: [], asked_count: 0, offer_count: 0, best_offer: null, goods: "Tiles", best_offer_needs_review: false, offers_to_check: 0,
 };
 const step = (patch: Parameters<typeof nextStep>[0] | object) => nextStep({ ...row, ...patch }, now);
 

@@ -134,7 +134,7 @@ const PlateSkeleton = () => (
 function Container({ children }: { children: ReactNode }) {
   return (
     <main className="corrugated relative flex min-h-dvh flex-col overflow-hidden">
-      <LockRod className="left-[7%]" /><LockRod className="left-[19%]" /><LockRod className="right-[19%]" /><LockRod className="right-[7%]" />
+      <LockRod className="left-[7%]" /><LockRod className="left-[19%]" /><LockRod flip className="right-[19%]" /><LockRod flip className="right-[7%]" />
       <header className="relative flex items-start justify-between gap-4 p-5 md:p-8">
         <Logo className="text-[28px] [&>span]:h-9 [&>span]:px-1.5" />
         <Marking />
@@ -159,11 +159,11 @@ function Marking() {
   );
 }
 
-function LockRod({ className }: { className: string }) {
+function LockRod({ className, flip }: { className: string; flip?: boolean }) {
   return (
     <div aria-hidden className={cn("absolute inset-y-0 hidden w-2.5 border-x border-hull-deep bg-hull-ink/[0.09] lg:block", className)}>
       {["top-[12%]", "top-[46%]", "bottom-[10%]"].map((at) => <span key={at} className={cn("absolute -left-2 h-7 w-[26px] rounded-sm border border-hull-deep bg-hull", at)} />)}
-      <span className="absolute left-0 top-[60%] h-2.5 w-24 rounded-r-sm border border-hull-deep bg-hull-ink/15" />
+      <span className={cn("absolute top-[60%] h-2.5 w-24 border border-hull-deep bg-hull-ink/15", flip ? "right-0 rounded-l-sm" : "left-0 rounded-r-sm")} />
     </div>
   );
 }

@@ -56,11 +56,11 @@ export function Vendors() {
         actions={canEdit && <><Button icon={<FileUp className="size-4" />} onClick={() => set({ import: "1" })}>Import</Button><Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add vendor</Button></>}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox className="w-full sm:w-72" value={q} onChange={(v) => set({ q: v })} placeholder="Search vendors" />
-          <Select className="min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Kind" value={kind ?? ""} onChange={(e) => set({ kind: e.target.value })}>
+          <Select className="min-w-0 flex-1 basis-32 sm:w-44 sm:flex-none sm:basis-auto" aria-label="Kind" value={kind ?? ""} onChange={(e) => set({ kind: e.target.value })}>
             <option value="">All kinds</option>
             {Object.entries(PARTNER_KIND).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </Select>
-          <Select className="min-w-0 flex-1 md:hidden" aria-label="Sort by" value={sortParam(sort)} onChange={(e) => set({ sort: e.target.value })}>
+          <Select className="min-w-0 flex-1 basis-32 md:hidden" aria-label="Sort by" value={sortParam(sort)} onChange={(e) => set({ sort: e.target.value })}>
             {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>
           <Segmented label="Active or inactive" value={show} onChange={(v) => set({ show: v === "active" ? null : v })} options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
@@ -104,7 +104,7 @@ function VendorTable({ rows, sort, onSort, canEdit }: { rows: Row[]; sort: Sort;
     <table className="data-table hidden md:table">
       <thead>
         <tr>
-          <SortHeader id="company" {...head} className="pl-12">Company</SortHeader>
+          <SortHeader id="company" {...head} className="!pl-12">Company</SortHeader>
           <SortHeader id="kind" {...head}>Kind</SortHeader>
           <th scope="col" className="hidden xl:table-cell">Lanes</th>
           <SortHeader id="score" descFirst {...head}>Score</SortHeader>

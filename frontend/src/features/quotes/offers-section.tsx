@@ -12,6 +12,7 @@ export function OffersSection({ quote, editable, chosen, onChoose }: { quote: Qu
   const [open, setOpen] = useState<Offer | "new" | null>(null);
   const waiting = quote.rate_requests.filter((r) => ["queued", "sent", "viewed"].includes(r.status)).length;
   const best = quote.offers.find((o) => o.tags.includes("recommended"));
+  const unchecked = quote.offers.filter((o) => o.needs_review).length;
   const props = { quote, editable, chosen, onChoose, onOpen: setOpen };
   return (
     <Panel flush title={<>Offers {quote.offers.length > 0 && <span className="num ml-1 font-sans text-sm font-normal text-muted">{quote.offers.length}{waiting ? `, ${waiting} still to come` : ""}</span>}</>}
@@ -23,7 +24,7 @@ export function OffersSection({ quote, editable, chosen, onChoose }: { quote: Qu
       ) : (
         <>
           <div className="space-y-1 border-b border-line px-4 py-2.5 text-sm text-muted">
-            {best?.tag_reason && <p><strong className="font-semibold text-ink">{best.partner.company} looks best.</strong> {best.tag_reason}</p>}
+            {best?.tag_reason && <p><strong className="font-semibold text-ink">{best.partner.company} looks best.</strong> {best.tag_reason}{unchecked > 0 && ` Not counting ${plural(unchecked, "offer")} nobody has checked yet.`}</p>}
             <p><LaneSummary lane={quote.lane} base={quote.base_currency} /></p>
           </div>
           <div className="hidden md:block"><OfferTable {...props} /></div>

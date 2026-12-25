@@ -41,9 +41,11 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
   const fold = !all && entries.length > 6 ? { from: 1, to: entries.length - 3 } : null;
   const hidden = (entry: Entry, i: number) => fold != null && i >= fold.from && i < fold.to && !("message" in entry && entry.message.id === evidenceIn);
 
-  // Start at the top of the newest message, so it is read from its first line.
+  // Start at the top of the newest message, so it is read from its first line. Short conversations stay at the very top.
   useLayoutEffect(() => {
-    if (pane.current && newest.current) pane.current.scrollTop = newest.current.offsetTop - 12;
+    const box = pane.current;
+    const top = newest.current?.offsetTop ?? 0;
+    if (box && top > box.clientHeight / 2) box.scrollTop = top - 12;
   }, []);
 
   return (

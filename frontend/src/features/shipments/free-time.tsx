@@ -13,6 +13,7 @@ type Shipment = S["ShipmentOut"];
 export const hasFreeTime = (s: Shipment) => s.free_days != null || s.mode == null || s.mode === "sea" || s.mode === "rail";
 
 const MOST_CELLS = 45;
+const DAYS_AHEAD = 5; // how far ahead to show what waiting would cost
 
 /**
  * The clock terminals run on: one cell for each day, filled as it is used up. Past the last free day
@@ -41,19 +42,22 @@ function Forecast({ shipment, freeDays }: { shipment: Shipment; freeDays: number
         {shipment.eta && <> With arrival on {fmtDate(shipment.eta)}, the last free day would be <span className="font-medium">{fmtDate(addDays(shipment.eta, freeDays - 1))}</span>.</>}
         {rate ? ` After that it costs ${fmtMoney(rate, shipment.currency)} a day.` : ""}
       </p>
-      <Cells className="mt-3" days={Array.from({ length: Math.min(freeDays, MOST_CELLS) }, (_, i) => ({ kind: "free", day: shipment.eta ? addDays(shipment.eta, i) : null }))} />
+      <Cells currency={shipment.currency} className="mt-3" days={Array.from({ length: Math.min(freeDays, MOST_CELLS) }, (_, i) => ({ kind: "free", day: shipment.eta ? addDays(shipment.eta, i) : null }))} />
     </div>
   );
 }
 
-interface Cell { kind: "used" | "free" | "soon" | "over"; day: string | null; now?: boolean; last?: boolean }
+interface Cell { kind: "used" | "free" | "soon" | "over" | "ahead"; day: string | null; now?: boolean; last?: boolean; cost?: string }
 
-function buildCells(from: string, last: string, end: string, stopped: boolean, soon: boolean): Cell[] {
-  const count = Math.max(dayGap(from, last), dayGap(from, end)) + 1;
+function buildCells(from: string, last: string, end: string, stopped: boolean, soon: boolean, rate?: number | null): Cell[] {
+  const ahead = rate && soon && !stopped ? DAYS_AHEAD : 0;
+  const count = Math.max(dayGap(from, last), dayGap(from, end)) + 1 + ahead;
   return Array.from({ length: Math.max(0, count) }, (_, i) => {
     const day = addDays(from, i);
-    const kind = dayGap(last, day) > 0 ? "over" : dayGap(end, day) <= 0 ? "used" : soon && !stopped ? "soon" : "free";
-    return { kind, day, now: !stopped && day === end, last: day === last } as Cell;
+    const charged = dayGap(last, day);
+    const cost = rate && charged > 0 ? Math.round(charged * rate).toLocaleString("en-US", { notation: charged * rate >= 10_000 ? "compact" : "standard" }) : undefined;
+    const kind = charged > 0 ? (dayGap(end, day) > 0 ? "ahead" : "over") : dayGap(end, day) <= 0 ? "used" : soon && !stopped ? "soon" : "free";
+    return { kind, day, now: !stopped && day === end, last: day === last, cost } as Cell;
   });
 }
 
@@ -62,7 +66,7 @@ function Clock({ shipment, clock, from, actions, canEdit }: { shipment: Shipment
   const rate = shipment.demurrage_per_day;
   const over = left < 0;
   const end = stopped && shipment.free_time_stopped_on ? shipment.free_time_stopped_on : todayIso();
-  const cells = buildCells(from, last, end, stopped, left <= 3);
+  const cells = buildCells(from, last, end, stopped, left <= 3, rate);
   const headline = over ? `${plural(-left, "day")} over` : stopped ? "Moved in time" : left === 0 ? "Last free day is today" : `${plural(left, "day")} left`;
 
   return (
@@ -86,7 +90,7 @@ function Clock({ shipment, clock, from, actions, canEdit }: { shipment: Shipment
         )}
         {!over && !stopped && rate != null && <p className="num text-sm text-muted">Then {fmtMoney(rate, currency)} a day</p>}
       </div>
-      <Cells days={cells} />
+      <Cells days={cells} currency={currency} />
       {canEdit && (stopped
         ? <Button size="sm" variant="ghost" loading={actions.patch.isPending} onClick={() => actions.patch.mutate({ free_time_stopped_on: null })}>The box has not moved: restart the clock</Button>
         : <MovedButton actions={actions} from={from} urgent={left <= 3} />)}
@@ -99,20 +103,22 @@ const CELL: Record<Cell["kind"], string> = {
   free: "border-edge/60 text-muted",
   soon: "border-flag bg-flag text-flag-ink",
   over: "border-over bg-over text-panel",
+  ahead: "border-over/50 bg-over-soft text-over",
 };
-const CELL_TEXT: Record<Cell["kind"], string> = { used: "used", free: "free", soon: "free, running out", over: "charged" };
+const CELL_TEXT: Record<Cell["kind"], string> = { used: "used", free: "free", soon: "free, running out", over: "charged", ahead: "will be charged" };
 
-function Cells({ days, className }: { days: Cell[]; className?: string }) {
+function Cells({ days, currency, className }: { days: Cell[]; currency: string; className?: string }) {
   const shown = days.slice(0, MOST_CELLS);
   const count = (kind: Cell["kind"]) => days.filter((d) => d.kind === kind).length;
   const label = `${count("used")} free days used, ${count("free") + count("soon")} left, ${count("over")} charged`;
   return (
     <div className={className} role="img" aria-label={label}>
-      <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(30px, 1fr))" }}>
+      <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(42px, 1fr))" }}>
         {shown.map((cell, i) => (
           <Tooltip key={i} content={cell.day ? `${fmtDate(cell.day)}: ${cell.last ? "last free day, " : ""}${CELL_TEXT[cell.kind]}` : undefined}>
-            <span className={cn("num relative grid h-9 place-items-center rounded-sm border text-xs font-medium", CELL[cell.kind], cell.now && "ring-2 ring-ink ring-offset-1 ring-offset-panel")}>
+            <span className={cn("num relative flex h-11 flex-col items-center justify-center rounded-sm border text-sm font-medium leading-tight", CELL[cell.kind], cell.now && "ring-2 ring-ink ring-offset-1 ring-offset-panel")}>
               {cell.day ? toDate(cell.day).getDate() : i + 1}
+              {cell.cost && <span className="text-[11px] font-normal leading-none">{cell.cost}</span>}
               {cell.last && <span className="absolute inset-y-0 -right-[4px] w-[3px] bg-ink" />}
             </span>
           </Tooltip>
@@ -122,6 +128,7 @@ function Cells({ days, className }: { days: Cell[]; className?: string }) {
         {days.length > shown.length && <span className="num">and {days.length - shown.length} more days</span>}
         {days.some((d) => d.now) && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-[1px] ring-2 ring-ink" />Today</span>}
         {days.some((d) => d.last) && <span className="inline-flex items-center gap-1.5"><span className="h-3 w-[3px] bg-ink" />End of free time</span>}
+        {days.some((d) => d.cost) && <span>Total cost in {currency} by the end of each day</span>}
       </div>
     </div>
   );

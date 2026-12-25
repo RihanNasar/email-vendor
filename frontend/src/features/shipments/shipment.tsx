@@ -89,6 +89,7 @@ function Loaded({ shipment: s }: { shipment: Shipment }) {
           <div className="min-w-0 space-y-4 md:space-y-5">
             {clockFirst ? <>{clock}{documents}</> : <>{documents}{clock}</>}
             <MoneyPanel shipment={s} canEdit={canEdit} />
+            <HistoryPanel id={s.id} actions={actions} canEdit={canEdit} />
           </div>
           <div className="min-w-0 space-y-4 md:space-y-5">
             <Details shipment={s} actions={actions} canEdit={canEdit && !cancelled} />
@@ -97,7 +98,6 @@ function Loaded({ shipment: s }: { shipment: Shipment }) {
                 <div className="flex flex-wrap gap-2">{s.files.map((f) => <FileChip key={f.id} file={f} />)}</div>
               </Panel>
             )}
-            <HistoryPanel id={s.id} actions={actions} canEdit={canEdit} />
           </div>
         </div>
       </PageBody>

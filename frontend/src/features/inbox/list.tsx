@@ -70,7 +70,7 @@ export function ThreadList({ list, current, picked, onPick, bulk, onCompose, fil
           <SearchBox value={text} onChange={setText} placeholder="Search mail" className="min-w-0 flex-1" />
           <FilterButton filters={filters} set={set} />
         </div>
-        {bulk ?? <Views filters={filters} set={set} />}
+        {bulk || <Views filters={filters} set={set} />}
       </header>
       <Only filters={filters} set={set} />
       <div ref={pane} onScroll={(e) => places.set(search, e.currentTarget.scrollTop)} className="scroll-thin min-h-0 flex-1 overflow-y-auto" aria-busy={list.isPending}>

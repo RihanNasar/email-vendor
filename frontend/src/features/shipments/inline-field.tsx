@@ -47,7 +47,7 @@ export function InlineField({ label, value, show, type = "text", options, mono, 
 
   return (
     <div className="grid grid-cols-[116px_minmax(0,1fr)] items-start gap-x-2">
-      <span className="py-1.5 text-sm text-muted">{label}</span>
+      <span className="flex min-h-8 items-center text-sm text-muted max-md:min-h-11">{label}</span>
       {editing ? (
         <div className="relative">
           {options
@@ -67,7 +67,7 @@ export function InlineField({ label, value, show, type = "text", options, mono, 
           <Pencil className="size-3.5 shrink-0 text-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
         </button>
       ) : (
-        <span className={cn("min-h-8 break-words py-1.5", type === "long" && "whitespace-pre-wrap", !value && "text-muted")}>{value ? (show ?? value) : "Not set"}</span>
+        <span className={cn("min-h-8 break-words py-1.5 max-md:min-h-11 max-md:py-3", type === "long" && "whitespace-pre-wrap", !value && "text-muted")}>{value ? (show ?? value) : "Not set"}</span>
       )}
     </div>
   );

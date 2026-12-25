@@ -536,3 +536,13 @@ def test_email_routes(client, db):
     for path, kind in (("request-documents", "document_request"), ("send-update", "status_update")):
         out = client.post(f"{API}/{row.id}/{path}").json()
         assert (out["status"], out["kind"], out["shipment"]["ref"]) == ("pending", kind, row.ref)
+
+
+def test_upload_read_by_the_real_reader(client, db):
+    """No AI key here, so this is the rule-based reading."""
+    row = ops.shipment(db, weight_kg=1000.0, container_no="CSQU3054383")
+    text = b"PACKING LIST\nContainer: TCLU1234568\nPackages: 20 pallets\nTotal gross weight: 1500 kg\n"
+    out = client.post(f"{API}/{row.id}/files", files={"file": ("packing list.txt", text, "text/plain")}).json()
+    packing = next(d for d in out["documents"] if d["doc_type"] == "packing_list")
+    assert packing["status"] == "received"
+    assert {i["field"] for i in packing["issues"]} == {"Weight", "Container number"}

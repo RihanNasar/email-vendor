@@ -54,11 +54,13 @@ function SnoozeChoices({ due, pick }: { due?: string | null; pick: (date: Date) 
   const late = (date: Date) => deadline != null && deadline > now && date > deadline;
   const chosen = custom ? new Date(custom) : null;
   const past = chosen != null && chosen <= now;
+  const choices = snoozeChoices(now);
   return (
     <>
+      {deadline && choices.some((c) => late(c.at)) && <p className="mb-1 rounded-sm bg-flag-soft px-2 py-1.5 text-sm text-flag-text">Your reply is due {fmtSnooze(deadline, now)}. {choices.every((c) => late(c.at)) ? "All of these are later than that." : "Marked times are later than that."}</p>}
       <Choices label="Snooze until">
-        {snoozeChoices(now).map((c) => (
-          <Choice key={c.label} onClick={() => pick(c.at)} note={<span className={cn(late(c.at) && "text-flag-text")}>{late(c.at) && "past due, "}{fmtSnooze(c.at, now)}</span>}>{c.label}</Choice>
+        {choices.map((c) => (
+          <Choice key={c.label} onClick={() => pick(c.at)} note={<span className={cn(late(c.at) && "text-flag-text")}>{late(c.at) && <span className="sr-only">After the deadline: </span>}{fmtSnooze(c.at, now)}{late(c.at) && " *"}</span>}>{c.label}</Choice>
         ))}
       </Choices>
       <form className="mt-1.5 border-t border-line px-2 pb-1 pt-2.5" onSubmit={(e) => { e.preventDefault(); if (chosen && !past) pick(chosen); }}>

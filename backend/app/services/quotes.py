@@ -648,7 +648,7 @@ def record_offer(
     else:
         text, verb = f"offered {money(currency, total)}", "offer_received"
     record(db, "quote", quote.id, verb, f"{partner.company} {text}.{check}".rstrip("."), actor, **data)
-    record(db, "partner", partner.id, verb, f"{text.capitalize()} on {quote.ref}", actor, **data)
+    record(db, "partner", partner.id, verb, f"{links.sentence(text)} on {quote.ref}", actor, **data)
     return offer
 
 
@@ -717,7 +717,7 @@ def record_decline(db: Session, rate_request: RateRequest, reason: Optional[str]
     db.refresh(quote, ["offers"])
     took_back = f"took back their offer of {money(offer.currency, offer.total)}" if offer else "declined"
     record(db, "quote", quote.id, "declined", f"{partner.company} {took_back}{because}", actor)
-    record(db, "partner", partner.id, "declined", f"{took_back.capitalize()} on {quote.ref}{because}", actor)
+    record(db, "partner", partner.id, "declined", f"{links.sentence(took_back)} on {quote.ref}{because}", actor)
 
 
 def mark_viewed(db: Session, request: RateRequest) -> None:
@@ -1214,14 +1214,30 @@ def search(
     return s.Page[s.QuoteRow](items=to_rows(db, rows), total=total)
 
 
+def goods(quote: Quote) -> Optional[str]:
+    """What to call the goods in a list. A supply request often has items and no cargo description."""
+    if quote.commodity or not quote.items:
+        return quote.commodity
+    more = len(quote.items) - 1
+    return f"{quote.items[0].get('description')}{f' and {more} more' if more else ''}"
+
+
 def to_brief(quote: Optional[Quote]) -> Optional[s.QuoteBrief]:
-    return s.QuoteBrief.model_validate(quote) if quote else None
+    if quote is None:
+        return None
+    brief = s.QuoteBrief.model_validate(quote)
+    brief.commodity = goods(quote)
+    return brief
 
 
 def _row_values(quote: Quote, company: s.CompanySettings) -> dict[str, Any]:
     direct = ("id", "ref", "kind", "stage", "origin", "destination", "commodity", "mode", "contact_name")
     direct += ("contact_email", "due_at", "created_at", "sent_at", "valid_until", "sell_currency", "sell_total")
-    totals = [settings_store.convert(company, o.total, o.currency, company.base_currency) for o in quote.offers]
+    totals = [
+        (settings_store.convert(company, o.total, o.currency, company.base_currency), o.needs_review)
+        for o in quote.offers
+    ]
+    best = min((t for t in totals if t[0] is not None), default=(None, False))
     return {
         **{f: getattr(quote, f) for f in direct},
         "cost_total": quote.cost_total,
@@ -1230,7 +1246,10 @@ def _row_values(quote: Quote, company: s.CompanySettings) -> dict[str, Any]:
         "missing": missing_fields(quote),
         "asked_count": len(quote.rate_requests),
         "offer_count": len(quote.offers),
-        "best_offer": min((t for t in totals if t is not None), default=None),
+        "best_offer": best[0],
+        "best_offer_needs_review": best[1],
+        "offers_to_check": sum(o.needs_review for o in quote.offers),
+        "goods": goods(quote),
     }
 
 

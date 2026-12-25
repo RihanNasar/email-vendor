@@ -52,7 +52,8 @@ def test_scorecard_by_hand(db):
             ([("delivered", planned, on)], None, on),
             ([("delivered", planned, late)], planned, late),
             ([("arrived", planned, on), ("delivered", None, late)], None, late),
-            ([], planned, on),
+            ([("arrived", None, on), ("delivered", None, late)], planned, late),  # arrival kept the ETA
+            ([("delivered", None, late)], planned, late),  # delivered after the ETA proves nothing
             ([], None, on),  # nothing was promised
         ]
     ):
@@ -75,7 +76,7 @@ def test_scorecard_by_hand(db):
     c = card(db, us)
     assert (c.requests, c.answered, c.response_rate_pct, c.median_response_hours) == (4, 3, 75, 4)
     assert (c.offers, c.wins, c.win_rate_pct, c.price_index) == (2, 1, 50, 1.1)
-    assert (c.shipments, c.on_time_pct) == (6, 75)
+    assert (c.shipments, c.on_time_pct) == (7, 75)
     assert (c.invoices, c.invoice_accuracy_pct) == (3, 50)
     # .35*75 + .25*75 + .20*50 + .20*(100 - 0.1*200)
     assert c.score == round(26.25 + 18.75 + 10 + 16)
@@ -302,3 +303,13 @@ def test_import_understands_vendor_types():
         "misc": None,
     }
     assert {text: partners._kind(text) for text in kinds} == kinds
+
+
+def test_blocked_reason_keeps_month_names(db):
+    from datetime import date
+
+    from app.services import partners
+
+    partner = new_partner(db, "Lapsed")
+    partner.insurance_expires_on = date(2020, 12, 19)
+    assert partners.blocked_reason(partner) == "Insurance expired on 19 Dec 2020"

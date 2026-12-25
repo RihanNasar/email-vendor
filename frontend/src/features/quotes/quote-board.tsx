@@ -2,8 +2,8 @@ import { Link } from "react-router-dom";
 import type { S } from "@/api/client";
 import { fmtMoney } from "@/lib/format";
 import { QUOTE_STAGE } from "@/lib/labels";
-import { Avatar, Deadline, Ref, Route } from "@/ui";
-import { answered, customerOf, MarginText, StepText } from "./quote-list";
+import { Avatar, Deadline, Ref } from "@/ui";
+import { answered, BestOffer, customerOf, MarginText, RowRoute, StepText } from "./quote-list";
 import { nextStep } from "./next-step";
 
 const STAGES: S["QuoteRow"]["stage"][] = ["new", "sourcing", "quoted", "won", "lost"];
@@ -27,12 +27,12 @@ export function QuoteBoard({ rows, base }: { rows: S["QuoteRow"][]; base: string
                       <Link to={`/quotes/${row.id}`} className="block rounded border border-line bg-panel p-3 hover:border-edge">
                         <span className="flex items-center justify-between gap-2"><Ref className="text-xs text-muted">{row.ref}</Ref>{open && <Deadline at={row.due_at} />}</span>
                         <span className="mt-1 block truncate font-medium">{customerOf(row)}</span>
-                        <span className="flex text-sm"><Route from={row.origin} to={row.destination} mode={row.mode} /></span>
+                        <span className="flex text-sm"><RowRoute row={row} /></span>
                         {open && <StepText step={nextStep(row)} className="mt-2 [&>span:last-child]:whitespace-normal [&>span:last-child]:line-clamp-2 [&]:items-start [&>span:first-child:not(:last-child)]:mt-[5px]" />}
                         <span className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 text-sm">
                           <span className="num min-w-0 truncate">
                             {row.sell_total != null ? <><span className="font-medium">{fmtMoney(row.sell_total, row.sell_currency)}</span> <MarginText sell={row.sell_total} cost={row.cost_total} /></>
-                              : <span className="text-muted">{row.best_offer != null ? `Best ${fmtMoney(row.best_offer, base)}` : answered(row)}</span>}
+                              : <span className="text-muted">{row.best_offer != null ? <BestOffer row={row} base={base} /> : answered(row)}</span>}
                           </span>
                           {row.owner && <Avatar name={row.owner.name} size={20} />}
                         </span>

@@ -13,6 +13,9 @@ type Quote = S["QuoteOut"];
 /** The route is already above the list; everything else AI read is shown for checking. */
 const FIELDS = Object.keys(CARGO_FIELD).filter((f) => !["origin", "destination", "cargo_currency", "items"].includes(f));
 
+/** Read as a sentence: "Still missing: weight, ready date". */
+const MISSING: Record<string, string> = { origin: "where from", destination: "where to", ready_on: "ready date" };
+
 function show(quote: Quote, field: string): string | null {
   const value = quote[field as keyof Quote];
   if (value == null || value === "" || value === false) return null;
@@ -37,12 +40,14 @@ export function QuoteSection({ id, onEvidence }: { id: number; onEvidence: (text
 
   const stage = QUOTE_STAGE[quote.stage];
   const ends = (["origin", "destination"] as const).filter((f) => quote[f] && trustOf(quote.field_meta[f]) !== "verified");
-  const fields = [...ends, ...FIELDS].map((f) => ({ f, value: show(quote, f), meta: quote.field_meta[f] })).filter((x) => x.value);
+  const fields = [...ends, ...FIELDS].map((f) => ({ f, value: show(quote, f), meta: quote.field_meta[f] }))
+    // The countries only repeat the route once somebody has checked them.
+    .filter((x) => x.value && !(x.f.endsWith("_country") && trustOf(x.meta) === "verified"));
   const unchecked = fields.filter((x) => trustOf(x.meta) !== "verified").length;
   return (
     <Section title="Quote" aside={<span className="flex items-center gap-2"><Ref to={`/quotes/${quote.id}`}>{quote.ref}</Ref><Tag tone={stage.tone}>{stage.label}</Tag></span>}>
       <p className="mb-3 text-sm font-medium"><Route from={quote.origin} to={quote.destination} mode={quote.mode} /></p>
-      {quote.missing.length > 0 && <p className="mb-3 rounded-sm bg-flag-soft px-2 py-1.5 text-sm text-flag-text">Still missing: {quote.missing.map((f) => (CARGO_FIELD[f] ?? f).toLowerCase()).join(", ")}</p>}
+      {quote.missing.length > 0 && <p className="mb-3 rounded-sm bg-flag-soft px-2 py-1.5 text-sm text-flag-text">Still missing: {quote.missing.map((f) => MISSING[f] ?? (CARGO_FIELD[f] ?? f.replace(/_/g, " ")).replace(/ \(.*/, "").toLowerCase()).join(", ")}</p>}
       <dl className="space-y-1.5 text-sm">
         {fields.map(({ f, value, meta }) => {
           const trust = trustOf(meta);

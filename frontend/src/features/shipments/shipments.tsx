@@ -59,7 +59,7 @@ export function Shipments() {
   return (
     <>
       <PageHeader title="Shipments"
-        actions={canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>New<span className="max-sm:hidden"> shipment</span></Button>}>
+        actions={canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}><span>New<span className="max-sm:hidden"> shipment</span></span></Button>}>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Which shipments" value={view} onChange={(v) => { setLimit(PAGE); set({ view: v === "active" ? null : v }); }}
             options={[{ value: "active", label: "Active" }, { value: "attention", label: "Needs attention", count: attention }, { value: "delivered", label: "Delivered" }, { value: "all", label: "All" }]} />

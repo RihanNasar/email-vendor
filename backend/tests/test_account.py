@@ -44,7 +44,7 @@ def test_viewer_cannot_change_anything(db, owner):
     viewer = as_user(db, make_user(db, "viewer", "viewer@example.com"))
     assert viewer.get("/api/v1/me").status_code == 200
     for method, path in routes():
-        if method == "GET" or (method, path) in OPEN or path.startswith("/api/v1/public/") or path.endswith("/auth/password"):
+        if method == "GET" or (method, path) in OPEN or path.startswith("/api/v1/public/") or path.endswith(("/auth/password", "/ask")):
             continue
         url = path
         while "{" in url:

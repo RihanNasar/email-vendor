@@ -75,7 +75,7 @@ function StatusBox({ slot, notYet }: { slot: Slot; notYet: boolean }) {
     missing: slot.required && !notYet ? "border-solid border-flag" : "border-solid border-edge/40",
   }[slot.status];
   return (
-    <span aria-hidden className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm border-2", style)}>
+    <span aria-hidden className={cn("mt-1.5 grid size-5 shrink-0 place-items-center rounded-sm border-2", style)}>
       {slot.status === "verified" && <Check className="size-3.5" strokeWidth={3} />}
       {slot.status === "rejected" && <X className="size-3.5" strokeWidth={3} />}
     </span>
@@ -94,10 +94,10 @@ function SlotRow({ slot, actions, editable, notYet, dropping, onOver, onLeave, o
     <li className={cn("px-4 py-2.5 transition-colors", dropping && "bg-action-soft")} onDragEnter={onOver} onDragOver={onOver} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }} onDrop={onDrop}>
       <div className="flex items-start gap-3">
         <StatusBox slot={slot} notYet={notYet} />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="min-w-0 basis-40 font-medium">{name}</span>
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="min-w-0 font-medium sm:basis-40">{name}</span>
           <Tag tone={status.tone}>{status.label}</Tag>
-          {slot.file && <FileChip file={slot.file} className="h-8" />}
+          {slot.file && <span className="min-w-0 max-sm:order-last max-sm:basis-full"><FileChip file={slot.file} className="h-8 max-w-full sm:max-w-64" /></span>}
           {editable && (
             <span className="ml-auto flex items-center gap-1.5">
               {slot.status === "received" && (

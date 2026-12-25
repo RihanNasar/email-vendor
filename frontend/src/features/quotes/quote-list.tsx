@@ -3,7 +3,7 @@ import type { S } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { fmtMoney } from "@/lib/format";
 import { QUOTE_KIND, QUOTE_STAGE } from "@/lib/labels";
-import { Avatar, Deadline, Ref, Route, Tag } from "@/ui";
+import { Avatar, Deadline, Ref, Route, Tag, TrustBox } from "@/ui";
 import { fmtRate, marginOf } from "./money";
 import { nextStep, type NextStep } from "./next-step";
 
@@ -26,6 +26,18 @@ export function answered(row: Pick<Row, "asked_count" | "offer_count">): string 
   return row.offer_count ? `${row.offer_count} added by hand` : "None asked";
 }
 
+/** A goods request often has no origin, because the vendor decides that. */
+export function RowRoute({ row }: { row: Pick<Row, "kind" | "origin" | "destination" | "mode"> }) {
+  if (row.kind === "supply" && !row.origin && row.destination) return <span className="truncate">To {row.destination}</span>;
+  return <Route from={row.origin} to={row.destination} mode={row.mode} />;
+}
+
+export function BestOffer({ row, base }: { row: Row; base: string }) {
+  if (row.best_offer == null) return null;
+  const amount = fmtMoney(row.best_offer, base);
+  return <span className="num inline-flex items-center gap-1.5 text-muted">Best {row.best_offer_needs_review ? <TrustBox trust="unverified" className="min-h-0 px-1 text-ink">{amount}</TrustBox> : amount}</span>;
+}
+
 export function MarginText({ sell, cost, className }: { sell: number | null; cost: number | null; className?: string }) {
   const margin = marginOf(sell, cost);
   if (!margin) return null;
@@ -44,10 +56,10 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
     <div className="rounded border border-line bg-panel">
       <table className="data-table hidden table-fixed md:table">
         <colgroup>
-          <col className="w-[19%]" /><col className="w-[23%]" /><col className="w-[24%]" /><col className="w-[13%]" /><col className="w-[12%]" /><col className="w-[9%]" />
+          <col className="w-[18%]" /><col className="w-[21%]" /><col className="w-[24%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[12%]" />
         </colgroup>
         <thead>
-          <tr><th scope="col">Quote</th><th scope="col">Route and goods</th><th scope="col">What is next</th><th scope="col">Vendors</th><th scope="col" className="!text-right">Price</th><th scope="col" className="!text-right">Due</th></tr>
+          <tr><th scope="col">Quote</th><th scope="col">Route and goods</th><th scope="col">What is next</th><th scope="col">Vendors</th><th scope="col" className="!text-right">Price</th><th scope="col" className="!pl-8">Due</th></tr>
         </thead>
         <tbody>
           {rows.map((row) => (
@@ -57,23 +69,23 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
                 <span className="flex items-center gap-1.5 text-muted"><Ref className="text-xs">{row.ref}</Ref>{row.kind !== "freight" && <span>{QUOTE_KIND[row.kind]}</span>}</span>
               </td>
               <td>
-                <span className="flex"><Route from={row.origin} to={row.destination} mode={row.mode} /></span>
-                <span className="block truncate text-muted">{row.commodity || "Goods not known yet"}</span>
+                <span className="flex"><RowRoute row={row} /></span>
+                <span className="block truncate text-muted">{row.goods || "Goods not known yet"}</span>
               </td>
               <td>
-                <StepText step={nextStep(row)} />
-                <Tag tone={QUOTE_STAGE[row.stage].tone} className="mt-1 h-[18px]">{QUOTE_STAGE[row.stage].label}</Tag>
+                {isActive(row) && <StepText step={nextStep(row)} className="mb-1" />}
+                <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-[18px]">{QUOTE_STAGE[row.stage].label}</Tag>
               </td>
               <td>
                 <span className="num block truncate">{answered(row)}</span>
-                {row.best_offer != null && <span className="num block truncate text-muted">Best {fmtMoney(row.best_offer, base)}</span>}
+                <BestOffer row={row} base={base} />
               </td>
               <td className="text-right">
                 {row.sell_total != null ? <><span className="num block truncate font-medium text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span><MarginText sell={row.sell_total} cost={row.cost_total} /></> : <span className="text-muted">Not priced</span>}
               </td>
-              <td>
-                <span className="flex items-center justify-end gap-2.5">
-                  {isActive(row) && <Deadline at={row.due_at} />}
+              <td className="!pl-8">
+                <span className="flex items-center justify-between gap-2">
+                  {isActive(row) && row.due_at ? <Deadline at={row.due_at} /> : <span />}
                   {row.owner && <Avatar name={row.owner.name} size={22} />}
                 </span>
               </td>
@@ -90,12 +102,12 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
                 <span className="truncate text-md font-medium">{customerOf(row)}</span>
                 {isActive(row) && <Deadline at={row.due_at} />}
               </span>
-              <span className="mt-0.5 flex text-sm"><Route from={row.origin} to={row.destination} mode={row.mode} /></span>
-              <StepText step={nextStep(row)} className="mt-1.5" />
+              <span className="mt-0.5 flex text-sm"><RowRoute row={row} /></span>
+              {isActive(row) && <StepText step={nextStep(row)} className="mt-1.5" />}
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 <Ref className="text-xs">{row.ref}</Ref>
                 <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-5">{QUOTE_STAGE[row.stage].label}</Tag>
-                {row.sell_total != null ? <span className="num text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span> : row.best_offer != null && <span className="num">Best {fmtMoney(row.best_offer, base)}</span>}
+                {row.sell_total != null ? <span className="num text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span> : <BestOffer row={row} base={base} />}
                 <MarginText sell={row.sell_total} cost={row.cost_total} />
               </span>
             </Link>

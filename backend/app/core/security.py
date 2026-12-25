@@ -65,10 +65,13 @@ def current_user(
         raise unauthorized from None
     if user is None or not user.active or claims.get("ver") != user.session_version:
         raise unauthorized
-    own_account = request.url.path.endswith("/auth/password")
-    if user.must_change_password and not own_account and not request.url.path.endswith("/me"):
+    path = request.url.path
+    own_account = path.endswith("/auth/password")
+    if user.must_change_password and not own_account and not path.endswith("/me"):
         raise HTTPException(403, "Choose a new password first")
-    if user.role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS") and not own_account:
+    # The assistant only looks things up, so a viewer may ask it.
+    changes = request.method not in ("GET", "HEAD", "OPTIONS") and not path.endswith("/api/v1/ask")
+    if user.role == "viewer" and changes and not own_account:
         raise HTTPException(403, "Your account can view but not change things")
     if user.last_seen_at is None or utcnow() - user.last_seen_at > timedelta(minutes=5):
         user.last_seen_at = utcnow()

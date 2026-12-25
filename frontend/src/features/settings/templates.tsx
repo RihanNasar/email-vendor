@@ -28,7 +28,7 @@ export function TemplateSettings() {
               {templates.data.map((t) => (
                 <li key={t.id} className="flex items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1"><p className="font-medium">{t.name}</p><p className="line-clamp-2 whitespace-pre-line text-sm text-muted">{t.body}</p></div>
-                  {canEdit && <><IconButton label={`Edit ${t.name}`} onClick={() => setEditing(t)}><Pencil /></IconButton><IconButton label={`Delete ${t.name}`} className="-ml-2" onClick={() => setRemoving(t)}><Trash2 /></IconButton></>}
+                  {canEdit && <><IconButton className="text-muted" label={`Edit ${t.name}`} onClick={() => setEditing(t)}><Pencil /></IconButton><IconButton label={`Delete ${t.name}`} className="-ml-2 text-muted" onClick={() => setRemoving(t)}><Trash2 /></IconButton></>}
                 </li>
               ))}
             </ul>

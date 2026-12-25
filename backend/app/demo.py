@@ -278,11 +278,13 @@ class _Demo:
         shipment = shipments.create_from_quote(self.db, quote, SYSTEM)
         shipment.created_at = booked
         transit = {"sea": 24, "air": 3, "road": 4}[shipment.mode]
-        shipment.etd = (booked + timedelta(days=4)).date()
-        shipment.eta = shipment.etd + timedelta(days=transit)
-        late = rng.choice([-1, 0, 0, 0, 0, 1, 3])
-        plan = [("booked", 0), ("picked_up", 3), ("departed", 4), ("arrived", 4 + transit + late), ("customs_cleared", 6 + transit + late),
-                ("out_for_delivery", 7 + transit + late), ("delivered", 7 + transit + late)]  # fmt: skip
+        etd = (booked + timedelta(days=4)).date()
+        shipments.update(self.db, shipment, {"etd": etd, "eta": etd + timedelta(days=transit)}, SYSTEM)
+        inland = 3 if shipment.mode == "sea" else 1
+        slow = offer.partner.company.startswith(("Harbour", "Eastwind", "Desert"))
+        late = rng.choice([0, 0, 1, 2, 3] if slow else [-1, 0, 0, 0, 0, 0, 2])
+        plan = [("booked", 0), ("picked_up", 3), ("departed", 4), ("arrived", 4 + transit + late), ("customs_cleared", 3 + inland + transit + late),
+                ("out_for_delivery", 4 + inland + transit + late), ("delivered", 4 + inland + transit + late)]  # fmt: skip
         have = {m.code for m in shipment.milestones}
         for code, after in plan:
             when = booked + timedelta(days=after)
@@ -455,7 +457,7 @@ class _Demo:
                         summary="Claims to be Gulf Line and asks to pay into a new bank account.",
                         warnings=[{"kind": "lookalike_domain", "message": "The address gulf1ine.example looks like gulfline.example, a vendor you know, but is not the same."},
                                   {"kind": "bank_change", "message": "It asks you to pay into a different bank account. Call the vendor on a number you already have before paying."}])  # fmt: skip
-        t.partner, t.contact_email = None, "accounts@gulf1ine.example"
+        t.partner, t.contact_name, t.contact_email = None, "Gulf Line Accounts", "accounts@gulf1ine.example"
         self.mail(t, "Dear customer,\n\nOur bank account has changed due to audit. Kindly pay all open invoices to the new account below and send confirmation today.\n\nAccounts", hours=5)
         t = self.thread("Two cartons damaged on delivery", person=c["Orchid"], category="question", hours=30, summary="Reports two crushed cartons and asks how to claim.")
         self.mail(t, "Hi,\n\nTwo cartons arrived crushed on Tuesday. What do you need from us to make a claim?\n\nDaniel", hours=30)

@@ -56,8 +56,8 @@ function Member({ user: u, owner }: { user: User; owner: boolean }) {
         </span>
       </span>
       <span className="text-sm text-muted sm:w-36">{!u.active ? <Tag tone="over">Deactivated</Tag> : u.must_change_password ? "Has a temporary password" : u.last_seen_at ? `Seen ${fmtAgo(u.last_seen_at)}` : "Never signed in"}</span>
-      <span className="ml-auto flex items-center gap-1">
-        {owner && !self && u.active ? <Select className="w-32" aria-label={`Role for ${u.name}`} value={u.role} disabled={patch.isPending} onChange={(e) => patch.mutate({ role: e.target.value as Role })}><RoleOptions /></Select> : <span className="px-2">{ROLES[u.role].label}</span>}
+      <span className="ml-auto flex items-center gap-1 sm:w-[172px]">
+        {owner && !self && u.active ? <Select className="w-32" aria-label={`Role for ${u.name}`} value={u.role} disabled={patch.isPending} onChange={(e) => patch.mutate({ role: e.target.value as Role })}><RoleOptions /></Select> : <span className="px-2.5">{ROLES[u.role].label}</span>}
         {owner && !self && (
           <Menu trigger={<IconButton label={`More for ${u.name}`}><MoreHorizontal /></IconButton>}>
             <MenuItem icon={<KeyRound />} disabled={!u.active} onSelect={() => setOpen("reset")}>Reset password</MenuItem>

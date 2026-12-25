@@ -4,7 +4,7 @@ import re
 import statistics
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from difflib import SequenceMatcher
 from typing import Any, Optional
 
@@ -69,7 +69,7 @@ def blocked_reason(partner: Partner) -> Optional[str]:
         for what, on in (("insurance", partner.insurance_expires_on), ("licence", partner.license_expires_on))
         if on and on < today
     ]
-    return " and ".join(expired).capitalize() or None
+    return links.sentence(" and ".join(expired)) or None
 
 
 # --- Scorecards --------------------------------------------------------------------------
@@ -102,13 +102,16 @@ def _price_ratios(db: Session, ids: Sequence[int]) -> dict[int, list[float]]:
     return ratios
 
 
-def _on_time(steps: dict[str, tuple], eta: Optional[date], delivered_at: Optional[datetime]) -> Optional[bool]:
-    """Judged on delivery when it was planned, else on arrival, else on the ETA. None: nothing was promised."""
-    for code in ("delivered", "arrived"):
+def _on_time(steps: dict[str, tuple], eta: Optional[date]) -> Optional[bool]:
+    """Judged on delivery when it was planned, else on arrival. None: nothing was promised.
+
+    Delivery is never held against the ETA: that is the arrival date, and customs comes in between."""
+    for code, promised in (("delivered", None), ("arrived", eta)):
         planned_on, done_at = steps.get(code, (None, None))
+        planned_on = planned_on or promised
         if planned_on and done_at:
             return done_at.date() <= planned_on
-    return delivered_at.date() <= eta if eta and delivered_at else None
+    return None
 
 
 def _score(card: dict[str, Any], delivered: int) -> Optional[int]:
@@ -180,11 +183,12 @@ def scorecards(db: Session, partner_ids: Iterable[int]) -> dict[int, s.Scorecard
         )
     ):
         steps[shipment_id][code] = (planned_on, done_at)
-    for shipment_id, partner_id, eta, delivered_at in db.execute(
-        select(Shipment.id, Shipment.partner_id, Shipment.eta, Shipment.delivered_at).where(Shipment.id.in_(done))
+    for shipment_id, partner_id, eta, legacy_id in db.execute(
+        select(Shipment.id, Shipment.partner_id, Shipment.eta, Shipment.legacy_id).where(Shipment.id.in_(done))
     ):
         delivered[partner_id] += 1
-        verdict = _on_time(steps[shipment_id], eta, delivered_at)
+        # v1 only knew when someone last touched a job, not when anything happened.
+        verdict = _on_time(steps[shipment_id], eta) if legacy_id is None else None
         if verdict is not None:
             punctual[partner_id].append(verdict)
 

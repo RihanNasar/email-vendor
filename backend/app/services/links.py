@@ -42,6 +42,11 @@ def number(value: float) -> str:
     return f"{value:,.2f}".rstrip("0").rstrip(".")
 
 
+def sentence(text: str) -> str:
+    """First letter up, the rest untouched. str.capitalize() would turn "USD" and "Dec" into "usd" and "dec"."""
+    return text[:1].upper() + text[1:]
+
+
 def one_line(text: Any) -> str:
     return " ".join(str(text).split())
 

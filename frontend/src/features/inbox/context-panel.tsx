@@ -68,7 +68,7 @@ function ShipmentSection({ id }: { id: number }) {
       {s.exception && <p className="mb-3 rounded-sm bg-over-soft px-2 py-1.5 text-sm text-over">On hold: {s.exception}</p>}
       <Facts rows={[
         ["Arrival", s.eta && fmtDate(s.eta)],
-        ["Container", s.container_no && <ContainerNo value={s.container_no} />],
+        ["Container", s.container_no && <span className="flex flex-col items-end gap-0.5">{s.container_no.split(/\s*[,;]\s*/).filter(Boolean).map((no) => <ContainerNo key={no} value={no} />)}</span>],
         ["Free time", s.free_time && !s.free_time.stopped && <span className={s.free_time.days_left < 0 ? "text-over" : undefined}>{s.free_time.days_left < 0 ? `${plural(-s.free_time.days_left, "day")} over` : `${plural(s.free_time.days_left, "day")} left`}</span>],
         ["Next", s.next_step],
       ]} />

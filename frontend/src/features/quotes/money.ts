@@ -75,7 +75,7 @@ export function fmtRate(pct?: number | null): string {
 
 /** Vendors name the same charge differently. Only well-known synonyms are merged; anything else keeps its own row. */
 const SYNONYMS: [RegExp, string][] = [
-  [/^(ocean|sea) ?freight( charges?)?$/, "ocean freight"],
+  [/^((ocean|sea) ?freight( charges?)?|seefracht)$/, "ocean freight"],
   [/^air ?freight( charges?)?$/, "air freight"],
   [/^(othc|origin (thc|terminal handling( charges?)?)|thc origin)$/, "origin terminal handling"],
   [/^(dthc|destination (thc|terminal handling( charges?)?)|thc destination)$/, "destination terminal handling"],
@@ -87,7 +87,9 @@ const SYNONYMS: [RegExp, string][] = [
 
 export function chargeKey(label: string): string {
   const text = label.toLowerCase().replace(/[().,:]/g, " ").replace(/&/g, " and ").replace(/\s+/g, " ").trim();
-  return SYNONYMS.find(([pattern]) => pattern.test(text))?.[1] ?? text;
+  const known = (t: string) => SYNONYMS.find(([pattern]) => pattern.test(t))?.[1];
+  // "Seefracht / Ocean freight": the same charge in two languages.
+  return known(text) ?? text.split(" / ").map(known).find(Boolean) ?? text;
 }
 
 export interface ChargeRow {

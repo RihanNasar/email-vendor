@@ -70,7 +70,7 @@ export function Invoices() {
       <div className={cn(id && "hidden lg:block")}>
         <PageHeader title="Invoices"
           meta={over.data && over.data.count > 0 && <span>Billed over the agreed rates: <span className="num font-medium text-over">{fmtMoney(Math.round(over.data.total), over.data.currency)}</span> on {plural(over.data.count, "invoice")}</span>}
-          actions={canEdit && <Button variant={id ? "secondary" : "primary"} icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>Add<span className="max-sm:hidden"> invoice</span></Button>}>
+          actions={canEdit && <Button variant={id ? "secondary" : "primary"} icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}><span>Add<span className="max-sm:hidden"> invoice</span></span></Button>}>
           <div className="flex flex-wrap items-center gap-2">
             <Segmented label="Which invoices" value={filter} onChange={(v) => { setLimit(PAGE); set({ show: v === "check" ? null : v }); }}
               options={FILTERS.map((f) => ({ ...f, count: f.value === "flagged" ? over.flagged : f.value === filter ? list.data?.total : undefined }))} />

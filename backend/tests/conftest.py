@@ -9,19 +9,44 @@ os.environ["OPENAI_API_KEY"] = ""
 os.environ["EMAIL_ADDRESS"] = ""
 os.environ["EMAIL_PASSWORD"] = ""
 
+import bcrypt  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.core import security  # noqa: E402
 from app.core.db import Base, SessionLocal, engine  # noqa: E402
 from app.domain import models, settings_store  # noqa: E402
 from app.main import app  # noqa: E402
 
+# Full-strength hashing would take most of the run.
+_gensalt = bcrypt.gensalt
+bcrypt.gensalt = lambda rounds=4: _gensalt(rounds)
 
-@pytest.fixture(autouse=True)
-def _clean_database():
+
+@pytest.fixture(scope="session", autouse=True)
+def _tables():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+
+
+def _empty_tables():
+    names = [t.name for t in Base.metadata.tables.values()]
+    with engine.connect() as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(text(f"TRUNCATE {', '.join(names)} RESTART IDENTITY CASCADE"))
+        else:
+            conn.execute(text("PRAGMA foreign_keys=OFF"))  # only works outside a transaction
+            for name in names:
+                conn.execute(text(f"DELETE FROM {name}"))
+        conn.commit()
+        if conn.dialect.name == "sqlite":
+            conn.execute(text("PRAGMA foreign_keys=ON"))
+
+
+@pytest.fixture(autouse=True)
+def _clean_database(_tables):
+    _empty_tables()
     settings_store._secret_cache.clear()
     for limiter in (security.login_limiter, security.login_total_limiter, security.public_limiter, security.public_write_limiter):
         limiter.hits.clear()

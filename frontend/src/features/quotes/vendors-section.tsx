@@ -40,11 +40,11 @@ export function VendorsSection({ quote, editable }: { quote: Quote; editable: bo
             const waiting = WAITING.includes(r.status);
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5">
-                <div className="min-w-0 flex-1 basis-52">
+                <div className="min-w-0 flex-1">
                   <Link to={`/vendors/${r.partner.id}`} className="block truncate font-medium hover:text-action hover:underline">{r.partner.company}</Link>
                   <p className="truncate text-sm text-muted">{PARTNER_KIND[r.partner.kind]}{r.partner.contact_name ? `, ${r.partner.contact_name}` : ""}</p>
                 </div>
-                <div className="min-w-0 basis-full sm:basis-60">
+                <div className="order-last min-w-0 basis-full sm:order-none sm:basis-60">
                   <p className="flex items-center gap-2">
                     <Tag tone={RATE_REQUEST[r.status].tone}>{RATE_REQUEST[r.status].label}</Tag>
                     {offer ? <span className="num text-sm font-medium">{fmtMoney(offer.total, offer.currency)}</span> : waiting && <Deadline at={r.respond_by} />}
@@ -53,7 +53,7 @@ export function VendorsSection({ quote, editable }: { quote: Quote; editable: bo
                     <p className="mt-0.5 truncate text-sm text-muted">{detail(r)}{waiting && r.reminder_count > 0 ? `, reminded ${r.reminder_count === 1 ? "once" : `${r.reminder_count} times`}` : ""}</p>
                   </Tooltip>
                 </div>
-                <div className="flex w-full items-center justify-end gap-1 sm:w-[136px]">
+                <div className="flex items-center justify-end gap-1 sm:w-[136px]">
                   {editable && waiting && r.status !== "queued" && <Button size="sm" icon={<BellRing className="size-3.5" />} aria-label={`Remind ${r.partner.company}`} loading={remind.isPending && remind.variables === r.id} onClick={() => remind.mutate(r.id)}>Remind</Button>}
                   <CopyButton text={r.portal_url} label={`Copy the link ${r.partner.company} uses to answer`} />
                 </div>

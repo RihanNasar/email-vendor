@@ -48,7 +48,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
 
 function Table({ head, cols, children }: { head: string[]; cols: string; children: ReactNode }) {
   return (
-    <div role="table" aria-label="Charges" className={cn("grid overflow-hidden rounded border border-line", cols)}>
+    <div role="table" aria-label="Charges" className={cn("grid overflow-hidden rounded border border-line bg-panel", cols)}>
       <div role="row" className={ROW + " border-b border-line bg-sunken text-xs font-medium text-muted"}>
         {head.map((h, i) => <span key={h} role="columnheader" className={cn(i > 0 && "text-right", i === 3 && "max-sm:hidden")}>{h}</span>)}
       </div>

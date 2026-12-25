@@ -61,7 +61,7 @@ export function UnitInput({ unit, className, ...props }: ComponentProps<typeof I
 export function SaveBar({ dirty, saving, onDiscard, action = "Save changes" }: { dirty: boolean; saving: boolean; onDiscard: () => void; action?: string }) {
   return (
     <>
-      <UnsavedGuard when={dirty && !saving} />
+      <UnsavedGuard when={dirty} />
       {dirty && (
         <div className="sticky bottom-3 z-10 mt-4 flex items-center justify-end gap-2 rounded border border-action bg-panel px-4 py-2.5 shadow-pop">
           <span className="mr-auto font-medium" role="status">Not saved yet</span>

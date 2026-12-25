@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, not_, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.db import utcnow
@@ -78,16 +78,12 @@ def desk(db: Session) -> s.DeskOut:
         *_vendor_items(db, now.date()),
     ]
     items.sort(key=lambda i: (SEVERITY[i.severity], i.due_at or datetime.max, GROUPS[i.group], i.key))
-    handled = db.scalars(
-        select(Event)
-        .where(Event.actor_type == "agent", Event.created_at >= now - timedelta(hours=24))
-        .order_by(Event.created_at.desc(), Event.id.desc())
-        .limit(50)
-    ).all()
+    # Possible fraud comes first: someone may be about to answer it or pay.
+    items = [*_suspicious_items(db, now), *items]
     month = _quote_hours(db, now - timedelta(days=30))
     return s.DeskOut(
         items=items[:MAX_ITEMS],
-        handled=[s.EventOut.model_validate(e) for e in handled],
+        handled=[s.EventOut.model_validate(e) for e in _handled(db, now)],
         pending_approvals=pending,
         quotes_open=db.scalar(select(func.count()).select_from(Quote).where(Quote.stage.in_(OPEN_STAGES))) or 0,
         shipments_active=db.scalar(
@@ -98,10 +94,52 @@ def desk(db: Session) -> s.DeskOut:
     )
 
 
+def _handled(db: Session, now: datetime) -> list[Event]:
+    """What agents did in the last day. One email is on the history of its thread, quote and shipment, but
+    was written once."""
+    rows = db.scalars(
+        select(Event)
+        .where(Event.actor_type == "agent", Event.created_at >= now - timedelta(hours=24))
+        .order_by(Event.created_at.desc(), Event.id.desc())
+        .limit(500)
+    )
+    unique = {(e.data or {}).get("outbox_id") or f"event-{e.id}": e for e in reversed(rows.all())}
+    return sorted(unique.values(), key=lambda e: (e.created_at, e.id), reverse=True)[:50]
+
+
+def _flagged():
+    return func.json_array_length(Thread.warnings) > 0
+
+
+def _suspicious_items(db: Session, now: datetime) -> list[s.DeskItem]:
+    """Never a "Reply" and never the name it gives: that is the name of whoever is being imitated."""
+    rows = db.scalars(
+        select(Thread)
+        .where(Thread.state == "open", _flagged())
+        .order_by(Thread.last_message_at.desc(), Thread.id.desc())
+        .limit(20)
+    )
+    return [
+        s.DeskItem(
+            key=f"thread-{t.id}",
+            group="overdue",
+            severity="over",
+            title=f"Check a suspicious email from {t.contact_email or 'an unknown sender'}",
+            detail=t.warnings[0].get("message") or t.subject,
+            party=t.contact_email,
+            due_at=t.reply_due_at if t.reply_due_at and t.reply_due_at < now else None,
+            action="Check",
+            href=f"/inbox/{t.id}",
+        )
+        for t in rows
+    ]
+
+
 def _late_threads(db: Session, now: datetime) -> list[Thread]:
+    """Without the suspicious ones, which are listed on their own."""
     query = (
         select(Thread)
-        .where(Thread.state == "open", Thread.needs_reply.is_(True), Thread.reply_due_at < now)
+        .where(Thread.state == "open", Thread.needs_reply.is_(True), Thread.reply_due_at < now, not_(_flagged()))
         .options(joinedload(Thread.customer), joinedload(Thread.partner))
         .order_by(Thread.reply_due_at)
         .limit(200)
@@ -387,7 +425,7 @@ def _vendor_items(db: Session, today: date) -> list[s.DeskItem]:
                 group="decide",
                 severity="soon" if gone or on <= today + timedelta(days=7) else "info",
                 title=title,
-                detail=", ".join(parts).capitalize(),
+                detail=parts[0][0].upper() + ", ".join(parts)[1:],
                 party=row.company,
                 due_at=shipments.end_of_day(on),
                 action="Ask for the new one",

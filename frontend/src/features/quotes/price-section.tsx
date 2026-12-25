@@ -17,7 +17,8 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
   const offer = quote.offers.find((o) => o.id === chosen);
   const priced = quote.sell_total != null;
   const [draft, setDraft] = useState<PriceDraft | null>(null);
-  const [sending, setSending] = useState(false);
+  // Holds the quote as the server answered, so the letter never quotes the price from before the save.
+  const [sending, setSending] = useState<Quote | null>(null);
   const [tried, setTried] = useState(false);
 
   // Building starts when an offer is chosen or the price is reopened, and starts over for another offer.
@@ -31,7 +32,7 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
 
   const save = useQuoteAction<"stay" | "send">(quote.id, (_, path) => call(client.PUT("/api/v1/quotes/{quote_id}/price", { params: { path }, body: toPriceIn(draft!) })), {
     success: (_, then) => (then === "stay" ? "Price saved. Nothing was sent." : undefined),
-    onDone: (_, then) => { setBuilding(false); if (then === "send") setSending(true); },
+    onDone: (saved, then) => { setBuilding(false); if (then === "send") setSending(saved); },
   });
   const problem = draft && priceProblem(draft);
   const submit = (then: "stay" | "send") => {
@@ -48,7 +49,7 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
     return () => window.removeEventListener("beforeunload", stop);
   }, [unsaved]);
 
-  const sendDialog = sending && <SendQuoteDialog quote={quote} onClose={() => setSending(false)} />;
+  const sendDialog = sending && <SendQuoteDialog quote={sending} onClose={() => setSending(null)} />;
 
   if (draft)
     return (
@@ -95,8 +96,8 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
         <MarginPanel sell={quote.sell_total} cost={quote.cost_total} currency={quote.sell_currency} />
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-        {editable && (quote.sent_at ? <Button icon={<Send className="size-4" />} onClick={() => setSending(true)}>Send again</Button>
-          : <Button variant="primary" icon={<Send className="size-4" />} onClick={() => setSending(true)}>Send to customer</Button>)}
+        {editable && (quote.sent_at ? <Button icon={<Send className="size-4" />} onClick={() => setSending(quote)}>Send again</Button>
+          : <Button variant="primary" icon={<Send className="size-4" />} onClick={() => setSending(quote)}>Send to customer</Button>)}
         {quote.sent_at ? (
           <>
             <CopyButton text={quote.customer_url}>Copy customer link</CopyButton>

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ShieldAlert } from "lucide-react";
 import type { S } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { daysUntil, fmtDateTime, fmtMoney, timeLeft } from "@/lib/format";
@@ -10,7 +10,7 @@ import { buttonClass, Tooltip } from "@/ui";
 type Item = S["DeskItem"];
 
 export const SECTIONS: { key: Item["group"]; label: string; short: string }[] = [
-  { key: "overdue", label: "Late", short: "Late" },
+  { key: "overdue", label: "Late replies", short: "Late replies" },
   { key: "decide", label: "Needs your decision", short: "Decide" },
   { key: "award", label: "Quotes to move", short: "Quotes" },
   { key: "shipments", label: "Shipments off plan", short: "Shipments" },
@@ -46,12 +46,15 @@ export function WorkList({ items }: { items: Item[] }) {
 
 function WorkRow({ item, first }: { item: Item; first: boolean }) {
   const said = `${item.title} ${item.detail}`;
+  const suspicious = /suspicious/i.test(item.title); // may be fraud: must never pass for an ordinary reply
   return (
     <li className="relative grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 px-3 py-3 focus-within:bg-sunken hover:bg-sunken sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-x-4 sm:px-4">
       <TimeLeft item={item} />
       <div className="min-w-0">
         {/* On a phone the whole row is the target; from sm up there is a button. */}
-        <Link to={item.href} tabIndex={-1} className="text-md font-medium leading-snug after:absolute after:inset-0 hover:underline sm:after:hidden">{item.title}</Link>
+        <Link to={item.href} tabIndex={-1} className="text-md font-medium leading-snug after:absolute after:inset-0 hover:underline sm:after:hidden">
+          {suspicious && <ShieldAlert className="mr-1.5 inline size-[18px] -translate-y-px text-over" aria-label="Warning" />}{item.title}
+        </Link>
         <p className="line-clamp-2 text-sm text-muted">
           {item.party && !said.includes(item.party) && <span className="text-ink">{item.party}: </span>}
           {item.detail}

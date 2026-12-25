@@ -17,7 +17,7 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
   const { offers, base_currency: base, lane } = quote;
   const rows = chargeRows(offers);
   const mixed = offers.some((o) => o.currency !== base);
-  const cell = (o: Offer, className?: string) => cn("border-l border-line px-3 py-1.5 text-right align-top", chosen === o.id && "bg-action-soft/60", o.needs_review && "border-l-edge border-dashed", className);
+  const cell = (o: Offer, className?: string) => cn("border-l border-line px-3 py-1.5 text-right align-top", chosen === o.id && "bg-action-soft/60", className);
   const head = "sticky left-0 z-10 bg-panel px-4 py-1.5 text-left align-top text-sm font-normal text-muted";
   const row = (label: string, render: (o: Offer) => ReactNode, className?: string) => (
     <tr className={cn("border-b border-line", className)}><th scope="row" className={head}>{label}</th>{offers.map((o) => <td key={o.id} className={cell(o)}>{render(o)}</td>)}</tr>
@@ -63,8 +63,8 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
             <th scope="row" className={cn(head, "py-2.5 font-medium text-ink")}>Total</th>
             {offers.map((o) => (
               <td key={o.id} className={cell(o, "py-2.5")}>
-                <span className="num block font-head text-xl font-semibold leading-tight">{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</span>
-                <BaseTotal offer={o} base={base} />
+                <span className={cn("num inline-block font-head text-xl font-semibold leading-tight", o.needs_review && "rounded-sm border border-dashed border-edge px-1.5")}>{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</span>
+                <span className="block empty:hidden"><BaseTotal offer={o} base={base} /></span>
               </td>
             ))}
           </tr>

@@ -108,7 +108,7 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
   return (
     <form noValidate onSubmit={submit}>
       {!owner && <Locked>{OWNER_ONLY}</Locked>}
-      <UnsavedGuard when={dirty && !save.isPending} />
+      <UnsavedGuard when={dirty} />
       <fieldset disabled={!owner} className="min-w-0">
         <Panel flush>
           <Group title="Where is the mailbox?">
@@ -128,9 +128,9 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
               <Row label="Sending server (SMTP)" error={show("smtp_server")}><Input autoCapitalize="none" spellCheck={false} placeholder="smtp.company.com" {...bind("smtp_server")} /></Row>
               <Row label="Sending port" error={show("smtp_port")}><Input inputMode="numeric" className="num w-24" {...bind("smtp_port")} /></Row>
             </Group>
-          ) : <p className="border-t border-line px-4 py-3 text-sm text-muted">Receives from {form.imap_server} on port {form.imap_port}, sends through {form.smtp_server} on port {form.smtp_port}.</p>}
+          ) : <p className="last:border-b-0 border-b border-line px-4 py-3 text-sm text-muted">Receives from {form.imap_server} on port {form.imap_port}, sends through {form.smtp_server} on port {form.smtp_port}.</p>}
           {owner && (
-            <div className="border-t border-line px-4 py-4">
+            <div className="px-4 py-4">
               {failed && <p role="alert" className="mb-3 flex gap-2.5 rounded bg-over-soft px-3 py-2.5 text-over"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />{failed}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" variant="primary" loading={test.isPending || save.isPending}>{test.isPending ? "Testing the connection" : dirty || !saved.connected ? "Test and save" : "Test the connection"}</Button>

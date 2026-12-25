@@ -109,12 +109,12 @@ const LANES: S["ShipmentBrief"]["status"][] = ["planned", "booked", "in_transit"
 export function ShipmentBoard({ rows, showDelivered }: { rows: Row[]; showDelivered: boolean }) {
   const lanes = LANES.filter((status) => status !== "delivered" || showDelivered);
   return (
-    <div className="scroll-thin -mx-4 snap-x overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6" tabIndex={0} role="region" aria-label="Shipments by status">
+    <div className="scroll-thin -mx-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6" tabIndex={0} role="region" aria-label="Shipments by status">
       <div className="grid min-w-max grid-flow-col gap-3 xl:min-w-0" style={{ gridAutoColumns: "minmax(216px, 1fr)" }}>
         {lanes.map((status) => {
           const cards = rows.filter((r) => r.status === status);
           return (
-            <section key={status} className="flex snap-start flex-col rounded border border-line bg-sunken" aria-label={SHIPMENT_STATUS[status].label}>
+            <section key={status} className="flex flex-col rounded border border-line bg-sunken" aria-label={SHIPMENT_STATUS[status].label}>
               <h2 className="border-b border-line px-3 py-2"><GroupTitle label={SHIPMENT_STATUS[status].label} count={cards.length} /></h2>
               <ul className="space-y-2 p-2">
                 {cards.map((s) => <li key={s.id}><Tile shipment={s} /></li>)}
@@ -135,8 +135,8 @@ function Tile({ shipment: s }: { shipment: Row }) {
       <div className="flex items-center gap-2"><Ref to={`/shipments/${s.id}`}>{s.ref}</Ref><ModeIcon mode={s.mode} className="ml-auto" /></div>
       <Route from={s.origin} to={s.destination} className="mt-0.5 font-medium" />
       <p className="truncate text-xs text-muted">{who(s)}</p>
-      <NextStep shipment={s} className="mt-2 border-t border-line pt-2 text-sm" />
-      <FreeTimeNote value={s.free_time} className="mt-1 block" />
+      {s.next_step !== "All done" && <NextStep shipment={s} className="mt-2 border-t border-line pt-2 text-sm" />}
+      {!s.free_time?.stopped && <FreeTimeNote value={s.free_time} className="mt-1 block" />}
     </div>
   );
 }

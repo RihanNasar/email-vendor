@@ -49,7 +49,7 @@ function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
             <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl"><span className="break-all">{invoice.number}</span><Tag tone={INVOICE_STATUS[status].tone} className="font-sans">{INVOICE_STATUS[status].label}</Tag></h2>
             <p className="mt-0.5"><Link to={`/vendors/${invoice.partner.id}`} className="text-action hover:underline">{invoice.partner.company}</Link></p>
           </div>
-          <div className="sm:text-right">
+          <div className="text-right">
             <p className="num font-head text-2xl font-semibold">{fmtMoney(invoice.total, invoice.currency)}</p>
             <DueNote invoice={invoice} />
           </div>

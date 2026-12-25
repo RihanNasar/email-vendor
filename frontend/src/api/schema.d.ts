@@ -3516,6 +3516,12 @@ export interface components {
             offer_count: number;
             /** Best Offer */
             best_offer: number | null;
+            /** Best Offer Needs Review */
+            best_offer_needs_review: boolean;
+            /** Offers To Check */
+            offers_to_check: number;
+            /** Goods */
+            goods: string | null;
             /** Items */
             items: components["schemas"]["SupplyItem"][];
             /** Field Meta */
@@ -3683,6 +3689,12 @@ export interface components {
             offer_count: number;
             /** Best Offer */
             best_offer: number | null;
+            /** Best Offer Needs Review */
+            best_offer_needs_review: boolean;
+            /** Offers To Check */
+            offers_to_check: number;
+            /** Goods */
+            goods: string | null;
         };
         /** RateRequestOut */
         RateRequestOut: {

@@ -35,6 +35,7 @@ export function CustomerPage() {
         title={<><Link to="/customers" aria-label="All customers" className="-ml-1.5 mr-1 inline-grid size-8 place-items-center rounded align-[-4px] text-muted hover:bg-ink/[0.07] hover:text-ink"><ArrowLeft className="size-5" /></Link>{c.name}</>}
         meta={<span>{c.last_contact_at ? `Last contact ${fmtAgo(c.last_contact_at)}` : "No mail with them yet"}</span>}
         actions={<>
+          {c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className={buttonClass("secondary", "md", "lg:hidden")}><Phone className="size-4" aria-hidden />Call</a>}
           <Link to={`/inbox?customer_id=${c.id}`} className={buttonClass()}><Inbox className="size-4" aria-hidden />Conversations</Link>
           {canEdit && <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit</Button>}
         </>} />

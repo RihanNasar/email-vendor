@@ -12,12 +12,18 @@ const QUOTES = [".gmail_quote", "blockquote[type=cite]", "#divRplyFwdMsg", "#app
 const SAFE_LINK = /^(https?:|mailto:|tel:)/i;
 const REMOTE_URL = /url\(\s*(['"]?)\s*(?:https?:)?\/\//i;
 
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 const STYLE = `
   html{background:#fff;color-scheme:light}
-  html,body{height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow-y:hidden}
+  html,body{height:auto!important;min-height:0!important;margin:0!important;padding:0!important}
+  html{overflow:auto hidden!important}
+  body{overflow:visible!important}
   body{font:14px/1.55 "IBM Plex Sans Variable",system-ui,sans-serif;color:#13211f;overflow-wrap:break-word}
   #mail{display:flow-root;padding:12px 14px}
-  img{max-width:100%;height:auto}
+  img{max-width:100%}
+  img:not(.fp-off){height:auto}
+  img.fp-off{background:#edf1ef}
   a{color:#0b5f59}
   pre{white-space:pre-wrap}
   details.fp-quoted{margin-top:12px}
@@ -52,7 +58,6 @@ export function prepareMail(html: string, files: S["FileOut"][], showRemote: boo
     FORCE_BODY: true, // keeps a leading <style>
     FORBID_TAGS: ["form", "input", "button", "select", "textarea", "dialog", "video", "audio", "source", "track", "link", "meta", "base"],
     FORBID_ATTR: ["srcset", "autofocus"],
-    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|tel:|cid:|data:image\/|\/\/)/i,
   });
   const doc = new DOMParser().parseFromString(clean, "text/html");
   const byCid = new Map(files.filter((f) => f.content_id).map((f) => [f.content_id!.replace(/^<|>$/g, "").toLowerCase(), f]));
@@ -72,9 +77,8 @@ export function prepareMail(html: string, files: S["FileOut"][], showRemote: boo
       if (tiny(img)) img.remove(); // read trackers are never worth loading
       else if (!showRemote) {
         blockedImages++;
-        img.removeAttribute("src");
-        img.removeAttribute("height");
-        img.setAttribute("alt", img.getAttribute("alt") || "");
+        img.setAttribute("src", BLANK); // keeps its size, so the layout holds until images are shown
+        img.classList.add("fp-off");
       } else img.setAttribute("referrerpolicy", "no-referrer");
     } else img.remove();
   }

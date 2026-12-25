@@ -352,6 +352,9 @@ class QuoteRow(QuoteBrief):
     asked_count: int  # partners asked for a rate
     offer_count: int
     best_offer: Optional[float]  # lowest offer, in the workspace currency
+    best_offer_needs_review: bool  # it was read by AI and nobody has checked it
+    offers_to_check: int
+    goods: Optional[str]  # commodity, or the first item of a supply request and how many more
 
 
 class RateRequestOut(Out):

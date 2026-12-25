@@ -38,8 +38,8 @@ export function HtmlBody({ html, files, title, evidence }: { html: string; files
       doc.body.style.setProperty("zoom", "1");
       const page = doc.documentElement;
       const ratio = page.clientWidth / page.scrollWidth;
-      if (ratio > 0 && ratio < 0.99) doc.body.style.setProperty("zoom", String(Math.max(ratio, 0.6)));
-      setHeight(Math.min(Math.ceil(root.getBoundingClientRect().height) + (ratio < 0.6 ? 16 : 0), 20_000));
+      if (ratio > 0 && ratio < 0.99) doc.body.style.setProperty("zoom", String(Math.max(ratio, 0.75)));
+      setHeight(Math.min(Math.ceil(root.getBoundingClientRect().height) + (ratio < 0.75 ? 16 : 0), 20_000));
     };
     fit();
     const sizes = new ResizeObserver(fit);

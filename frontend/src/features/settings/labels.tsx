@@ -35,7 +35,7 @@ export function LabelSettings() {
                     <p className="text-sm text-muted">{l.description || "No description, so only the words below are matched."}</p>
                     {l.keywords.length > 0 && <p className="mt-0.5 text-sm">Words: {l.keywords.join(", ")}</p>}
                   </div>
-                  {canEdit && <><IconButton label={`Edit ${l.name}`} onClick={() => setEditing(l)}><Pencil /></IconButton><IconButton label={`Delete ${l.name}`} className="-ml-2" onClick={() => setRemoving(l)}><Trash2 /></IconButton></>}
+                  {canEdit && <><IconButton className="text-muted" label={`Edit ${l.name}`} onClick={() => setEditing(l)}><Pencil /></IconButton><IconButton label={`Delete ${l.name}`} className="-ml-2 text-muted" onClick={() => setRemoving(l)}><Trash2 /></IconButton></>}
                 </li>
               ))}
             </ul>

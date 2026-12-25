@@ -70,3 +70,11 @@ def test_upload_name_cannot_break_headers(client, anon):
     up = client.post("/api/v1/files", files={"file": ('a"b\u00e9 \u0641.pdf', b"%PDF-1.4", "application/pdf")})
     assert up.status_code == 200, up.text
     assert anon.get(up.json()["url"]).status_code == 200
+
+
+def test_the_test_database_enforces_foreign_keys(db):
+    """Emptying the tables between tests switches this off for a moment."""
+    from sqlalchemy import text
+
+    if db.get_bind().dialect.name == "sqlite":
+        assert db.execute(text("PRAGMA foreign_keys")).scalar() == 1

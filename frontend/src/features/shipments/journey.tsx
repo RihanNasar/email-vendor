@@ -34,7 +34,7 @@ export function Journey({ shipment, actions, canEdit }: { shipment: S["ShipmentO
           <StepPopover step={next} actions={actions} align="end" trigger={<Button size="md" variant="ghost">Another date</Button>} />
           <Button variant="primary" icon={<Check className="size-4" />} loading={actions.milestone.isPending}
             onClick={() => actions.milestone.mutate({ id: next.id, patch: { done_at: new Date().toISOString() } })}>
-            {next.label}: done now
+            Mark as {next.label.toLowerCase()}
           </Button>
         </div>
       )}
@@ -61,7 +61,7 @@ function StepItem({ step, state, line, actions, canEdit }: { step: Step; state: 
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className={cn("block font-medium leading-tight", !done && state !== "next" && "text-muted")}>{step.label}</span>
-        <span className={cn("num mt-0.5 block text-sm", late ? "text-over" : "text-muted")}>
+        <span className={cn("num mt-0.5 block text-sm", late && state === "next" ? "text-over" : "text-muted")}>
           {done ? fmtDate(step.done_at) : state === "skipped" ? "Not recorded" : step.planned_on ? `${late ? "Was due" : "Planned"} ${fmtDate(step.planned_on)}` : "No date"}
         </span>
         {step.note && <span className="mt-0.5 line-clamp-2 block text-xs text-muted">{step.note}</span>}
