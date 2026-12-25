@@ -72,6 +72,23 @@ def test_rules_do_not_invent_an_offer(text):
     assert rules.read_offer(text, TODAY, None) is None
 
 
+@pytest.mark.parametrize(
+    "text, category",
+    [
+        ("Any news on PO-88142? Our store is asking.", "status_check"),
+        ("Where is our container MSKU1234565?", "status_check"),
+        ("Customs stopped this one. Please send a corrected invoice.", "customs"),
+        ("We need customs clearance in Jeddah for 10 pallets of tiles", "customs"),
+        ("Best SEO services! Click here to claim. Unsubscribe", "spam"),
+        ("Thank you, received.", "other"),
+        ("Do you also work on Sundays?", "question"),
+        (MAIL, "quote_request"),
+    ],
+)
+def test_rules_sort_mail(text, category):
+    assert rules.triage("", text).category == category
+
+
 def test_terms():
     terms = rules.read_terms(
         "Transit time 24-28 days, 14 free days at destination, valid 15 days. Via Singapore", TODAY

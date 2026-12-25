@@ -119,14 +119,17 @@ def document_chaser(db: Session) -> None:
             continue
         subject, body = shipments.document_request_email(db, shipment)
         days = (shipment.eta - today).days
-        when = f"in {days} days" if days > 1 else "tomorrow" if days == 1 else "today" if days == 0 else "already"
+        if days < 0:
+            when = "Arrived already"
+        else:
+            when = f"Arrives in {days} days" if days > 1 else "Arrives tomorrow" if days else "Arrives today"
         missing = hashlib.sha256(",".join(sorted(needed)).encode()).hexdigest()[:12]
         outbox.queue(
             db,
             author="document_chaser",
             kind="document_request",
             title=f"Ask for documents: {shipment.ref}",
-            reason=f"Arrives {when}, missing: {', '.join(d.replace('_', ' ') for d in needed)}",
+            reason=f"{when}, missing: {', '.join(d.replace('_', ' ') for d in needed)}",
             to=[to],
             subject=subject,
             body=body,

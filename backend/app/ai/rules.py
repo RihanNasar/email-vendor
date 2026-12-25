@@ -677,6 +677,16 @@ _CUSTOMS = re.compile(
     r"|\bclearing agent\b|\bimport clearance\b|\bexport clearance\b|\bimport dut(?:y|ies)\b",
     _I,
 )
+_CUSTOMS_TROUBLE = re.compile(
+    r"\bcustoms? (?:(?:has|have|is|are) )?(?:stopped|held|holding|rejected|refused|flagged|hold|inspection|query)\b"
+    r"|\b(?:held|stuck|stopped) (?:at|by|in) customs\b",
+    _I,
+)
+_NEWS_ON = re.compile(
+    r"\b(?:any )?(?:news|updates?|status) (?:on|of|for|about) (?:(?:our|the|my) )?(?:shipment |order |container |booking )?"
+    r"(?=[A-Z0-9/\-]*\d{3})[A-Z0-9/\-]{4,30}",
+    _I,
+)
 _TRANSPORT = re.compile(
     r"\bfreight\b|\bdoor[\s-]to[\s-](?:door|port)\b|\bshipping (?:cost|rate|quote)\b|\btransport(?:ation)?\b|\bpick[\s-]?up from\b|\bfcl\b|\blcl\b"
     r"|\bship(?:ment|ping)? from\b|\brates? from\b",
@@ -1229,7 +1239,7 @@ def triage(
     reading = reading or read_request(both)
     t = Triage(label=match_label(both, labels), summary=first_sentence(text) or squash(subject)[:140] or None)
     urgent = _URGENT.search(both)
-    asks_price, asks_status = _ASKS_PRICE.search(both), _ASKS_STATUS.search(both)
+    asks_price, asks_status = _ASKS_PRICE.search(both), _ASKS_STATUS.search(both) or _NEWS_ON.search(both)
     details = {k for k in reading.fields if k not in ("mode", "service", "hazardous", "ready_on")}
     lane_known = any(k.startswith("origin") for k in details) and any(k.startswith("destination") for k in details)
 
@@ -1274,6 +1284,8 @@ def triage(
     if _CUSTOMS.search(both) and reading.kind == "customs":
         t.summary = f"Needs customs clearance: {what}." if (what := describe("customs", reading.fields)) else t.summary
         return set_("customs", 0.75, "Asks for customs clearance.")
+    if trouble := _CUSTOMS_TROUBLE.search(both):
+        return set_("customs", 0.7, f'Says "{squash(trouble[0]).lower()}".')
     strong = lane_known and len(details) >= 3
     if (asks_price and (details or reading.items or not known)) or strong:
         if not (has_files and _ATTACHED.search(both) and not asks_price and _DOCUMENT_WORDS.search(both)):
