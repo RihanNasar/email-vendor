@@ -15,7 +15,8 @@ export interface HeaderProps {
   setPop: (pop: Pop) => void;
   /** `leave` moves on to the next conversation. */
   onPatch: (patch: Patch, said?: string, leave?: boolean) => void;
-  onBack: () => void;
+  /** Left out when something around it already has the way back. */
+  onBack?: () => void;
   onPanel: () => void;
   onReprocess: () => void;
   onLink: () => void;
@@ -32,7 +33,7 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
   return (
     <header className="shrink-0 border-b border-line bg-panel">
       <div className="flex h-[52px] items-center gap-1 border-b border-line px-2 lg:px-3">
-        <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}><ArrowLeft /></IconButton>
+        {onBack && <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}><ArrowLeft /></IconButton>}
         {canEdit && (
           <>
             {closed

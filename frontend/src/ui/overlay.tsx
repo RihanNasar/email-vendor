@@ -11,7 +11,7 @@ const POP = "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[stat
 
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <kbd className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-current/25 px-1 font-sans text-[11px] font-medium leading-none opacity-80", className)}>
+    <kbd className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-current/25 px-1 font-sans text-[11px] font-medium leading-none", className)}>
       {children}
     </kbd>
   );

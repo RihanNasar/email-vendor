@@ -12,11 +12,11 @@ type Row = S["QuoteRow"];
 export const customerOf = (row: Pick<Row, "customer" | "contact_name" | "contact_email">) => row.customer?.name ?? row.contact_name ?? row.contact_email ?? "No customer yet";
 
 /** The one line that says what to do. Yellow only when it is ours to do. */
-export function StepText({ step, className }: { step: NextStep; className?: string }) {
+export function StepText({ step, className, wrap }: { step: NextStep; className?: string; wrap?: boolean }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", step.kind === "act" ? "font-medium" : "text-muted", className)}>
       {step.kind === "act" && <span className="size-2.5 shrink-0 rounded-full bg-flag ring-1 ring-inset ring-ink/25" role="img" aria-label="Needs us" />}
-      <span className="truncate">{step.text}</span>
+      <span className={wrap ? undefined : "truncate"}>{step.text}</span>
     </span>
   );
 }

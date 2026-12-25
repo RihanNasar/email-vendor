@@ -17,7 +17,7 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
   const { offers, base_currency: base, lane } = quote;
   const rows = chargeRows(offers);
   const mixed = offers.some((o) => o.currency !== base);
-  const cell = (o: Offer, className?: string) => cn("px-4 py-2 text-right align-top", o.id === mark && "bg-action-soft", className);
+  const cell = (o: Offer, className?: string) => cn("px-3 py-2 text-right @3xl:px-4 align-top", o.id === mark && "bg-action-soft", className);
   // One column stands out: the offer in use, or until then the one we would take.
   const mark = chosen ?? offers.find((o) => o.tags.includes("recommended"))?.id;
   const head = "sticky left-0 z-10 bg-panel py-2 pr-4 text-left align-top font-normal text-muted";
@@ -40,7 +40,7 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
                   <Link to={`/vendors/${o.partner.id}`} className="min-w-0 text-md font-semibold leading-snug hover:underline">{o.partner.company}</Link>
                   {editable && <IconButton label={`Edit the offer from ${o.partner.company}`} size="sm" className="-mr-2 -mt-1 text-muted [&_svg]:size-3.5" onClick={() => onOpen(o)}><Pencil /></IconButton>}
                 </span>
-                <span className={cn("num mt-2 inline-block whitespace-nowrap font-head text-xl @3xl:text-2xl", o.needs_review && "rounded-sm border border-dashed border-edge px-1.5")}>{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</span>
+                <span className={cn("num mt-2 inline-block whitespace-nowrap font-head text-lg @3xl:text-2xl", o.needs_review && "rounded-sm border border-dashed border-edge px-1.5")}>{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</span>
                 <span className="block min-h-5"><BaseTotal offer={o} base={base} /></span>
                 <span className={cn("block text-sm", o.needs_review ? "text-flag-text" : "text-muted")}>{sourceText(o)}</span>
                 <span className="mt-2 flex min-h-[52px] flex-wrap content-start @3xl:min-h-6 gap-1"><OfferTags offer={o} /></span>

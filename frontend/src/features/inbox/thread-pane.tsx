@@ -18,7 +18,7 @@ interface Props {
   id: number;
   /** `leave` means this conversation is finished with, so show the next one. */
   onPatch: (patch: Patch, said?: string, leave?: boolean) => void;
-  onBack: () => void;
+  onBack?: () => void;
   /** Room for the quote, shipment and contact beside it. Otherwise they open in a drawer. */
   side?: boolean;
   shortcuts?: boolean;

@@ -10,12 +10,12 @@ import { isClosed, type Quote } from "./hooks";
 import { nextStep, type Section, uncheckedFields } from "./next-step";
 import { answered, customerOf, MarginText, StepText } from "./quote-list";
 
-export function QuoteHeader({ quote }: { quote: Quote }) {
+export function QuoteHeader({ quote, embedded }: { quote: Quote; embedded?: boolean }) {
   const stage = QUOTE_STAGE[quote.stage];
   const goods = quote.kind === "supply" && !quote.origin;
   return (
     <LaneHeader lane={{ key: quote.id, from: quote.origin, to: quote.destination, mode: quote.mode }}
-      back={<Link to="/quotes" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 font-medium hover:text-hull-ink"><ChevronLeft className="size-4" aria-hidden />Quotes</Link>}
+      back={!embedded && <Link to="/quotes" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 font-medium hover:text-hull-ink"><ChevronLeft className="size-4" aria-hidden />Quotes</Link>}
       title={goods ? `${quote.goods || "Goods"}${quote.destination ? ` to ${quote.destination}` : ""}` : `${quote.origin ?? "Origin not known"} to ${quote.destination ?? "destination not known"}`}
       meta={
         <>
@@ -72,7 +72,7 @@ export function QuoteSteps({ quote, editable, go }: { quote: Quote; editable: bo
           </ol>
         </nav>
         <div className="flex min-w-0 flex-1 items-center justify-between gap-4 @6xl:flex-none">
-          <StepText step={step} className="text-md font-semibold @6xl:max-w-[300px]" />
+          <StepText wrap step={step} className="text-md font-semibold @6xl:max-w-[300px]" />
           {quote.stage === "won" && quote.shipment_id ? <Link to={`/shipments/${quote.shipment_id}`} className={buttonClass("primary")}>Open the shipment</Link>
             : editable && step.to ? <Link to={step.to} className={buttonClass("primary")}>{step.action}</Link>
             : editable && <Button variant={step.kind === "act" ? "primary" : "secondary"} onClick={() => go(step.section)}>{step.action}</Button>}

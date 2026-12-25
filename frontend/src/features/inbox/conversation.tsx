@@ -41,12 +41,15 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
   const fold = !all && entries.length > 6 ? { from: 1, to: entries.length - 3 } : null;
   const hidden = (entry: Entry, i: number) => fold != null && i >= fold.from && i < fold.to && !("message" in entry && entry.message.id === evidenceIn);
 
-  // Start at the top of the newest message, so it is read from its first line. Short conversations stay at the very top.
+  const warned = thread.warnings.length > 0;
+  // Start at the top of the newest message, so it is read from its first line. Short conversations stay at the very top,
+  // and so does one with a fraud warning: that has to be seen first.
   useLayoutEffect(() => {
+    if (warned) return;
     const box = pane.current;
     const top = newest.current?.offsetTop ?? 0;
     if (box && top > box.clientHeight / 2) box.scrollTop = top - 12;
-  }, []);
+  }, [warned]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

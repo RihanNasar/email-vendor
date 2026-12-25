@@ -98,7 +98,7 @@ function localPath(url: string): string {
 
 const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section aria-label={title}>
-    <h2 className="mb-2 flex items-baseline gap-2 px-1 text-xl">{title}{!!count && <span className="num font-sans text-sm font-normal text-muted">{count}</span>}</h2>
+    <h2 className="mb-2 flex items-baseline gap-2 text-xl">{title}{!!count && <span className="num font-sans text-sm font-normal text-muted">{count}</span>}</h2>
     {children}
   </section>
 );

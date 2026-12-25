@@ -23,11 +23,11 @@ export function QuotePage({ id: given }: { id?: number }) {
       return <Empty title="This quote is not here" action={<Link to="/quotes" className={buttonClass()}>All quotes</Link>}>It may have been removed, or the link is wrong.</Empty>;
     return <ErrorState error={quote.error} retry={() => void quote.refetch()} />;
   }
-  return <Workspace key={id} quote={quote.data} />;
+  return <Workspace key={id} quote={quote.data} embedded={given != null} />;
 }
 
 /** The question of the moment comes first: what do they want, which offer, what price, what did they say. The rest stands beside it. */
-function Workspace({ quote }: { quote: Quote }) {
+function Workspace({ quote, embedded }: { quote: Quote; embedded: boolean }) {
   const canEdit = useCan("quotes");
   const editable = canEdit && !isClosed(quote);
   const [chosen, setChosen] = useState<number | null>(quote.selected_offer_id);
@@ -66,9 +66,9 @@ function Workspace({ quote }: { quote: Quote }) {
   const outcome = part("outcome", <OutcomeSection quote={quote} editable={editable} />);
   return (
     <div className="@container">
-      <QuoteHeader quote={quote} />
+      <QuoteHeader quote={quote} embedded={embedded} />
       <QuoteSteps quote={quote} editable={editable} go={go} />
-      <PageBody className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_330px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
+      <PageBody className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_300px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
         <div className="min-w-0 space-y-10 @container">
           {isClosed(quote) ? <>{outcome}{price}{offers}{vendors}</>
             : priced ? <>{price}{outcome}{offers}{vendors}</>

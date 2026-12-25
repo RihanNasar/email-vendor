@@ -22,7 +22,7 @@ export function OfferStack({ quote, editable, chosen, onChoose, onOpen }: Offers
           o.partner_on_time_pct != null && ["On time before", fmtPct(o.partner_on_time_pct)],
         ].filter(Boolean) as [string, string][];
         return (
-          <li key={o.id} className={cn("px-4 py-4", chosen === o.id && "bg-action-soft/60")}>
+          <li key={o.id} className={cn("py-5", chosen === o.id && "-mx-3 rounded-md bg-action-soft px-3")}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-md font-medium">{o.partner.company}</p>

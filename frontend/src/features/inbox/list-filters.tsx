@@ -24,7 +24,7 @@ export function Views({ filters, set }: Props) {
       {TABS.map((v) => (
         <button key={v} type="button" aria-pressed={filters.view === v} onClick={() => pick(v)} className={tab(filters.view === v)}>
           {VIEWS.find((x) => x.value === v)!.label}
-          <span className="num font-normal opacity-80">{fmtNumber(countOf(counts, v))}</span>
+          <span className="num font-normal">{fmtNumber(countOf(counts, v))}</span>
         </button>
       ))}
       <Menu trigger={

@@ -31,10 +31,10 @@ export function ShipmentPage({ id: given }: { id?: number }) {
       return <Empty icon={<Ship />} title="This shipment does not exist" action={<Link to="/shipments" className={buttonClass()}>All shipments</Link>}>The link may be old, or the shipment was removed.</Empty>;
     return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   }
-  return <Loaded shipment={query.data} />;
+  return <Loaded shipment={query.data} embedded={given != null} />;
 }
 
-function Loaded({ shipment: s }: { shipment: Shipment }) {
+function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boolean }) {
   const canEdit = useCan("shipments");
   const actions = useShipmentActions(s.id);
   const [draft, setDraft] = useState<{ item: S["OutboxOut"]; title: string } | null>(null);
@@ -51,7 +51,7 @@ function Loaded({ shipment: s }: { shipment: Shipment }) {
   return (
     <div className="@container">
       <LaneHeader lane={shipmentLane({ ...s, exception: s.exception })}
-        back={<Link to="/shipments" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 font-medium hover:text-hull-ink"><ChevronLeft className="size-4" aria-hidden />Shipments</Link>}
+        back={!embedded && <Link to="/shipments" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 font-medium hover:text-hull-ink"><ChevronLeft className="size-4" aria-hidden />Shipments</Link>}
         title={`${s.origin ?? "Origin not known"} to ${s.destination ?? "destination not known"}`}
         meta={
           <>
@@ -67,7 +67,7 @@ function Loaded({ shipment: s }: { shipment: Shipment }) {
         actions={
           <>
             <CopyButton text={s.tracking_url}>Tracking link</CopyButton>
-            {canEdit && !cancelled && <Button icon={<Mail className="size-4" />} loading={actions.sendUpdate.isPending} onClick={update}>Send update to customer</Button>}
+            {canEdit && !cancelled && <Button icon={<Mail className="size-4" />} loading={actions.sendUpdate.isPending} onClick={update}>Send update<span className="max-sm:sr-only"> to customer</span></Button>}
             {canEdit && (
               <Menu trigger={<IconButton label="More actions"><MoreHorizontal /></IconButton>}>
                 {!s.exception && !cancelled && <MenuItem icon={<AlertOctagon />} onSelect={() => setProblem(true)}>Report a problem</MenuItem>}
@@ -91,7 +91,7 @@ function Loaded({ shipment: s }: { shipment: Shipment }) {
       {s.exception && <ProblemBanner shipment={s} actions={actions} canEdit={canEdit} onEdit={() => setProblem(true)} />}
       <PageBody className="space-y-8">
         <Journey shipment={s} actions={actions} canEdit={canEdit} />
-        <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_330px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
+        <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_300px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
           <div className="min-w-0 space-y-8 @container">
             {clockFirst ? <>{clock}{documents}</> : <>{documents}{clock}</>}
             <MoneyPanel shipment={s} canEdit={canEdit} />

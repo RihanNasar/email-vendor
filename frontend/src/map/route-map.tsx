@@ -52,7 +52,8 @@ const draw = (line: XY[]) => `M${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFix
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Water is lettered in italics, as on a chart. */
-const WATERS: [string, Point][] = [["Indian Ocean", [76, -8]], ["Arabian Sea", [64, 16]], ["Bay of Bengal", [88, 14]], ["Mediterranean Sea", [18, 34.6]], ["Red Sea", [38, 19.5]], ["North Sea", [3, 56]], ["Atlantic Ocean", [-40, 32]], ["Pacific Ocean", [-150, 25]], ["Pacific Ocean", [160, 22]]];
+// The number is how many degrees of open water there are across, so a name never runs onto land.
+const WATERS: [string, Point, number][] = [["Indian Ocean", [76, -8], 40], ["Arabian Sea", [64, 16], 14], ["Bay of Bengal", [88, 14], 12], ["Mediterranean Sea", [18, 34.6], 18], ["Red Sea", [38, 19.5], 3], ["North Sea", [3, 56], 8], ["Atlantic Ocean", [-40, 32], 50], ["Pacific Ocean", [-150, 25], 50], ["Pacific Ocean", [160, 22], 30]];
 
 interface Props {
   lanes: Lane[];
@@ -141,10 +142,10 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
   };
   const names = [...ends].map(([name, at]) => ({ name, at, spot: fit(name, at, 7.6, ends.size <= 2) }));
   const lies = (box: Box) => [...lines.values()].some(({ line }) => line.some(([x, y]) => x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h));
-  const waters = WATERS.flatMap(([name, at]) => {
+  const waters = WATERS.flatMap(([name, at, open]) => {
     const [x, y] = place(project(at));
     const box = { x: x - name.length * 4.2, y: y - 14, w: name.length * 8.4, h: 20 };
-    const clear = box.x > (inset?.left ?? 0) + 8 && box.x + box.w < w - 8 && box.y > 8 && box.y < h - 30 && !lies(box) && !taken.some((t) => overlaps(t, box)) && !names.some((n) => Math.hypot(n.at[0] - x, n.at[1] - y) < 40);
+    const clear = (open / 360) * WORLD * scale > name.length * 6.6 && box.x > (inset?.left ?? 0) + 8 && box.x + box.w < w - 8 && box.y > 8 && box.y < h - 30 && !lies(box) && !taken.some((t) => overlaps(t, box)) && !names.some((n) => Math.hypot(n.at[0] - x, n.at[1] - y) < 40);
     return clear ? [{ name, x, y }] : [];
   });
 
@@ -191,7 +192,7 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
         return lane.href ? <Link key={lane.key} to={lane.href} aria-label={lane.label} className="[&:hover_path]:brightness-110">{shape}</Link> : <g key={lane.key}>{shape}</g>;
       })}
 
-      {frame && (
+      {frame && w > 560 && (
         <g>
           {lngs.map((d, i) => <rect key={d} x={lngX(d)} y={h - 5} width={(step / 360) * WORLD * scale / 2} height={5} className="fill-ink" opacity={i >= 0 ? 0.85 : 0} />)}
           {lats.map((d) => <rect key={d} x={w - 5} y={(latY(d) + latY(d + step)) / 2} width={5} height={latY(d) - (latY(d) + latY(d + step)) / 2} className="fill-ink" opacity={0.85} />)}

@@ -58,7 +58,7 @@ const Scroll = ({ children }: { children: ReactNode }) => <div className="scroll
 
 function Work({ at: { kind, id }, done, drafts, left, onNext, onClose, onOpen }: Pick<Props, "at" | "done" | "drafts" | "onNext" | "onClose" | "onOpen"> & { left: number }) {
   switch (kind) {
-    case "thread": return <Conversation id={id} onNext={onNext} onClose={onClose} onOpen={onOpen} />;
+    case "thread": return <Conversation id={id} onNext={onNext} onOpen={onOpen} />;
     case "draft": {
       const item = drafts.find((d) => d.id === id);
       if (item) return <Letter item={item} left={left} onNext={onNext} onClose={onClose} />;
@@ -71,7 +71,7 @@ function Work({ at: { kind, id }, done, drafts, left, onNext, onClose, onOpen }:
   }
 }
 
-function Conversation({ id, onNext, onClose, onOpen }: { id: number; onNext: () => void; onClose: () => void; onOpen: (key: string) => void }) {
+function Conversation({ id, onNext, onOpen }: { id: number; onNext: () => void; onOpen: (key: string) => void }) {
   const patch = usePatchThreads();
   const change = (values: Patch, said?: string, leave?: boolean) => {
     patch.mutate({ ids: [id], patch: values });
@@ -79,7 +79,7 @@ function Conversation({ id, onNext, onClose, onOpen }: { id: number; onNext: () 
     if (said) toast(said, values.state || values.snoozed_until ? { action: { label: "Undo", onClick: undo } } : undefined);
     if (leave) onNext();
   };
-  return <ThreadPane id={id} onPatch={change} onBack={onClose} />;
+  return <ThreadPane id={id} onPatch={change} />;
 }
 
 function Letter({ item, left, onNext, onClose }: { item: Item; left: number; onNext: () => void; onClose: () => void }) {

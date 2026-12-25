@@ -102,7 +102,7 @@ export function App() {
             </Suspense>
           </ErrorBoundary>
         </BrowserRouter>
-        <Toaster position="bottom-center" toastOptions={{ classNames: {
+        <Toaster position="bottom-center" mobileOffset={{ bottom: 140 }} toastOptions={{ classNames: {
           toast: "!rounded-md !border-line !bg-panel !text-ink !shadow-pop !font-sans",
           actionButton: "!rounded !bg-action !text-action-ink !font-medium",
           error: "!text-over",

@@ -26,7 +26,7 @@ export function SettingsPage() {
   if (!current) return <Navigate to="/settings" replace />;
   return (
     <>
-      <PageHeader title={<><span className={cn(section && "hidden md:inline")}>Settings</span>{section && <Link to="/settings" className="-ml-1 inline-flex h-9 items-center gap-1 text-lg text-action md:hidden"><ChevronLeft className="size-5" aria-hidden />Settings</Link>}</>} />
+      <PageHeader title={<><span className={cn(section && "hidden md:inline")}>Settings</span>{section && <Link to="/settings" className="-ml-1 inline-flex h-9 items-center gap-1 text-lg md:hidden"><ChevronLeft className="size-5" aria-hidden />Settings</Link>}</>} />
       <div className="mx-auto grid w-full max-w-[1440px] md:grid-cols-[200px_minmax(0,1fr)] md:gap-8 md:p-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
         <nav aria-label="Settings" className={cn("md:sticky md:top-6 md:block md:self-start", section && "hidden")}>
           <ul className="divide-y divide-line border-b border-line bg-panel md:space-y-0.5 md:divide-y-0 md:border-0 md:bg-transparent">
