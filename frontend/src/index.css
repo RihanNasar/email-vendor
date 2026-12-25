@@ -1,76 +1,107 @@
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource/b612-mono/400.css";
+@import "@fontsource/b612-mono/700.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 217 91% 60%;
-    --radius: 0.5rem;
+    color-scheme: light;
+    --ground: 236 240 238;
+    --panel: 255 255 255;
+    --sunken: 245 248 246;
+    --ink: 19 33 31;
+    --muted: 82 98 94;
+    --line: 214 221 218;
+    --edge: 124 139 135;
+    --hull: 11 74 70;
+    --hull-deep: 7 57 54;
+    --hull-ink: 236 246 243;
+    --hull-muted: 160 199 192;
+    --action: 11 95 89;
+    --action-hover: 8 76 71;
+    --action-ink: 255 255 255;
+    --action-soft: 221 237 234;
+    --flag: 242 183 5;
+    --flag-ink: 33 25 0;
+    --flag-soft: 255 244 209;
+    --flag-text: 122 80 0;
+    --over: 179 38 30;
+    --over-soft: 252 231 228;
+    --clear: 31 107 58;
+    --clear-soft: 224 241 230;
+    --transit: 29 79 140;
+    --transit-soft: 226 236 248;
+    --shadow: 10 30 28;
   }
-}
-
-@layer base {
-  * {
-    @apply border-border;
+  .dark {
+    color-scheme: dark;
+    --ground: 14 23 22;
+    --panel: 22 34 33;
+    --sunken: 17 28 27;
+    --ink: 227 234 231;
+    --muted: 153 172 167;
+    --line: 42 58 55;
+    --edge: 104 125 120;
+    --hull: 9 44 42;
+    --hull-deep: 6 33 31;
+    --hull-ink: 227 240 236;
+    --hull-muted: 135 172 165;
+    --action: 79 179 169;
+    --action-hover: 108 199 190;
+    --action-ink: 6 28 26;
+    --action-soft: 24 56 53;
+    --flag: 242 183 5;
+    --flag-ink: 33 25 0;
+    --flag-soft: 58 47 12;
+    --flag-text: 247 205 84;
+    --over: 255 138 122;
+    --over-soft: 66 30 27;
+    --clear: 124 203 146;
+    --clear-soft: 24 52 35;
+    --transit: 125 187 255;
+    --transit-soft: 24 43 66;
+    --shadow: 0 0 0;
   }
 
+  * { @apply border-line; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    @apply bg-slate-50 text-foreground;
-    font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI",
-      "Roboto", sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
+    @apply bg-ground font-sans text-base text-ink antialiased;
+    font-feature-settings: "tnum" 0;
+  }
+  h1, h2, h3 { @apply font-head font-semibold; text-wrap: balance; }
+  button, a, input, select, textarea, [tabindex] { @apply outline-none; }
+  :focus-visible { @apply ring-2 ring-action ring-offset-2 ring-offset-panel; }
+  input::placeholder, textarea::placeholder { @apply text-muted; opacity: 0.8; }
+  /* iOS zooms the page when a focused field is under 16px. */
+  @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
 
-@layer utilities {
-  /* Hide scrollbar for Chrome, Safari and Opera */
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
+@layer components {
+  /* The side of a shipping container. Used on the sidebar and sign-in only. */
+  .corrugated {
+    @apply bg-hull text-hull-ink;
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(var(--hull-deep)) 0 1px,
+      transparent 1px 11px,
+      rgb(255 255 255 / 0.035) 11px 12px,
+      transparent 12px 23px
+    );
   }
-
-  /* Hide scrollbar for IE, Edge and Firefox */
-  .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
-  }
-  
-  /* Shimmer animation for AI button */
-  @keyframes shimmer {
-    100% {
-      transform: translateX(100%);
-    }
-  }
-
-  /* Custom scrollbar styling */
-  .scrollbar-custom::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .scrollbar-custom::-webkit-scrollbar-track {
-    @apply bg-gray-100 rounded-full;
-  }
-
-  .scrollbar-custom::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full hover:bg-gray-400;
-  }
+  .num { font-variant-numeric: tabular-nums; }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  .data-table { @apply w-full border-collapse text-sm; }
+  .data-table th { @apply h-9 whitespace-nowrap border-b border-line px-3 text-left font-medium text-muted; }
+  .data-table td { @apply h-11 border-b border-line px-3 align-middle; }
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+  .data-table tbody tr[data-link] { @apply cursor-pointer hover:bg-sunken; }
 }

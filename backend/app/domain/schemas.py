@@ -1,0 +1,1300 @@
+"""API contract. The frontend's TypeScript types are generated from these models.
+
+Naming: XOut is a full object, XBrief is what other objects embed, XRow is a list entry,
+XIn creates, XPatch updates (only the fields that are sent change).
+"""
+
+from datetime import date, datetime
+from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
+
+T = TypeVar("T")
+
+# Columns hold naive UTC; the API always says so explicitly.
+Utc = Annotated[datetime, PlainSerializer(lambda d: d.isoformat(timespec="seconds") + "Z", return_type=str)]
+Money = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False)]
+Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
+Email = Annotated[str, Field(pattern=r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$", max_length=255)]
+
+Role = Literal["owner", "operator", "viewer"]
+ThreadState = Literal["open", "waiting", "snoozed", "done", "spam"]
+Category = Literal[
+    "quote_request", "customs", "status_check", "rate_reply", "document", "invoice", "question", "other", "spam"
+]
+Priority = Literal["urgent", "normal", "low"]
+PartnerKind = Literal["carrier", "forwarder", "trucker", "customs_broker", "warehouse", "supplier", "dealer", "other"]
+Mode = Literal["sea", "air", "road", "rail"]
+QuoteKind = Literal["freight", "customs", "supply"]
+QuoteStage = Literal["new", "sourcing", "quoted", "won", "lost"]
+RateRequestStatus = Literal["queued", "sent", "viewed", "answered", "declined", "closed"]
+ShipmentStatus = Literal["planned", "booked", "in_transit", "arrived", "customs", "delivered", "cancelled"]
+DocType = Literal[
+    "commercial_invoice",
+    "packing_list",
+    "bill_of_lading",
+    "air_waybill",
+    "certificate_of_origin",
+    "customs_declaration",
+    "proof_of_delivery",
+    "vendor_invoice",
+    "other",
+]
+DocStatus = Literal["missing", "received", "verified", "rejected"]
+InvoiceStatus = Literal["received", "approved", "disputed", "paid"]
+OutboxStatus = Literal["pending", "scheduled", "sending", "sent", "dismissed", "failed"]
+OutboxKind = Literal[
+    "reply",
+    "missing_info",
+    "rate_request",
+    "rate_reminder",
+    "quote",
+    "quote_followup",
+    "status_update",
+    "document_request",
+    "invoice_dispute",
+    "outcome_notice",
+]
+AgentMode = Literal["off", "ask", "auto"]
+AgentKey = Literal[
+    "triage",
+    "intake",
+    "rate_chaser",
+    "status_responder",
+    "document_chaser",
+    "quote_followup",
+    "free_time_watch",
+    "invoice_auditor",
+]
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+
+
+class Ok(BaseModel):
+    ok: bool = True
+
+
+class ChargeLine(BaseModel):
+    label: str = Field(max_length=200)
+    amount: float = Field(ge=-1e12, le=1e12, allow_inf_nan=False)
+
+
+# --- Auth and team ---------------------------------------------------------------------
+
+
+class UserOut(Out):
+    id: int
+    login: str
+    name: str
+    role: Role
+    active: bool
+    must_change_password: bool
+    last_seen_at: Optional[Utc]
+
+
+class UserBrief(Out):
+    id: int
+    name: str
+
+
+class LoginIn(In):
+    login: str
+    password: str
+
+
+class SetupIn(In):
+    name: str = Field(min_length=1, max_length=255)
+    login: Email
+    password: str = Field(min_length=10, max_length=200)
+    company_name: str = Field(min_length=1, max_length=255)
+
+
+class SessionOut(BaseModel):
+    token: str
+    user: UserOut
+
+
+class AuthStatus(BaseModel):
+    needs_setup: bool
+
+
+class PasswordIn(In):
+    current_password: str
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+class UserIn(In):
+    login: Email
+    name: str = Field(min_length=1, max_length=255)
+    role: Role = "operator"
+    password: str = Field(min_length=10, max_length=200)
+
+
+class UserPatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    role: Optional[Role] = None
+    active: Optional[bool] = None
+    new_password: Optional[str] = Field(None, min_length=10, max_length=200)
+
+
+# --- Shared small pieces ----------------------------------------------------------------
+
+
+class CustomerBrief(Out):
+    id: int
+    name: str
+
+
+class PartnerBrief(Out):
+    id: int
+    company: str
+    contact_name: Optional[str]
+    kind: PartnerKind
+
+
+class LabelOut(Out):
+    id: int
+    name: str
+    description: str
+    keywords: list[str]
+    color: str
+    active: bool
+
+
+class LabelIn(In):
+    name: str = Field(min_length=1, max_length=100)
+    description: str = ""
+    keywords: list[str] = []
+    color: str = Field("#2f6f8f", pattern=r"^#[0-9a-fA-F]{6}$")
+    active: bool = True
+
+
+class TemplateOut(Out):
+    id: int
+    name: str
+    body: str
+
+
+class TemplateIn(In):
+    name: str = Field(min_length=1, max_length=100)
+    body: str = Field(min_length=1)
+
+
+class FileOut(Out):
+    id: int
+    filename: str
+    content_type: str
+    size: int
+    content_id: Optional[str]
+    inline: bool
+    doc_type: Optional[DocType]
+    doc_confidence: Optional[float]
+    extracted: dict[str, Any]
+    source: str
+    created_at: Utc
+    # Signed, expires after a few hours; works in <img>, <iframe> and downloads.
+    url: Optional[str] = None
+
+
+class EventOut(Out):
+    id: int
+    entity_type: str
+    entity_id: int
+    actor_type: Literal["user", "agent", "partner", "customer", "system"]
+    actor_name: str
+    verb: str
+    text: str
+    data: dict[str, Any]
+    created_at: Utc
+
+
+class NoteIn(In):
+    text: str = Field(min_length=1, max_length=10000)
+
+
+# --- Quotes -----------------------------------------------------------------------------
+
+
+class Cargo(BaseModel):
+    mode: Optional[Mode] = None
+    service: Optional[str] = None
+    incoterm: Optional[str] = None
+    origin: Optional[str] = None
+    origin_country: Optional[str] = None
+    destination: Optional[str] = None
+    destination_country: Optional[str] = None
+    pickup_address: Optional[str] = None
+    delivery_address: Optional[str] = None
+    commodity: Optional[str] = None
+    packages: Optional[str] = None
+    weight_kg: Optional[Money] = None
+    volume_cbm: Optional[Money] = None
+    dimensions: Optional[str] = None
+    equipment: Optional[str] = None
+    cargo_value: Optional[Money] = None
+    cargo_currency: Optional[Currency] = None
+    hs_code: Optional[str] = None
+    ready_on: Optional[date] = None
+    hazardous: bool = False
+    temperature: Optional[str] = None
+    special_instructions: Optional[str] = None
+
+
+class SupplyItem(BaseModel):
+    description: str = Field(max_length=1000)
+    sku: Optional[str] = None
+    quantity: float = 1
+    unit: str = "pcs"
+
+
+class FieldMeta(BaseModel):
+    """Where a value came from. verified=True once a person set or confirmed it."""
+
+    source: Literal["email", "document", "user", "v1"]
+    confidence: Optional[float] = None
+    evidence: Optional[str] = None  # exact words in the source, for highlighting
+    verified: bool = False
+
+
+class QuoteIn(In, Cargo):
+    kind: QuoteKind = "freight"
+    customer_id: Optional[int] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[Email] = None
+    items: list[SupplyItem] = []
+    due_at: Optional[datetime] = None
+
+
+class QuotePatch(In):
+    """Cargo fields sent here are marked verified."""
+
+    kind: Optional[QuoteKind] = None
+    customer_id: Optional[int] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[Email] = None
+    items: Optional[list[SupplyItem]] = None
+    due_at: Optional[datetime] = None
+    owner_id: Optional[int] = None
+    terms: Optional[str] = None
+    mode: Optional[Mode] = None
+    service: Optional[str] = None
+    incoterm: Optional[str] = None
+    origin: Optional[str] = None
+    origin_country: Optional[str] = None
+    destination: Optional[str] = None
+    destination_country: Optional[str] = None
+    pickup_address: Optional[str] = None
+    delivery_address: Optional[str] = None
+    commodity: Optional[str] = None
+    packages: Optional[str] = None
+    weight_kg: Optional[Money] = None
+    volume_cbm: Optional[Money] = None
+    dimensions: Optional[str] = None
+    equipment: Optional[str] = None
+    cargo_value: Optional[Money] = None
+    cargo_currency: Optional[Currency] = None
+    hs_code: Optional[str] = None
+    ready_on: Optional[date] = None
+    hazardous: Optional[bool] = None
+    temperature: Optional[str] = None
+    special_instructions: Optional[str] = None
+
+
+class ConfirmFieldsIn(In):
+    """Mark AI-read values as checked without changing them. Empty list: all of them."""
+
+    fields: list[str] = []
+
+
+class QuoteFromTextIn(In):
+    """Anything pasted: a WhatsApp message, call notes, a forwarded mail."""
+
+    text: str = Field(min_length=5, max_length=50000)
+    contact_name: Optional[str] = None
+    contact_email: Optional[Email] = None
+
+
+class QuoteBrief(Out):
+    id: int
+    ref: str
+    kind: QuoteKind
+    stage: QuoteStage
+    origin: Optional[str]
+    destination: Optional[str]
+    commodity: Optional[str]
+
+
+class QuoteRow(QuoteBrief):
+    mode: Optional[Mode]
+    customer: Optional[CustomerBrief]
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    owner: Optional[UserBrief]
+    due_at: Optional[Utc]
+    created_at: Utc
+    sent_at: Optional[Utc]
+    valid_until: Optional[date]
+    sell_currency: Currency
+    sell_total: Optional[float]
+    cost_total: Optional[float]
+    missing: list[str]  # names of required fields still empty
+    asked_count: int  # partners asked for a rate
+    offer_count: int
+    best_offer: Optional[float]  # lowest offer, in the workspace currency
+
+
+class RateRequestOut(Out):
+    id: int
+    partner: PartnerBrief
+    status: RateRequestStatus
+    respond_by: Optional[Utc]
+    sent_at: Optional[Utc]
+    viewed_at: Optional[Utc]
+    responded_at: Optional[Utc]
+    reminder_count: int
+    decline_reason: Optional[str]
+    portal_url: str
+
+
+class OfferIn(In):
+    partner_id: int
+    currency: Currency
+    lines: list[ChargeLine] = Field(min_length=1)  # total is the sum of the lines
+    carrier: Optional[str] = None
+    routing: Optional[str] = None
+    transit_days: Optional[int] = Field(None, ge=0, le=365)
+    free_days: Optional[int] = Field(None, ge=0, le=365)
+    valid_until: Optional[date] = None
+    notes: Optional[str] = None
+
+
+class OfferPatch(In):
+    """Saving an AI-read offer, even unchanged, clears needs_review."""
+
+    currency: Optional[Currency] = None
+    lines: Optional[list[ChargeLine]] = None
+    carrier: Optional[str] = None
+    routing: Optional[str] = None
+    transit_days: Optional[int] = Field(None, ge=0, le=365)
+    free_days: Optional[int] = Field(None, ge=0, le=365)
+    valid_until: Optional[date] = None
+    notes: Optional[str] = None
+
+
+class OfferOut(Out):
+    id: int
+    partner: PartnerBrief
+    source: Literal["portal", "email", "user"]
+    currency: Currency
+    lines: list[ChargeLine]
+    total: float
+    total_base: Optional[float]  # in the workspace currency; null when there is no exchange rate
+    carrier: Optional[str]
+    routing: Optional[str]
+    transit_days: Optional[int]
+    free_days: Optional[int]
+    valid_until: Optional[date]
+    notes: Optional[str]
+    needs_review: bool
+    evidence: Optional[str]
+    message_id: Optional[int]
+    created_at: Utc
+    selected: bool
+    tags: list[Literal["cheapest", "fastest", "recommended", "expired", "expires_before_ready"]]
+    tag_reason: Optional[str]  # one sentence behind "recommended"
+    partner_on_time_pct: Optional[float]
+
+
+class LaneStats(BaseModel):
+    """What this lane cost before, from every offer on file. In the workspace currency."""
+
+    sample: int
+    low: Optional[float] = None
+    median: Optional[float] = None
+    high: Optional[float] = None
+    last_total: Optional[float] = None
+    last_partner: Optional[str] = None
+    last_at: Optional[Utc] = None
+
+
+class QuoteOut(QuoteRow, Cargo):
+    items: list[SupplyItem]
+    field_meta: dict[str, FieldMeta]
+    sell_lines: list[ChargeLine]
+    terms: Optional[str]
+    viewed_at: Optional[Utc]
+    decided_at: Optional[Utc]
+    lost_reason: Optional[str]
+    thread_id: Optional[int]
+    shipment_id: Optional[int]
+    selected_offer_id: Optional[int]
+    customer_url: str
+    base_currency: Currency
+    default_markup_pct: float  # the customer's own, or the workspace default
+    rate_requests: list[RateRequestOut]
+    offers: list[OfferOut]
+    lane: LaneStats
+
+
+class PartnerSuggestion(BaseModel):
+    partner: PartnerBrief
+    reasons: list[str]  # "Runs Shanghai to Jeddah", "Answered 9 of 10 requests"
+    already_asked: bool
+    blocked_reason: Optional[str]  # expired insurance or licence
+
+
+class RequestRatesIn(In):
+    partner_ids: list[int] = Field(min_length=1, max_length=30)
+    respond_by: Optional[datetime] = None
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class PriceIn(In):
+    """Builds the customer price. Saved as a draft; nothing is sent."""
+
+    offer_id: Optional[int] = None  # None: priced without a vendor offer
+    currency: Currency
+    lines: list[ChargeLine] = Field(min_length=1)
+    valid_until: Optional[date] = None
+    terms: Optional[str] = None
+
+
+class SendQuoteIn(In):
+    message: Optional[str] = None  # None: use the standard wording
+
+
+class QuoteOutcomeIn(In):
+    outcome: Literal["won", "lost"]
+    reason: Optional[str] = Field(None, max_length=255)
+    notify_partners: bool = True  # queues a short "awarded / not this time" note to each
+
+
+# --- Shipments --------------------------------------------------------------------------
+
+
+class MilestoneOut(Out):
+    id: int
+    code: str
+    label: str
+    planned_on: Optional[date]
+    done_at: Optional[Utc]
+    note: Optional[str]
+    updated_by: Optional[str]
+
+
+class MilestonePatch(In):
+    planned_on: Optional[date] = None
+    done_at: Optional[datetime] = None  # send null to reopen
+    note: Optional[str] = None
+
+
+class DocumentIssue(BaseModel):
+    field: str
+    expected: str
+    found: str
+
+
+class DocumentSlotOut(Out):
+    id: int
+    doc_type: DocType
+    required: bool
+    status: DocStatus
+    issues: list[DocumentIssue]
+    file: Optional[FileOut]
+
+
+class DocumentSlotPatch(In):
+    required: Optional[bool] = None
+    status: Optional[DocStatus] = None
+    file_id: Optional[int] = None
+
+
+class FreeTime(BaseModel):
+    """Demurrage clock. Only present once the box has arrived and free days are known."""
+
+    last_free_day: date
+    days_left: int  # negative once over
+    stopped: bool
+    exposure: Optional[float]  # charges run up so far; null when no daily rate is set
+    currency: Currency
+
+
+class ShipmentBrief(Out):
+    id: int
+    ref: str
+    status: ShipmentStatus
+    origin: Optional[str]
+    destination: Optional[str]
+
+
+class ShipmentRow(ShipmentBrief):
+    mode: Optional[Mode]
+    commodity: Optional[str]
+    customer: Optional[CustomerBrief]
+    contact_name: Optional[str]
+    partner: Optional[PartnerBrief]
+    owner: Optional[UserBrief]
+    container_no: Optional[str]
+    bl_no: Optional[str]
+    etd: Optional[date]
+    eta: Optional[date]
+    exception: Optional[str]
+    free_time: Optional[FreeTime]
+    milestones: list[MilestoneOut]
+    docs_missing: int
+    docs_required: int
+    next_step: str  # "Confirm departure", "Get packing list"
+    next_step_on: Optional[date]
+    created_at: Utc
+
+
+class ShipmentOut(ShipmentRow, Cargo):
+    contact_email: Optional[str]
+    shipper: Optional[str]
+    consignee: Optional[str]
+    carrier: Optional[str]
+    vessel: Optional[str]
+    booking_no: Optional[str]
+    customer_ref: Optional[str]
+    exception_at: Optional[Utc]
+    free_days: Optional[int]
+    free_time_from: Optional[date]
+    free_time_stopped_on: Optional[date]
+    demurrage_per_day: Optional[float]
+    currency: Currency
+    cost_lines: list[ChargeLine]
+    cost_total: Optional[float]
+    sell_total: Optional[float]
+    billed_total: Optional[float]  # vendor invoices so far, in shipment currency
+    delivered_at: Optional[Utc]
+    quote: Optional[QuoteBrief]
+    thread_id: Optional[int]
+    documents: list[DocumentSlotOut]
+    files: list[FileOut]
+    invoices: list["InvoiceRow"]
+    tracking_url: str
+
+
+class ShipmentIn(In, Cargo):
+    customer_id: Optional[int] = None
+    partner_id: Optional[int] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[Email] = None
+    container_no: Optional[str] = None
+    bl_no: Optional[str] = None
+    etd: Optional[date] = None
+    eta: Optional[date] = None
+
+
+class ShipmentPatch(In):
+    status: Optional[ShipmentStatus] = None
+    exception: Optional[str] = None  # send null to clear
+    customer_id: Optional[int] = None
+    partner_id: Optional[int] = None
+    owner_id: Optional[int] = None
+    contact_name: Optional[str] = None
+    contact_email: Optional[Email] = None
+    shipper: Optional[str] = None
+    consignee: Optional[str] = None
+    carrier: Optional[str] = None
+    vessel: Optional[str] = None
+    container_no: Optional[str] = None
+    bl_no: Optional[str] = None
+    booking_no: Optional[str] = None
+    customer_ref: Optional[str] = None
+    etd: Optional[date] = None
+    eta: Optional[date] = None
+    free_days: Optional[int] = Field(None, ge=0, le=365)
+    free_time_from: Optional[date] = None
+    free_time_stopped_on: Optional[date] = None
+    demurrage_per_day: Optional[Money] = None
+    mode: Optional[Mode] = None
+    service: Optional[str] = None
+    incoterm: Optional[str] = None
+    origin: Optional[str] = None
+    origin_country: Optional[str] = None
+    destination: Optional[str] = None
+    destination_country: Optional[str] = None
+    pickup_address: Optional[str] = None
+    delivery_address: Optional[str] = None
+    commodity: Optional[str] = None
+    packages: Optional[str] = None
+    weight_kg: Optional[Money] = None
+    volume_cbm: Optional[Money] = None
+    equipment: Optional[str] = None
+    hs_code: Optional[str] = None
+    cargo_value: Optional[Money] = None
+    cargo_currency: Optional[Currency] = None
+    special_instructions: Optional[str] = None
+
+
+# --- Invoices ---------------------------------------------------------------------------
+
+
+class InvoiceFinding(BaseModel):
+    kind: Literal["new_charge", "amount", "currency", "duplicate"]
+    label: str
+    expected: Optional[float] = None
+    billed: Optional[float] = None
+    message: str
+
+
+class InvoiceRow(Out):
+    id: int
+    number: str
+    status: InvoiceStatus
+    partner: PartnerBrief
+    shipment: Optional[ShipmentBrief]
+    currency: Currency
+    total: float
+    expected_total: Optional[float]
+    overcharge: Optional[float]  # total - expected_total
+    findings: list[InvoiceFinding]
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    source: str
+    created_at: Utc
+
+
+class InvoiceOut(InvoiceRow):
+    lines: list[ChargeLine]
+    expected_lines: list[ChargeLine]
+    note: Optional[str]
+    paid_at: Optional[Utc]
+    file: Optional[FileOut]
+
+
+class InvoiceIn(In):
+    number: str = Field(min_length=1, max_length=100)
+    partner_id: int
+    shipment_id: Optional[int] = None
+    currency: Currency
+    lines: list[ChargeLine] = Field(min_length=1)
+    issued_on: Optional[date] = None
+    due_on: Optional[date] = None
+    file_id: Optional[int] = None
+    note: Optional[str] = None
+
+
+class InvoicePatch(In):
+    number: Optional[str] = Field(None, min_length=1, max_length=100)
+    status: Optional[InvoiceStatus] = None
+    shipment_id: Optional[int] = None
+    lines: Optional[list[ChargeLine]] = None
+    due_on: Optional[date] = None
+    note: Optional[str] = None
+
+
+# --- Partners and customers ---------------------------------------------------------------
+
+
+class Lane(BaseModel):
+    origin: str = ""
+    destination: str = ""
+
+
+class Scorecard(BaseModel):
+    """Measured from real activity. A percentage is null until there is something to measure."""
+
+    requests: int
+    answered: int
+    response_rate_pct: Optional[float]
+    median_response_hours: Optional[float]
+    offers: int
+    wins: int
+    win_rate_pct: Optional[float]
+    price_index: Optional[float]  # average of offer / cheapest offer on the same quote; 1.0 is always cheapest
+    shipments: int
+    on_time_pct: Optional[float]
+    invoices: int
+    invoice_accuracy_pct: Optional[float]
+    score: Optional[int]  # 0-100; null below 3 answered requests or 3 delivered shipments
+
+
+class PartnerRow(PartnerBrief):
+    email: str
+    phone: Optional[str]
+    modes: list[Mode]
+    lanes: list[Lane]
+    preferred: bool
+    active: bool
+    rating: Optional[int]
+    license_expires_on: Optional[date]
+    insurance_expires_on: Optional[date]
+    compliance: Literal["ok", "expiring", "expired", "unknown"]  # expiring: within 30 days
+    scorecard: Scorecard
+    open_requests: int
+
+
+class PartnerOut(PartnerRow):
+    address: Optional[str]
+    currency: Currency
+    payment_terms_days: Optional[int]
+    license_number: Optional[str]
+    notes: Optional[str]
+    portal_url: str
+    created_at: Utc
+
+
+class PartnerIn(In):
+    company: str = Field(min_length=1, max_length=255)
+    email: Email
+    contact_name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    kind: PartnerKind = "other"
+    modes: list[Mode] = []
+    lanes: list[Lane] = []
+    currency: Currency = "USD"
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    rating: Optional[int] = Field(None, ge=1, le=5)
+    preferred: bool = False
+    active: bool = True
+    license_number: Optional[str] = None
+    license_expires_on: Optional[date] = None
+    insurance_expires_on: Optional[date] = None
+    notes: Optional[str] = None
+
+
+class PartnerPatch(In):
+    company: Optional[str] = Field(None, min_length=1, max_length=255)
+    email: Optional[Email] = None
+    contact_name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    kind: Optional[PartnerKind] = None
+    modes: Optional[list[Mode]] = None
+    lanes: Optional[list[Lane]] = None
+    currency: Optional[Currency] = None
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    rating: Optional[int] = Field(None, ge=1, le=5)
+    preferred: Optional[bool] = None
+    active: Optional[bool] = None
+    license_number: Optional[str] = None
+    license_expires_on: Optional[date] = None
+    insurance_expires_on: Optional[date] = None
+    notes: Optional[str] = None
+
+
+class ImportResult(BaseModel):
+    created: int
+    updated: int
+    errors: list[str]  # "Row 4: no email address"
+
+
+class CustomerRow(CustomerBrief):
+    contact_name: Optional[str]
+    email: Optional[str]
+    phone: Optional[str]
+    quotes: int
+    won: int
+    win_rate_pct: Optional[float]
+    active_shipments: int
+    revenue_base: float  # won quotes, in the workspace currency
+    last_contact_at: Optional[Utc]
+
+
+class CustomerOut(CustomerRow):
+    domain: Optional[str]
+    default_markup_pct: Optional[float]
+    notes: Optional[str]
+    recent_quotes: list[QuoteRow]
+    recent_shipments: list[ShipmentRow]
+
+
+class CustomerIn(In):
+    name: str = Field(min_length=1, max_length=255)
+    contact_name: Optional[str] = None
+    email: Optional[Email] = None
+    domain: Optional[str] = None
+    phone: Optional[str] = None
+    default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    notes: Optional[str] = None
+
+
+class CustomerPatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    contact_name: Optional[str] = None
+    email: Optional[Email] = None
+    domain: Optional[str] = None
+    phone: Optional[str] = None
+    default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    notes: Optional[str] = None
+
+
+# --- Inbox --------------------------------------------------------------------------------
+
+
+class ThreadWarning(BaseModel):
+    kind: Literal["lookalike_domain", "bank_change", "reply_to_mismatch"]
+    message: str
+
+
+class ThreadRow(Out):
+    id: int
+    subject: str
+    state: ThreadState
+    category: Category
+    priority: Priority
+    unread: bool
+    needs_reply: bool
+    summary: Optional[str]
+    preview: Optional[str]
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    message_count: int
+    has_files: bool
+    warnings: list[ThreadWarning]
+    last_message_at: Utc
+    reply_due_at: Optional[Utc]
+    snoozed_until: Optional[Utc]
+    assignee: Optional[UserBrief]
+    label: Optional[LabelOut]
+    customer: Optional[CustomerBrief]
+    partner: Optional[PartnerBrief]
+    quote: Optional[QuoteBrief]
+    shipment: Optional[ShipmentBrief]
+
+
+class MessageOut(Out):
+    id: int
+    direction: Literal["in", "out"]
+    from_name: Optional[str]
+    from_email: str
+    to_emails: list[str]
+    cc_emails: list[str]
+    subject: str
+    body_text: str
+    body_html: Optional[str]
+    sent_at: Utc
+    source: str
+    files: list[FileOut]
+
+
+class OutboxOut(Out):
+    id: int
+    status: OutboxStatus
+    author: str  # "user" or an agent key
+    kind: OutboxKind
+    title: str
+    reason: Optional[str]
+    to_emails: list[str]
+    cc_emails: list[str]
+    bcc_emails: list[str]
+    subject: str
+    body: str
+    edited: bool
+    files: list[FileOut]
+    send_at: Optional[Utc]
+    sent_at: Optional[Utc]
+    error: Optional[str]
+    created_at: Utc
+    thread_id: Optional[int]
+    quote: Optional[QuoteBrief]
+    shipment: Optional[ShipmentBrief]
+    partner: Optional[PartnerBrief]
+    first_time_recipient: bool  # never mailed or heard from before: worth a second look
+
+
+class ThreadOut(ThreadRow):
+    ai_reason: Optional[str]
+    ai_confidence: Optional[float]
+    messages: list[MessageOut]
+    outbox: list[OutboxOut]  # drafts and mail on its way, for this thread
+    events: list[EventOut]
+
+
+class ThreadCounts(BaseModel):
+    needs_reply: int
+    open: int
+    waiting: int
+    snoozed: int
+    unassigned: int
+    mine: int
+    by_category: dict[str, int]  # open and waiting threads
+
+
+class ThreadPatch(In):
+    state: Optional[ThreadState] = None
+    category: Optional[Category] = None
+    priority: Optional[Priority] = None
+    unread: Optional[bool] = None
+    assignee_id: Optional[int] = None  # null unassigns
+    label_id: Optional[int] = None
+    customer_id: Optional[int] = None
+    partner_id: Optional[int] = None
+    quote_id: Optional[int] = None
+    shipment_id: Optional[int] = None
+    snoozed_until: Optional[datetime] = None  # setting it also sets state to snoozed
+
+
+class BulkThreadsIn(In):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    patch: ThreadPatch
+
+
+class ReplyIn(In):
+    body: str = Field(min_length=1, max_length=100000)
+    to: Optional[list[Email]] = None  # default: whoever wrote last
+    cc: list[Email] = []
+    bcc: list[Email] = []
+    file_ids: list[int] = []
+
+
+class ComposeIn(In):
+    to: list[Email] = Field(min_length=1)
+    cc: list[Email] = []
+    bcc: list[Email] = []
+    subject: str = Field(min_length=1, max_length=500)
+    body: str = Field(min_length=1, max_length=100000)
+    file_ids: list[int] = []
+
+
+class DraftIn(In):
+    """What the reply should say, in a few words. Empty: let the AI decide."""
+
+    instruction: str = Field("", max_length=2000)
+
+
+class DraftOut(BaseModel):
+    body: str
+    ai: bool  # False: built from a template because no AI key is set
+
+
+class OutboxPatch(In):
+    to: Optional[list[Email]] = Field(None, min_length=1)
+    cc: Optional[list[Email]] = None
+    subject: Optional[str] = None
+    body: Optional[str] = Field(None, min_length=1)
+
+
+class BulkIdsIn(In):
+    ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class BulkResult(BaseModel):
+    done: list[int]
+    skipped: dict[int, str]  # id -> why
+
+
+# --- Agents, desk, reports, settings ---------------------------------------------------------
+
+
+class AgentOut(BaseModel):
+    key: AgentKey
+    name: str
+    description: str
+    mode: AgentMode
+    allowed_modes: list[AgentMode]
+    options: dict[str, float]
+    option_labels: dict[str, str]
+    pending: int
+    sent_30d: int
+    approved_unedited_30d: int
+    approved_edited_30d: int
+    dismissed_30d: int
+    last_activity: Optional[EventOut]
+
+
+class AgentPatch(In):
+    mode: Optional[AgentMode] = None
+    options: Optional[dict[str, float]] = None
+
+
+class DeskItem(BaseModel):
+    """One thing to do. `group` is the section, `severity` its colour, `href` a route in the app."""
+
+    key: str
+    group: Literal["overdue", "decide", "award", "shipments", "money"]
+    severity: Literal["over", "soon", "info"]
+    title: str
+    detail: str
+    party: Optional[str] = None
+    due_at: Optional[Utc] = None
+    amount: Optional[float] = None
+    currency: Optional[Currency] = None
+    action: str  # button text: "Reply", "Compare 3 offers"
+    href: str
+
+
+class DeskOut(BaseModel):
+    items: list[DeskItem]
+    handled: list[EventOut]  # what agents did in the last 24 hours
+    pending_approvals: int
+    quotes_open: int
+    shipments_active: int
+    median_quote_hours_30d: Optional[float]
+
+
+class NameValue(BaseModel):
+    name: str
+    value: float
+    count: int = 0
+
+
+class WeekPoint(BaseModel):
+    week: date
+    requests: int
+    quoted: int
+    won: int
+    median_quote_hours: Optional[float]
+
+
+class ReportOut(BaseModel):
+    days: int
+    base_currency: Currency
+    requests: int
+    quoted: int
+    won: int
+    lost: int
+    win_rate_pct: Optional[float]
+    median_quote_hours: Optional[float]
+    revenue: float
+    cost: float
+    margin: float
+    margin_pct: Optional[float]
+    overcharges_found: float
+    demurrage_exposure: float
+    weekly: list[WeekPoint]
+    lost_reasons: list[NameValue]
+    top_customers: list[NameValue]
+    top_lanes: list[NameValue]
+    mail_by_category: list[NameValue]
+    ai_cost_usd: float
+    ai_calls: int
+    ai_by_operation: list[NameValue]
+
+
+class CompanySettings(BaseModel):
+    company_name: str = ""
+    signature_name: str = ""
+    signature_title: str = ""
+    phone: str = ""
+    base_currency: Currency = "USD"
+    default_markup_pct: float = Field(15, ge=0, le=500)
+    quote_valid_days: int = Field(14, ge=1, le=365)
+    reply_target_hours: float = Field(4, gt=0, le=720)
+    rate_request_hours: float = Field(24, gt=0, le=720)
+    undo_seconds: int = Field(15, ge=0, le=300)
+    invoice_tolerance_pct: float = Field(2, ge=0, le=100)
+    # How many units of base currency one unit is worth: {"AED": 0.2723}
+    exchange_rates: dict[Currency, Annotated[float, Field(gt=0)]] = {}
+    exchange_rates_checked_on: Optional[date] = None
+
+
+class MailboxOut(BaseModel):
+    connected: bool
+    email_address: str
+    imap_server: str
+    imap_port: int
+    smtp_server: str
+    smtp_port: int
+    has_password: bool  # the password itself never leaves the server
+    transport: Literal["smtp", "console"]
+    last_sync_at: Optional[Utc]
+    last_error: Optional[str]
+
+
+class MailboxIn(In):
+    email_address: Email
+    password: Optional[str] = None  # None: keep the saved one
+    imap_server: str = Field(max_length=255)
+    imap_port: int = Field(993, ge=1, le=65535)
+    smtp_server: str = Field(max_length=255)
+    smtp_port: int = Field(587, ge=1, le=65535)
+
+
+class MailboxTest(BaseModel):
+    ok: bool
+    message: str
+
+
+class SearchHit(BaseModel):
+    type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice"]
+    id: int
+    title: str
+    detail: str
+    href: str
+
+
+class AskIn(In):
+    question: str = Field(min_length=2, max_length=2000)
+
+
+class AskOut(BaseModel):
+    answer: str
+    sources: list[SearchHit]
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    company: CompanySettings
+    ai_enabled: bool
+    mailbox_connected: bool
+    pending_approvals: int
+    has_data: bool
+
+
+# --- Links that work without a login ---------------------------------------------------------
+
+
+class PublicCompany(BaseModel):
+    name: str
+    phone: str
+    email: str
+
+
+class PublicRateRequest(BaseModel):
+    """What a vendor sees. Never the customer's name, other vendors or any price of ours."""
+
+    company: PublicCompany
+    ref: str
+    kind: QuoteKind
+    status: RateRequestStatus
+    partner_company: str
+    currency: Currency
+    respond_by: Optional[Utc]
+    cargo: Cargo
+    items: list[SupplyItem]
+    note: Optional[str]
+    my_offer: Optional["PublicOffer"]
+    outcome: Optional[Literal["won", "lost"]]
+    hub_url: str
+
+
+class PublicOffer(In):
+    currency: Currency
+    lines: list[ChargeLine] = Field(min_length=1, max_length=50)
+    carrier: Optional[str] = Field(None, max_length=255)
+    routing: Optional[str] = Field(None, max_length=255)
+    transit_days: Optional[int] = Field(None, ge=0, le=365)
+    free_days: Optional[int] = Field(None, ge=0, le=365)
+    valid_until: Optional[date] = None
+    notes: Optional[str] = Field(None, max_length=5000)
+
+
+class PublicDeclineIn(In):
+    reason: str = Field("", max_length=255)
+
+
+class PublicHubRequest(BaseModel):
+    ref: str
+    status: RateRequestStatus
+    outcome: Optional[Literal["won", "lost"]]
+    origin: Optional[str]
+    destination: Optional[str]
+    commodity: Optional[str]
+    respond_by: Optional[Utc]
+    url: str
+
+
+class PublicHubJob(BaseModel):
+    ref: str
+    shipment_id: int
+    status: ShipmentStatus
+    origin: Optional[str]
+    destination: Optional[str]
+    commodity: Optional[str]
+    eta: Optional[date]
+    milestones: list[MilestoneOut]
+    agreed_total: Optional[float]
+    currency: Currency
+
+
+class PublicHubInvoice(BaseModel):
+    number: str
+    shipment_ref: Optional[str]
+    status: InvoiceStatus
+    currency: Currency
+    total: float
+    due_on: Optional[date]
+    paid_at: Optional[Utc]
+    note: Optional[str]
+
+
+class PublicHub(BaseModel):
+    """A vendor's own page: open requests, jobs, whether their bills are paid, how they score."""
+
+    company: PublicCompany
+    partner_company: str
+    currency: Currency
+    scorecard: Scorecard
+    requests: list[PublicHubRequest]
+    jobs: list[PublicHubJob]
+    invoices: list[PublicHubInvoice]
+    license_expires_on: Optional[date]
+    insurance_expires_on: Optional[date]
+
+
+class PublicMilestoneIn(In):
+    shipment_id: int
+    code: str
+    done_at: Optional[datetime] = None  # None: now
+    note: Optional[str] = Field(None, max_length=500)
+
+
+class PublicInvoiceIn(In):
+    number: str = Field(min_length=1, max_length=100)
+    shipment_id: Optional[int] = None
+    currency: Currency
+    lines: list[ChargeLine] = Field(min_length=1, max_length=50)
+    due_on: Optional[date] = None
+
+
+class PublicQuote(BaseModel):
+    """What the customer sees. Never cost, margin or vendors."""
+
+    company: PublicCompany
+    ref: str
+    status: Literal["open", "accepted", "declined", "expired"]
+    customer_name: Optional[str]
+    kind: QuoteKind
+    cargo: Cargo
+    items: list[SupplyItem]
+    currency: Currency
+    lines: list[ChargeLine]
+    total: float
+    transit_days: Optional[int]
+    valid_until: Optional[date]
+    terms: Optional[str]
+    tracking_url: Optional[str]
+
+
+class PublicDecisionIn(In):
+    decision: Literal["accept", "decline"]
+    note: str = Field("", max_length=1000)
+
+
+class PublicTracking(BaseModel):
+    company: PublicCompany
+    ref: str
+    status: ShipmentStatus
+    mode: Optional[Mode]
+    origin: Optional[str]
+    destination: Optional[str]
+    commodity: Optional[str]
+    container_no: Optional[str]
+    bl_no: Optional[str]
+    vessel: Optional[str]
+    etd: Optional[date]
+    eta: Optional[date]
+    delivered_at: Optional[Utc]
+    on_hold: bool  # an exception is open; its internal wording is not shown
+    milestones: list[MilestoneOut]
+    documents_needed: list[DocType]
+    updated_at: Utc
+
+
+ShipmentOut.model_rebuild()
+PublicRateRequest.model_rebuild()

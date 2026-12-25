@@ -1,0 +1,110 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { Toaster } from "sonner";
+import { ApiError, session } from "@/api/client";
+import { TooltipProvider } from "@/ui";
+import { ErrorBoundary } from "./error-boundary";
+import { Shell } from "./shell";
+
+const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: keyof T) =>
+  lazy(async () => ({ default: (await load())[name] as React.ComponentType }));
+
+const SignIn = page(() => import("@/features/auth/sign-in"), "SignIn");
+const Desk = page(() => import("@/features/desk/desk"), "Desk");
+const Inbox = page(() => import("@/features/inbox/inbox"), "Inbox");
+const Approvals = page(() => import("@/features/approvals/approvals"), "Approvals");
+const Agents = page(() => import("@/features/agents/agents"), "Agents");
+const Quotes = page(() => import("@/features/quotes/quotes"), "Quotes");
+const QuotePage = page(() => import("@/features/quotes/quote"), "QuotePage");
+const Shipments = page(() => import("@/features/shipments/shipments"), "Shipments");
+const ShipmentPage = page(() => import("@/features/shipments/shipment"), "ShipmentPage");
+const Invoices = page(() => import("@/features/invoices/invoices"), "Invoices");
+const Vendors = page(() => import("@/features/vendors/vendors"), "Vendors");
+const VendorPage = page(() => import("@/features/vendors/vendor"), "VendorPage");
+const Customers = page(() => import("@/features/customers/customers"), "Customers");
+const CustomerPage = page(() => import("@/features/customers/customer"), "CustomerPage");
+const Reports = page(() => import("@/features/reports/reports"), "Reports");
+const SettingsPage = page(() => import("@/features/settings/settings"), "SettingsPage");
+const RatePortal = page(() => import("@/features/portal/rate"), "RatePortal");
+const HubPortal = page(() => import("@/features/portal/hub"), "HubPortal");
+const QuotePortal = page(() => import("@/features/portal/quote"), "QuotePortal");
+const TrackPortal = page(() => import("@/features/portal/track"), "TrackPortal");
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 10_000,
+      // A wrong link or a missing permission will not fix itself.
+      retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+    },
+  },
+});
+
+export const Loading = () => (
+  <div className="grid h-full min-h-60 place-items-center text-muted" role="status" aria-label="Loading"><Loader2 className="size-5 animate-spin" /></div>
+);
+
+function RequireSession() {
+  const location = useLocation();
+  const qc = useQueryClient();
+  const [signedIn, setSignedIn] = useState(() => Boolean(session.get()));
+  useEffect(() => {
+    const out = () => { qc.clear(); setSignedIn(false); };
+    window.addEventListener("fp-signed-out", out);
+    return () => window.removeEventListener("fp-signed-out", out);
+  }, [qc]);
+  if (!signedIn) return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
+  return <Shell><ErrorBoundary key={location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <BrowserRouter>
+          <ErrorBoundary>
+            <Suspense fallback={<div className="h-dvh"><Loading /></div>}>
+              <Routes>
+                <Route path="/sign-in" element={<SignIn />} />
+                <Route path="/p/rate/:token" element={<RatePortal />} />
+                <Route path="/p/hub/:token" element={<HubPortal />} />
+                <Route path="/p/quote/:token" element={<QuotePortal />} />
+                <Route path="/p/track/:token" element={<TrackPortal />} />
+                <Route element={<RequireSession />}>
+                  <Route index element={<Desk />} />
+                  <Route path="inbox/:id?" element={<Inbox />} />
+                  <Route path="approvals" element={<Approvals />} />
+                  <Route path="agents" element={<Agents />} />
+                  <Route path="quotes" element={<Quotes />} />
+                  <Route path="quotes/:id" element={<QuotePage />} />
+                  <Route path="shipments" element={<Shipments />} />
+                  <Route path="shipments/:id" element={<ShipmentPage />} />
+                  <Route path="invoices/:id?" element={<Invoices />} />
+                  <Route path="vendors" element={<Vendors />} />
+                  <Route path="vendors/:id" element={<VendorPage />} />
+                  <Route path="customers" element={<Customers />} />
+                  <Route path="customers/:id" element={<CustomerPage />} />
+                  <Route path="reports" element={<Reports />} />
+                  <Route path="settings/:section?" element={<SettingsPage />} />
+                  {/* v1 addresses people may have bookmarked */}
+                  <Route path="emails" element={<Navigate to="/inbox" replace />} />
+                  <Route path="sessions" element={<Navigate to="/shipments" replace />} />
+                  <Route path="analytics" element={<Navigate to="/reports" replace />} />
+                  <Route path="config" element={<Navigate to="/settings" replace />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
+        </BrowserRouter>
+        <Toaster position="bottom-center" toastOptions={{ classNames: {
+          toast: "!rounded-md !border-line !bg-panel !text-ink !shadow-pop !font-sans",
+          actionButton: "!rounded !bg-action !text-action-ink !font-medium",
+          error: "!text-over",
+        } }} />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}

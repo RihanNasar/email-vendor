@@ -1,0 +1,139 @@
+import hashlib
+import hmac
+import time
+from collections import defaultdict, deque
+from datetime import timedelta
+from typing import Optional
+
+import bcrypt
+import jwt
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.db import get_db, utcnow
+from app.domain.models import User
+from app.domain.settings_store import app_secret
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def hash_password(password: str) -> str:
+    # bcrypt only reads 72 bytes and newer versions refuse longer input.
+    return bcrypt.hashpw(password.encode()[:72], bcrypt.gensalt()).decode()
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode()[:72], hashed.encode())
+    except ValueError:
+        return False
+
+
+# Checked when the login does not exist, so the answer takes equally long either way.
+_DUMMY_HASH = hash_password("no such user")
+
+
+def authenticate(user: Optional[User], password: str) -> bool:
+    ok = verify_password(password, user.password_hash if user else _DUMMY_HASH)
+    return bool(ok and user and user.active)
+
+
+def issue_token(db: Session, user: User) -> str:
+    now = int(time.time())
+    return jwt.encode(
+        {"sub": str(user.id), "ver": user.session_version, "iat": now, "exp": now + settings.session_hours * 3600},
+        app_secret(db),
+        algorithm="HS256",
+    )
+
+
+def current_user(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    """Applied to every route except login, setup, health, signed files and /public."""
+    unauthorized = HTTPException(401, "Please sign in again")
+    if credentials is None:
+        raise unauthorized
+    try:
+        claims = jwt.decode(credentials.credentials, app_secret(db), algorithms=["HS256"])
+        user = db.get(User, int(claims["sub"]))
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise unauthorized from None
+    if user is None or not user.active or claims.get("ver") != user.session_version:
+        raise unauthorized
+    own_account = request.url.path.endswith("/auth/password")
+    if user.must_change_password and not own_account and not request.url.path.endswith("/me"):
+        raise HTTPException(403, "Choose a new password first")
+    if user.role == "viewer" and request.method not in ("GET", "HEAD", "OPTIONS") and not own_account:
+        raise HTTPException(403, "Your account can view but not change things")
+    if user.last_seen_at is None or utcnow() - user.last_seen_at > timedelta(minutes=5):
+        user.last_seen_at = utcnow()
+        db.commit()
+    return user
+
+
+def owner_only(user: User = Depends(current_user)) -> User:
+    if user.role != "owner":
+        raise HTTPException(403, "Only a workspace owner can do this")
+    return user
+
+
+# --- Signed file links: usable in <img> and <iframe>, which cannot send a login header ---
+
+FILE_LINK_SECONDS = 6 * 3600
+
+
+def _file_signature(secret: str, file_id: int, expires: int) -> str:
+    return hmac.new(secret.encode(), f"file:{file_id}:{expires}".encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def file_url(db: Session, file_id: int) -> str:
+    # Rounded so the address stays the same for a while and browsers can cache it.
+    expires = (int(time.time()) // 3600 + 1) * 3600 + FILE_LINK_SECONDS
+    return f"/api/v1/files/{file_id}?e={expires}&s={_file_signature(app_secret(db), file_id, expires)}"
+
+
+def check_file_link(db: Session, file_id: int, expires: int, signature: str) -> bool:
+    expected = _file_signature(app_secret(db), file_id, expires)
+    return expires > time.time() and hmac.compare_digest(expected.encode(), signature.encode())
+
+
+# --- Rate limits for the endpoints anyone can reach ---
+
+
+class RateLimiter:
+    """Per process. Enough to stop password guessing; not meant to absorb a flood."""
+
+    def __init__(self, limit: int, seconds: int):
+        self.limit, self.seconds = limit, seconds
+        self.hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def check(self, key: str) -> None:
+        now = time.monotonic()
+        if len(self.hits) > 10_000:
+            self.hits = defaultdict(deque, {k: v for k, v in self.hits.items() if v and now - v[-1] < self.seconds})
+        window = self.hits[key]
+        while window and now - window[0] > self.seconds:
+            window.popleft()
+        if len(window) >= self.limit:
+            raise HTTPException(429, "Too many attempts. Wait a few minutes and try again.")
+        window.append(now)
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+login_limiter = RateLimiter(limit=10, seconds=300)
+public_limiter = RateLimiter(limit=120, seconds=60)
+public_write_limiter = RateLimiter(limit=20, seconds=60)
+
+
+def public_access(request: Request) -> None:
+    public_limiter.check(client_ip(request))
+    if request.method != "GET":
+        public_write_limiter.check(client_ip(request))

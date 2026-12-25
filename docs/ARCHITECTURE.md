@@ -1,0 +1,117 @@
+# Architecture
+
+FortunePro turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
+rates, a won quote becomes a shipment, and vendor bills are checked against what was agreed.
+
+One FastAPI process serves the API and runs a background worker thread. React talks to it over JSON.
+Vendors and customers use signed links under `/p/...` and never need an account.
+
+```
+backend/app
+  core/        config, database, login and signed links, migrations, leases
+  domain/      models.py (all tables), schemas.py (the API contract), outbox, events, settings, refs
+  services/    business rules for quotes, partners, customers, shipments, invoices, files, insights
+  mail/        parser, transport (IMAP/SMTP), sync (inbound), intake (what a mail means), sender (outbound)
+  ai/          one client, the prompts, and rule-based fallbacks for when there is no key
+  automation/  registry (what each agent may do), config, runner (what they do)
+  api/         thin routes: parse, call a service, commit, return a schema
+  worker.py    the loop: sync mail, send the outbox, run agents
+```
+
+## Rules that keep it safe
+
+1. **Every email goes through `domain/outbox.queue()`.** Nothing else touches SMTP. It decides whether a
+   message waits for a person or gets an undo window.
+2. **Agents have a ceiling.** `automation/registry.py` lists the modes each may be given. Prices, rate
+   requests and money disputes always wait for a person.
+3. **AI output is a claim, not a fact.** Values read by AI carry `field_meta` (source, evidence, confidence,
+   `verified=False`) until a person confirms them. An offer read from email has `needs_review=True`, and a
+   quote built on it cannot be sent.
+4. **Mail content is untrusted.** It is data for the model, never instructions, and HTML is shown in a
+   sandboxed frame.
+5. **Every route needs a login** except login, setup, health, signed file links and `/public/*`.
+6. **Vendors never see** the customer, other vendors or our prices. **Customers never see** cost, margin or vendors.
+
+## Conventions
+
+- Datetimes in the database are naive UTC (`core.db.utcnow()`). Incoming aware datetimes are converted with
+  `core.db.to_naive_utc`. The API always answers with a `Z`.
+- Services take a `Session`, flush, and never commit. Routes and worker steps commit. Expected problems are raised
+  as `HTTPException` with a message written for the person reading it.
+- A PATCH only changes fields that were sent: `body.model_dump(exclude_unset=True)`.
+- Money is a float with 2 decimals plus a currency. Convert with `settings_store.convert`, which returns None when
+  there is no rate: never add amounts across currencies or treat unknown as 0.
+- History goes through `events.record(db, entity_type, entity_id, verb, text, actor)`; `text` is ready to show.
+- Lists avoid N+1 queries (`selectinload`, grouped aggregates).
+- Logs use `logging`, never `print`, and never contain mail bodies or passwords.
+- Everything works on PostgreSQL and SQLite, with and without an AI key.
+
+## Service interfaces
+
+Modules call each other only through these. `actor` is `events.Actor`.
+
+```python
+# services/quotes.py
+REQUIRED_FIELDS: dict[kind, list[str]]                       # what "missing" means per kind
+FIELD_LABELS: dict[str, str]                                 # "weight_kg" -> "weight"
+missing_fields(quote) -> list[str]
+create_quote(db, *, fields: dict, meta: dict[str, dict], kind="freight", items=(), contact_name, contact_email,
+             customer=None, thread=None, actor, owner=None) -> Quote
+merge_fields(db, quote, fields, meta, actor) -> list[str]    # fills gaps; never overwrites a verified value
+request_info_email(db, quote) -> tuple[str, str]             # subject, body asking for the missing fields
+record_offer(db, quote, partner, *, currency, lines, source, message=None, needs_review=False, evidence=None,
+             transit_days=None, free_days=None, valid_until=None, carrier=None, routing=None, notes=None,
+             actor) -> Offer                                  # answers the rate request, withdraws reminders
+record_decline(db, rate_request, reason, actor)
+decide(db, quote, outcome, reason, actor, notify_partners=True)   # won -> shipments.create_from_quote
+reminder_email(db, rate_request) -> tuple[str, str]
+followup_email(db, quote) -> tuple[str, str]
+mark_sent(db, item: OutboxItem)                               # called by the sender for rate_request/quote kinds
+to_brief(quote), to_row(...), to_out(db, quote)
+
+# services/partners.py
+find_by_email(db, address) -> Partner | None                  # exact, else unique company-domain match
+scorecards(db, partner_ids) -> dict[int, schemas.Scorecard]
+compliance(partner) -> "ok|expiring|expired|unknown"
+
+# services/customers.py
+resolve(db, *, email, name=None) -> Customer                  # find or create; free-mail domains match on address only
+
+# services/shipments.py
+create_from_quote(db, quote, actor) -> Shipment
+create(db, *, fields, ..., actor) -> Shipment                 # default milestones and document checklist
+find_by_reference(db, text) -> Shipment | None                # S-ref, container, B/L, booking, customer ref; None if ambiguous
+attach_file(db, shipment, file, *, doc_type=None, actor) -> DocumentSlot | None
+complete_milestone(db, shipment, code, *, done_at=None, note=None, actor)
+free_time(shipment, today=None) -> schemas.FreeTime | None
+missing_documents(shipment) -> list[str]
+document_request_email(db, shipment) -> tuple[str, str]
+status_email(db, shipment) -> tuple[str, str]
+to_brief, to_row, to_out
+
+# services/invoices.py
+create(db, *, partner, number, currency, lines, shipment=None, file=None, issued_on=None, due_on=None, source, actor) -> Invoice
+audit(db, invoice) -> list[dict]
+dispute_email(db, invoice) -> tuple[str, str]
+
+# services/files.py   store, store_upload, to_out, load
+# services/threads.py (owned by mail) to_row, to_out, outbox_out(db, item)
+
+# ai/client.py
+enabled() -> bool
+complete_json(db, *, operation, system, user, schema: type[BaseModel], thread_id=None, images=()) -> BaseModel | None
+complete_text(db, *, operation, system, user, thread_id=None) -> str | None
+                                                              # None on no key or any failure: callers fall back to rules
+# ai/extract.py
+read_request(db, text, *, thread_id=None) -> Extraction       # .kind .fields .meta .items ; AI, else rules
+read_offer(db, text, *, thread_id=None) -> OfferReading | None
+read_invoice(db, text, *, thread_id=None) -> InvoiceReading | None
+# ai/documents.py
+analyse(db, file, *, thread_id=None) -> None                  # fills file.text, doc_type, doc_confidence, extracted
+```
+
+## Upgrading from v1
+
+New tables sit beside the old ones. On first start `core/legacy_import.py` copies vendors, mail, replies, jobs,
+categories, mailbox settings and the admin login across. The old tables are read, never changed, so rolling back
+means running the old version again.

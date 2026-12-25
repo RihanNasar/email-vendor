@@ -1,0 +1,95 @@
+"""What each agent is, and how far it may go.
+
+off   the agent does nothing
+ask   it writes the email and waits in Approvals
+auto  the email leaves by itself after the undo window
+
+An agent can only be given the modes listed here. Prices and money disputes never leave
+without a person, whatever anyone sets.
+"""
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class AgentSpec:
+    key: str
+    name: str
+    description: str
+    default_mode: str
+    allowed_modes: tuple[str, ...] = ("off", "ask", "auto")
+    options: dict[str, float] = field(default_factory=dict)
+    option_labels: dict[str, str] = field(default_factory=dict)
+
+
+AGENTS: dict[str, AgentSpec] = {
+    a.key: a
+    for a in [
+        AgentSpec(
+            "triage",
+            "Triage",
+            "Reads every new email, sorts it, writes a one-line summary and pulls out the shipment details. "
+            "It never sends anything.",
+            "auto",
+            ("off", "auto"),
+        ),
+        AgentSpec(
+            "intake",
+            "Intake",
+            "When a request is missing something you need to price it, asks the customer for exactly that.",
+            "ask",
+        ),
+        AgentSpec(
+            "rate_chaser",
+            "Rate chaser",
+            "Reminds vendors who have not answered a rate request. Stops as soon as they reply.",
+            "ask",
+            options={"after_hours": 6, "max_reminders": 2},
+            option_labels={
+                "after_hours": "Hours of silence before a reminder",
+                "max_reminders": "Reminders per vendor",
+            },
+        ),
+        AgentSpec(
+            "status_responder",
+            "Status responder",
+            'Answers "where is my shipment?" using the milestones on file and the tracking link.',
+            "ask",
+        ),
+        AgentSpec(
+            "document_chaser",
+            "Document chaser",
+            "Asks for documents that are still missing when arrival is close.",
+            "ask",
+            options={"days_before_eta": 5, "repeat_days": 2},
+            option_labels={"days_before_eta": "Days before arrival to start", "repeat_days": "Days between reminders"},
+        ),
+        AgentSpec(
+            "quote_followup",
+            "Quote follow-up",
+            "Checks in with customers who have not answered a quote.",
+            "ask",
+            options={"after_days": 2, "max_followups": 2},
+            option_labels={"after_days": "Days without an answer", "max_followups": "Follow-ups per quote"},
+        ),
+        AgentSpec(
+            "free_time_watch",
+            "Free-time watch",
+            "Warns you before demurrage starts and keeps count of what it costs once it has.",
+            "auto",
+            ("off", "auto"),
+            options={"warn_days": 3},
+            option_labels={"warn_days": "Days before the last free day to warn"},
+        ),
+        AgentSpec(
+            "invoice_auditor",
+            "Invoice auditor",
+            "Compares each vendor invoice with the rate they quoted and drafts a query when they differ.",
+            "ask",
+            ("off", "ask"),
+        ),
+    ]
+}
+
+# These always wait for a person, even if the agent is on auto.
+ALWAYS_ASK_KINDS = {"quote", "invoice_dispute", "rate_request"}

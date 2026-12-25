@@ -1,0 +1,542 @@
+"""Vendor bills, checked line by line against the rate the vendor agreed to."""
+
+import re
+from collections.abc import Iterable
+from datetime import date, timedelta
+from difflib import SequenceMatcher
+from typing import Any, Optional
+
+from fastapi import HTTPException
+from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.db import utcnow
+from app.domain import outbox, settings_store
+from app.domain import schemas as s
+from app.domain.events import Actor, record
+from app.domain.models import File, Invoice, OutboxItem, Partner, Shipment, User
+from app.services import files, shipments
+
+LOAD = (joinedload(Invoice.partner), joinedload(Invoice.shipment), joinedload(Invoice.file))
+
+# Where each status may go next. Paid can be taken back, in case it was the wrong row.
+NEXT = {
+    "received": ("approved", "disputed", "paid"),
+    "approved": ("paid", "disputed", "received"),
+    "disputed": ("approved", "received"),
+    "paid": ("approved",),
+}
+
+
+def money(amount: float, currency: str) -> str:
+    text = f"{abs(amount):,.2f}".removesuffix(".00")
+    return f"{'-' if amount < 0 else ''}{currency} {text}"
+
+
+# --- Recognising the same charge under another name ----------------------------------------------
+
+# First match wins, so the specific names come before the general ones.
+_CHARGES = [
+    ("thc", r"\b[od]?thc\b|terminal handling|\bterminal (charge|fee)"),
+    ("fuel", r"\bfuel\b|\bfsc\b|\bbaf\b|\bbunker\b|\bebs\b|\blss\b|low sulphur"),
+    ("currency adjustment", r"\bcaf\b|currency adjustment"),
+    ("peak season", r"\bpss\b|peak season"),
+    ("rate increase", r"\bgri\b|general rate increase"),
+    ("security", r"\bisps\b|\bssc\b|security"),
+    ("manifest", r"\bens\b|\bams\b|\baci\b|manifest"),
+    ("demurrage", r"demurrage"),
+    ("detention", r"detention|waiting time|truck waiting"),
+    ("storage", r"\bstorage\b|warehous"),
+    ("insurance", r"insurance"),
+    ("customs", r"customs|clearance|brokerage|declaration"),
+    (
+        "documentation",
+        r"\bdocs?\b|document|\bb ?l (fee|charge|issu\w*)|bill of lading|\bawb (fee|charge)|air ?waybill|telex",
+    ),
+    ("delivery order", r"\bd ?o (fee|charge)|delivery order"),
+    ("pickup", r"pick ?up|collection|pre carriage|origin haulage"),
+    ("delivery", r"deliver|last mile|on carriage|destination haulage"),
+    ("haulage", r"haulage|trucking|drayage|cartage|inland|transport"),
+    ("tax", r"\bvat\b|\bgst\b|\btax\b"),
+    ("handling", r"handling"),
+    ("freight", r"\bfreight\b|\bo ?f\b|\bbof\b|\bocean\b|\bsea\b"),
+]
+_CHARGES = [(name, re.compile(pattern)) for name, pattern in _CHARGES]
+_NOISE = {"fee", "fees", "charge", "charges", "cost", "costs", "surcharge", "per", "the", "for", "of", "and", "x"}
+_LUMP = re.compile(r"\ball ?in\b|\btotal\b|lump|as agreed|as per (quot|agree)|door to door|agreed (rate|price)|package rate")
+
+
+def _plain(label: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", label.lower().replace("&", " and ").replace("/", " ")).strip()
+
+
+def charge_key(label: str) -> tuple[str, str]:
+    """(what is charged, at which end). "Sea freight" and "Ocean freight 40HC" both give ("freight", "")."""
+    text = _plain(label)
+    end = ""
+    if re.search(r"\borigin\b|\bothc\b|\bexport\b|\bpol\b", text):
+        end = "origin"
+    elif re.search(r"\bdestination\b|\bdest\b|\bdthc\b|\bimport\b|\bpod\b", text):
+        end = "destination"
+    for name, pattern in _CHARGES:
+        if pattern.search(text):
+            return name, end
+    words = [w for w in text.split() if w not in _NOISE and not w.isdigit()]
+    return " ".join(sorted(words)) or text, end
+
+
+def _match(key: tuple[str, str], agreed: Iterable[tuple[str, str]]) -> Optional[tuple[str, str]]:
+    agreed = list(agreed)
+    if key in agreed:
+        return key
+    # "THC" on one side and "Destination THC" on the other is the same charge, unless both ends were agreed.
+    same = [k for k in agreed if k[0] == key[0] and (not key[1] or not k[1])]
+    if len(same) == 1:
+        return same[0]
+    known = {name for name, _ in _CHARGES}
+    if key[0] in known:
+        return None
+    close = [(SequenceMatcher(None, key[0], k[0]).ratio(), k) for k in agreed if k[0] not in known]
+    best = max(close, default=(0, None))
+    return best[1] if best[0] >= 0.85 else None
+
+
+# --- The audit --------------------------------------------------------------------------------------
+
+
+def _number(text: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", text.upper())
+
+
+def is_duplicate(invoice: Invoice) -> bool:
+    return any(f["kind"] == "duplicate" for f in invoice.findings or [])
+
+
+def agreed_lines(db: Session, invoice: Invoice) -> Optional[list[dict[str, Any]]]:
+    """The shipment's agreed cost in the invoice's currency. None: nothing agreed with this vendor, or no rate."""
+    job = invoice.shipment
+    if job is None or (job.partner_id and job.partner_id != invoice.partner_id):
+        return None
+    lines = job.cost_lines or ([{"label": "Agreed total", "amount": job.cost_total}] if job.cost_total else [])
+    company = settings_store.company(db)
+    result = []
+    for line in lines:
+        amount = settings_store.convert(company, line["amount"], job.currency, invoice.currency)
+        if amount is None:
+            return None
+        result.append({"label": line["label"], "amount": amount})
+    return result or None
+
+
+def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
+    """This vendor's invoices that came before this one."""
+    query = select(Invoice).where(Invoice.partner_id == invoice.partner_id).options(*LOAD).order_by(Invoice.id)
+    if invoice.id:
+        query = query.where(Invoice.id < invoice.id)
+    return [i for i in db.scalars(query) if i is not invoice]
+
+
+def _add(groups: dict, key: tuple[str, str], label: str, amount: float) -> None:
+    known = groups.setdefault(key, [label, 0.0])
+    known[1] = round(known[1] + amount, 2)
+
+
+def _finding(kind: str, label: str, message: str, expected: Optional[float] = None, billed: Optional[float] = None):
+    return {"kind": kind, "label": label, "expected": expected, "billed": billed, "message": message}
+
+
+def audit(db: Session, invoice: Invoice) -> list[dict]:
+    """Fills findings and expected_total: what this invoice should have come to.
+
+    Earlier invoices for the same job count towards the agreed amount, so part-billing passes and billing the
+    same thing twice does not. Billing less than agreed is never a finding.
+    """
+    db.flush()
+    invoice.findings, invoice.expected_total = _check(db, invoice)
+    db.flush()
+    return invoice.findings
+
+
+def _check(db: Session, invoice: Invoice) -> tuple[list[dict], Optional[float]]:
+    currency, job = invoice.currency, invoice.shipment
+    earlier = _earlier(db, invoice)
+    for other in earlier:
+        # A vendor often corrects a disputed invoice and sends it again under the same number.
+        corrected = other.status == "disputed" and round(other.total - invoice.total, 2) != 0
+        if _number(other.number) == _number(invoice.number) and not corrected and not is_duplicate(other):
+            text = f"Invoice {other.number} was already received on {shipments.day(other.created_at)}"
+            return [_finding("duplicate", invoice.number, text, 0.0, invoice.total)], 0.0
+    if job is None:
+        return [], None
+
+    # What is disputed is expected to be replaced, so it does not use up the agreed amount.
+    before = [
+        i for i in earlier if i.shipment_id == job.id and i.status != "disputed" and not is_duplicate(i)
+    ]
+    agreed = agreed_lines(db, invoice)
+    company = settings_store.company(db)
+    tolerance = company.invoice_tolerance_pct / 100
+    billed_before: Optional[float] = 0.0
+    for other in before:
+        amount = settings_store.convert(company, other.total, other.currency, currency)
+        billed_before = None if amount is None or billed_before is None else round(billed_before + amount, 2)
+
+    twin = next((i for i in before if i.currency == currency and round(i.total - invoice.total, 2) == 0), None)
+    if twin:
+        # Two equal instalments of one agreed price are fine; the same bill under a new number is not.
+        limit = sum(line["amount"] for line in agreed) * (1 + tolerance) if agreed else None
+        if limit is None or billed_before is None or billed_before + invoice.total > limit + 0.005:
+            text = f"Same shipment and same amount as invoice {twin.number}"
+            return [_finding("duplicate", invoice.number, text, 0.0, invoice.total)], 0.0
+
+    if job.partner_id and job.partner_id != invoice.partner_id:
+        if not (job.cost_lines or job.cost_total):
+            return [], None
+        text = f"There is no agreed rate with this vendor for {job.ref}"
+        return [_finding("new_charge", "No agreed rate", text, None, invoice.total)], None
+    if agreed is None:
+        if job.cost_lines or job.cost_total:
+            text = (
+                f"Billed in {currency}, agreed in {job.currency}, and there is no exchange rate to compare them. "
+                "Add one in Settings."
+            )
+            return [_finding("currency", "Currency", text, None, invoice.total)], None
+        return [], None
+    return _compare(db, invoice, agreed, before, billed_before, tolerance)
+
+
+def _compare(
+    db: Session,
+    invoice: Invoice,
+    agreed: list[dict],
+    before: list[Invoice],
+    billed_before: Optional[float],
+    tolerance: float,
+) -> tuple[list[dict], Optional[float]]:
+    currency = invoice.currency
+    company = settings_store.company(db)
+    allowed: dict[tuple[str, str], list] = {}
+    for line in agreed:
+        _add(allowed, charge_key(line["label"]), line["label"], line["amount"])
+
+    def group(lines: Iterable[dict], rate_from: str, into: dict) -> bool:
+        for line in lines:
+            amount = settings_store.convert(company, line["amount"], rate_from, currency)
+            if amount is None:
+                return False
+            key = charge_key(line["label"])
+            _add(into, _match(key, allowed) or key, line["label"], amount)
+        return True
+
+    billed: dict[tuple[str, str], list] = {}
+    group(invoice.lines or [], currency, billed)
+    used: dict[tuple[str, str], list] = {}
+    all_known = all([group(other.lines or [], other.currency, used) for other in before])
+    if billed_before is None or not all_known:
+        text = "An earlier invoice for this job is in a currency without an exchange rate, so the total can't be checked"
+        return [_finding("currency", "Currency", text, None, invoice.total)], None
+
+    # One figure for everything, on either side, can only be compared as a total.
+    agreed_total = round(sum(line["amount"] for line in agreed), 2)
+    everything = [*used.items(), *billed.items()]
+    lump_agreed = len(allowed) == 1 and (
+        _LUMP.search(_plain(agreed[0]["label"])) or not any(k in allowed for k, _ in everything)
+    )
+    lump_billed = len(allowed) > 1 and any(
+        _LUMP.search(_plain(label)) or (key[0] == "freight" and amount > allowed.get(key, [0, 0])[1] * (1 + tolerance))
+        for key, (label, amount) in everything
+        if len(billed) == 1 or key in used
+    )
+    within = billed_before + invoice.total <= agreed_total * (1 + tolerance) + 0.005
+    if lump_agreed or (lump_billed and (within or any(_LUMP.search(_plain(v[0])) for _, v in everything))):
+        left = max(0.0, round(agreed_total - billed_before, 2))
+        if within:
+            return [], round(min(invoice.total, left), 2)
+        text = _amount_text("Total", invoice.total, agreed_total, billed_before, currency)
+        return [_finding("amount", "Total", text, left, invoice.total)], left
+
+    findings, expected = [], 0.0
+    for key, (label, amount) in billed.items():
+        if key not in allowed:
+            if amount > 0:
+                text = f"{label}: {money(amount, currency)} is not in the agreed rate"
+                findings.append(_finding("new_charge", label, text, None, amount))
+            else:
+                expected += amount  # a credit
+            continue
+        limit, so_far = allowed[key][1], used.get(key, ["", 0.0])[1]
+        left = max(0.0, round(limit - so_far, 2))
+        expected += min(amount, left)
+        if amount > 0 and so_far + amount > limit + abs(limit) * tolerance + 0.005:
+            text = _amount_text(label, amount, limit, so_far, currency)
+            findings.append(_finding("amount", label, text, left, amount))
+    return findings, round(expected, 2)
+
+
+def _amount_text(label: str, billed: float, agreed: float, before: float, currency: str) -> str:
+    over = money(billed - max(0.0, agreed - before), currency)
+    already = f", of which {money(before, currency)} was already billed" if before else ""
+    return f"{label}: billed {money(billed, currency)}, agreed {money(agreed, currency)}{already}. {over} too much"
+
+
+# --- Creating and changing -----------------------------------------------------------------------------
+
+
+def _clean(lines: Iterable[Any]) -> list[dict]:
+    rows = [line.model_dump() if isinstance(line, s.ChargeLine) else dict(line) for line in lines]
+    return [{"label": str(r["label"]).strip() or "Charge", "amount": round(float(r["amount"]), 2)} for r in rows]
+
+
+def _summary(invoice: Invoice) -> str:
+    if is_duplicate(invoice):
+        return "looks like a duplicate"
+    if invoice.findings:
+        over = overcharge(invoice)
+        if over and over > 0:
+            return f"{money(over, invoice.currency)} over the agreed rate"
+        return "needs checking"
+    return "matches the agreed rate" if invoice.expected_total is not None else "no agreed rate to compare with"
+
+
+def create(
+    db: Session,
+    *,
+    partner: Partner,
+    number: str,
+    currency: str,
+    lines: Iterable[Any],
+    shipment: Optional[Shipment] = None,
+    file: Optional[File] = None,
+    issued_on: Optional[date] = None,
+    due_on: Optional[date] = None,
+    note: Optional[str] = None,
+    source: str,
+    actor: Actor,
+) -> Invoice:
+    lines = _clean(lines)
+    if due_on is None and partner.payment_terms_days is not None:
+        due_on = (issued_on or utcnow().date()) + timedelta(days=partner.payment_terms_days)
+    invoice = Invoice(
+        partner=partner,
+        partner_id=partner.id,
+        number=number.strip()[:100],
+        currency=currency,
+        lines=lines,
+        total=round(sum(line["amount"] for line in lines), 2),
+        shipment=shipment,
+        file=file,
+        issued_on=issued_on,
+        due_on=due_on,
+        note=note,
+        source=source,
+        status="received",
+        findings=[],
+    )
+    if file:
+        file.doc_type = file.doc_type or "vendor_invoice"
+        file.partner_id = file.partner_id or partner.id
+        file.shipment_id = file.shipment_id or (shipment.id if shipment else None)
+    db.add(invoice)
+    audit(db, invoice)
+    text = f"Invoice {invoice.number} from {partner.company}: {money(invoice.total, currency)}, {_summary(invoice)}"
+    record(db, "invoice", invoice.id, "created", text, actor)
+    if shipment:
+        record(db, "shipment", shipment.id, "invoice", text, actor, invoice_id=invoice.id)
+    return invoice
+
+
+def get(db: Session, invoice_id: int) -> Invoice:
+    row = db.scalar(select(Invoice).where(Invoice.id == invoice_id).options(*LOAD))
+    if row is None:
+        raise HTTPException(404, "No such invoice")
+    return row
+
+
+def for_shipment(db: Session, shipment_id: int) -> list[Invoice]:
+    return list(db.scalars(select(Invoice).where(Invoice.shipment_id == shipment_id).options(*LOAD).order_by(Invoice.id)))
+
+
+def _recheck_later(db: Session, partner_id: int, after: int, shipment_ids: set[Optional[int]], numbers: set[str]) -> None:
+    """Later unsettled invoices were judged with this one in mind."""
+    query = (
+        select(Invoice)
+        .where(Invoice.partner_id == partner_id, Invoice.id > after, Invoice.status == "received")
+        .options(*LOAD)
+        .order_by(Invoice.id)
+    )
+    for other in db.scalars(query).all():
+        if (other.shipment_id and other.shipment_id in shipment_ids) or _number(other.number) in numbers:
+            audit(db, other)
+
+
+def _set_status(db: Session, invoice: Invoice, status: str, actor: Actor) -> None:
+    if status == invoice.status:
+        return
+    if status not in NEXT[invoice.status]:
+        if invoice.status == "disputed" and status == "paid":
+            raise HTTPException(409, "This invoice is disputed. Approve it first, then mark it paid.")
+        raise HTTPException(409, f"An invoice that is {invoice.status} cannot become {status}")
+    was_paid = invoice.status == "paid"
+    invoice.status = status
+    invoice.paid_at = utcnow() if status == "paid" else None
+    text = f"Invoice {invoice.number} {'marked as not paid' if was_paid else status}"
+    record(db, "invoice", invoice.id, "status", text, actor, status=status)
+    if invoice.shipment_id:
+        record(db, "shipment", invoice.shipment_id, "invoice", text, actor, invoice_id=invoice.id)
+
+
+def update(db: Session, invoice: Invoice, changes: dict[str, Any], actor: Actor) -> None:
+    """changes: only what was sent."""
+    before = {"shipments": {invoice.shipment_id}, "numbers": {_number(invoice.number)}, "status": invoice.status}
+    said = []
+    status = changes.get("status")
+    content = {"number", "shipment_id", "lines"} & {k for k, v in changes.items() if v is not None or k == "shipment_id"}
+    if invoice.status == "paid" and content and status != "approved":
+        raise HTTPException(409, "This invoice is paid. Mark it as not paid before changing it.")
+    if changes.get("number") and changes["number"] != invoice.number:
+        said.append(f"Number changed from {invoice.number} to {changes['number']}")
+        invoice.number = changes["number"]
+    if "shipment_id" in changes and changes["shipment_id"] != invoice.shipment_id:
+        invoice.shipment = shipments.linked(db, Shipment, changes["shipment_id"], "shipment")
+        said.append(f"Linked to {invoice.shipment.ref}" if invoice.shipment else "Shipment removed")
+    if changes.get("lines") is not None:
+        if not changes["lines"]:
+            raise HTTPException(400, "An invoice needs at least one line")
+        old = invoice.total
+        invoice.lines = _clean(changes["lines"])
+        invoice.total = round(sum(line["amount"] for line in invoice.lines), 2)
+        moved = f": total {money(old, invoice.currency)} to {money(invoice.total, invoice.currency)}"
+        said.append("Lines changed" + (moved if old != invoice.total else ""))
+    if "due_on" in changes and changes["due_on"] != invoice.due_on:
+        invoice.due_on = changes["due_on"]
+        said.append(f"Due on {shipments.day(invoice.due_on)}" if invoice.due_on else "Due date removed")
+    if "note" in changes:
+        invoice.note = changes["note"] or None
+    if content:
+        audit(db, invoice)
+    if said:
+        record(db, "invoice", invoice.id, "updated", ". ".join(said), actor)
+    if status:
+        _set_status(db, invoice, status, actor)
+    if content or "disputed" in (before["status"], invoice.status):
+        db.flush()
+        _recheck_later(
+            db,
+            invoice.partner_id,
+            invoice.id,
+            before["shipments"] | {invoice.shipment_id},
+            before["numbers"] | {_number(invoice.number)},
+        )
+    db.flush()
+
+
+# --- Disputes --------------------------------------------------------------------------------------------
+
+
+def dispute_email(db: Session, invoice: Invoice) -> tuple[str, str]:
+    """A polite query listing each difference with its numbers."""
+    c = invoice.currency
+    lines = []
+    for f in invoice.findings or []:
+        label, expected, billed = f["label"], f.get("expected"), f.get("billed")
+        if f["kind"] == "duplicate":
+            lines.append(f"- {f['message']}. Please confirm that this one can be cancelled.")
+        elif f["kind"] == "amount":
+            over = money((billed or 0) - (expected or 0), c)
+            lines.append(f"- {label}: billed {money(billed, c)}, we expected {money(expected, c)}. Difference: {over}")
+        elif f["kind"] == "currency":
+            agreed = invoice.shipment.currency if invoice.shipment else "another currency"
+            lines.append(f"- Currency: billed in {c}, while the rate we agreed is in {agreed}")
+        elif invoice.expected_total is None:
+            lines.append(f"- We have no agreed rate on file with you for this job ({money(billed, c)} billed)")
+        else:
+            lines.append(f"- {label}: billed {money(billed, c)}, which is not part of the agreed rate")
+    job = f" for shipment {invoice.shipment.ref}" if invoice.shipment else ""
+    paragraphs = [f"Thank you for invoice {invoice.number}{job}, total {money(invoice.total, c)}."]
+    if lines:
+        paragraphs += ["When we compared it with the rate we agreed, we found this:", "\n".join(lines)]
+    over = overcharge(invoice)
+    if over and over > 0 and not is_duplicate(invoice):
+        paragraphs.append(f"By our count the total should be {money(invoice.expected_total, c)}.")
+    ask = "Could you send a corrected invoice or a credit note, or tell us what the difference is for?"
+    paragraphs.append(ask if lines else "Could you help us with a question about this invoice?")
+    company = settings_store.company(db)
+    name = invoice.partner.contact_name
+    sign_off = [company.signature_name, company.signature_title, company.company_name, company.phone]
+    closing = "\n".join(["Kind regards,", *(x for x in sign_off if x)])
+    body = "\n\n".join([f"Hello {name}," if name else "Hello,", *paragraphs, closing])
+    return f"Question about invoice {invoice.number}{job}", body
+
+
+def dispute(db: Session, invoice: Invoice, user: User) -> OutboxItem:
+    if invoice.status == "paid":
+        raise HTTPException(409, "This invoice is already paid. Mark it as not paid first.")
+    if not invoice.findings:
+        raise HTTPException(409, "Nothing to query: this invoice has no differences")
+    waiting = db.scalar(
+        select(OutboxItem)
+        .where(
+            OutboxItem.invoice_id == invoice.id, OutboxItem.kind == "invoice_dispute", OutboxItem.status == "pending"
+        )
+        .order_by(OutboxItem.id.desc())
+        .limit(1)
+    )
+    subject, body = dispute_email(db, invoice)
+    update(db, invoice, {"status": "disputed"}, Actor.user(user))
+    if waiting:
+        return waiting
+    item = outbox.queue(
+        db,
+        author="user",
+        kind="invoice_dispute",
+        title=f"Query invoice {invoice.number} from {invoice.partner.company}",
+        to=[invoice.partner.email],
+        subject=subject,
+        body=body,
+        shipment=invoice.shipment,
+        partner=invoice.partner,
+        invoice=invoice,
+        user=user,
+    )
+    item.status, item.send_at, item.decided_by_id = "pending", None, None
+    db.flush()
+    return item
+
+
+# --- API shapes ---------------------------------------------------------------------------------------------
+
+
+def overcharge(invoice: Invoice) -> Optional[float]:
+    return None if invoice.expected_total is None else round(invoice.total - invoice.expected_total, 2)
+
+
+def to_row(invoice: Invoice) -> s.InvoiceRow:
+    plain = ("id", "number", "status", "currency", "total", "expected_total", "issued_on", "due_on", "source")
+    return s.InvoiceRow(
+        **{name: getattr(invoice, name) for name in plain},
+        created_at=invoice.created_at,
+        partner=s.PartnerBrief.model_validate(invoice.partner),
+        shipment=shipments.to_brief(invoice.shipment),
+        overcharge=overcharge(invoice),
+        findings=invoice.findings or [],
+    )
+
+
+def to_out(db: Session, invoice: Invoice) -> s.InvoiceOut:
+    return s.InvoiceOut(
+        **to_row(invoice).model_dump(),
+        lines=invoice.lines or [],
+        expected_lines=agreed_lines(db, invoice) or [],
+        note=invoice.note,
+        paid_at=invoice.paid_at,
+        file=files.to_out(db, invoice.file),
+    )
+
+
+def search_filter(q: str) -> ColumnElement[bool]:
+    q = q.strip()
+    return or_(
+        shipments.contains(Invoice.number, q),
+        Invoice.partner_id.in_(select(Partner.id).where(shipments.contains(Partner.company, q))),
+        Invoice.shipment_id.in_(select(Shipment.id).where(shipments.contains(Shipment.ref, q))),
+    )
