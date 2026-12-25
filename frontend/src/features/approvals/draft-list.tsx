@@ -7,20 +7,23 @@ import { useAuthorName, useCountdown, type Item } from "./use-outbox";
 
 interface Group { author: string; items: Item[] }
 
-export function DraftList({ groups, selected, opened, onOpen, onReview }: { groups: Group[]; selected?: number; opened: number | null; onOpen: (id: number) => void; onReview?: (items: Item[]) => void }) {
+export function DraftList({ groups, selected, opened, onOpen, mayDecide, onReview }: { groups: Group[]; selected?: number; opened: number | null; onOpen: (id: number) => void; mayDecide: (item: Item) => boolean; onReview: (items: Item[]) => void }) {
   const author = useAuthorName();
-  return groups.map((g) => (
+  return groups.map((g) => {
+    const mine = g.items.filter(mayDecide);
+    return (
     <section key={g.author} aria-label={g.author ? `From ${author(g.author)}` : undefined}>
       {g.author && (
         <header className="sticky top-0 z-10 flex h-9 items-center gap-2 border-b border-line bg-sunken pl-4 pr-3 text-sm">
           {g.author === "user" ? <PenLine className="size-4 text-muted" aria-hidden /> : <Bot className="size-4 text-action" aria-hidden />}
           <h2 className="flex-1 font-sans text-sm font-semibold">{g.author === "user" ? "Stopped before sending" : author(g.author)} <span className="num font-normal text-muted">{g.items.length}</span></h2>
-          {onReview && g.items.length > 1 && <button type="button" onClick={() => onReview(g.items)} className="rounded-sm font-medium text-action hover:underline">Review {g.items.length} together</button>}
+          {mine.length > 1 && <button type="button" onClick={() => onReview(mine)} className="rounded-sm font-medium text-action hover:underline">Review {mine.length} together</button>}
         </header>
       )}
       <ul>{g.items.map((item) => <DraftRow key={item.id} item={item} current={item.id === selected} opened={item.id === opened} onOpen={() => onOpen(item.id)} named={!g.author} />)}</ul>
     </section>
-  ));
+    );
+  });
 }
 
 function DraftRow({ item, current, opened, onOpen, named }: { item: Item; current: boolean; opened: boolean; onOpen: () => void; named: boolean }) {

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.automation import config as agent_config  # noqa: F401  (registers agent names for events)
 from app.core import tenancy
 from app.core.config import settings
-from app.core.db import get_db
+from app.core.db import get_db, utcnow
 from app.core.roles import ROLES, permissions
 from app.core.security import (
     allowed,
@@ -25,8 +25,8 @@ from app.core.security import (
 from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.events import Actor, record
-from app.domain.models import Membership, OutboxItem, Partner, Thread, User, Workspace
-from app.services import workspaces
+from app.domain.models import Membership, Partner, Thread, User, Workspace
+from app.services import insights, workspaces
 
 router = APIRouter()
 
@@ -91,6 +91,8 @@ def switch_workspace(body: s.SwitchIn, user: User = Depends(current_user), db: S
     membership = next((m for m in _memberships(db, user) if m.workspace_id == body.workspace_id), None)
     if membership is None:
         raise HTTPException(404, "You are not part of that company")
+    membership.last_seen_at = utcnow()  # the next sign-in opens this one
+    db.commit()
     return _session(db, membership)
 
 
@@ -115,10 +117,10 @@ def _choice(m: Membership) -> s.WorkspaceChoice:
 
 
 @router.get("/me", response_model=s.MeOut)
-def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def me(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     here = tenancy.required(db)
     memberships = _memberships(db, user)
-    mine = next((m for m in memberships if m.workspace_id == here), None)
+    mine = None if request.state.support else next(m for m in memberships if m.workspace_id == here)
     if mine:
         user_out = workspaces.user_out(mine)
     else:  # support: looking in from outside
@@ -138,7 +140,7 @@ def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
         company=settings_store.company(db),
         ai_enabled=bool(settings.openai_api_key),
         mailbox_connected=settings_store.mailbox(db).connected,
-        pending_approvals=db.scalar(select(func.count(OutboxItem.id)).where(OutboxItem.status == "pending")) or 0,
+        pending_approvals=insights.pending_approvals(db, permissions(user.role) or None),
         has_data=bool(db.scalar(select(Thread.id).limit(1)) or db.scalar(select(Partner.id).limit(1))),
     )
 

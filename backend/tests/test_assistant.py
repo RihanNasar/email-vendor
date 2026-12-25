@@ -173,3 +173,14 @@ def test_pressing_the_button_needs_the_right_role(client, db):
     body = {"kind": "ask_vendors", "target_id": q.id, "partner_ids": [p.id]}
     assert ops_person.post("/api/v1/ask/act", json=body).status_code == 403
     assert client.post("/api/v1/ask/act", json={**body, "target_id": 999}).status_code == 404
+
+
+def test_it_offers_only_what_the_person_may_do(client, db, ai):
+    q = ops.quote(db)
+    ops.partner(db)
+    fake = ai(
+        [("suggest_action", {"action": "ask_vendors", "reference": q.ref, "vendors": ["Gulf"]})], "Ask Sales to do it."
+    )
+    viewer = sign_in(db, make_user(db, "viewer", "viewer@example.com"))
+    assert viewer.post("/api/v1/ask", json={"question": "Ask Gulf Line"}).json()["actions"] == []
+    assert "may not do this" in fake.tool_results()[0]

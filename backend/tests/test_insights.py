@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 from app.core import security
 from app.core.db import utcnow
 from app.domain import models as m
+from app.domain import outbox
 from app.domain.events import SYSTEM, Actor, record
 from app.main import app
 from app.services import insights, invoices, shipments
 from tests import ops
-from tests.conftest import make_user
+from tests.conftest import make_user, sign_in
 from tests.ops import at, days
 
 # Enough for a freight request to be priced.
@@ -355,3 +356,34 @@ def test_a_login_is_needed_and_a_viewer_may_read(db, path):
     headers = {"Authorization": f"Bearer {security.issue_token(db, viewer, 1)}"}
     assert TestClient(app, headers=headers).get(f"/api/v1{path}").status_code == 200
     assert TestClient(app).get(f"/api/v1{path}").status_code == 401
+
+
+def test_the_desk_follows_the_role(client, db):
+    ops.quote(db)
+    who = ops.partner(db)
+    job = ops.job(db, who)
+    bill = ops.bill(db, who, [("Ocean freight", 1850.0)], shipment=job, due_on=days(1))
+    outbox.queue(
+        db,
+        author="invoice_auditor",
+        kind="invoice_dispute",
+        title="Query it",
+        to=["a@b.example"],
+        subject="s",
+        body="b",
+    )
+    outbox.queue(
+        db, author="rate_buyer", kind="rate_request", title="Ask for rates", to=["a@b.example"], subject="s", body="b"
+    )
+    db.commit()
+    seen = {}
+    for role in ("operator", "accounts", "sales", "operations", "viewer"):
+        person = sign_in(db, make_user(db, role, f"{role}@example.com"))
+        out = person.get("/api/v1/desk").json()
+        assert person.get("/api/v1/me").json()["pending_approvals"] == out["pending_approvals"]
+        seen[role] = ({i["key"].split("-")[0] for i in out["items"]}, out["pending_approvals"])
+    assert seen["operator"] == seen["viewer"] == ({"quote", "invoice", "approvals"}, 2)
+    assert seen["accounts"] == ({"invoice", "approvals"}, 1)
+    assert seen["sales"] == ({"quote", "approvals"}, 1)
+    assert seen["operations"] == (set(), 0)
+    assert bill.status == "received"

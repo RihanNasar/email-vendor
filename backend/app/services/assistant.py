@@ -5,7 +5,7 @@ import json
 import logging
 import re
 import statistics
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import timedelta
 from typing import Any, Optional
 
@@ -50,13 +50,16 @@ Today is {today} (UTC). The workspace currency is {currency}."""
 class Desk:
     """Runs the tools and remembers what was looked at."""
 
-    def __init__(self, db: Session):
-        self.db = db
+    def __init__(self, db: Session, permissions: Collection[str] = ()):
+        self.db, self.permissions = db, permissions
         self.opened: list[s.SearchHit] = []
         self.listed: list[s.SearchHit] = []
         self.actions: list[s.AskAction] = []
 
     def suggest_action(self, action: str, reference: str, vendors: Any = ()) -> Any:
+        wanted = actions.ACTIONS.get(str(action))
+        if wanted and wanted.permission not in self.permissions:
+            raise HTTPException(403, "The person asking may not do this. A colleague with another role can")
         names = [str(v) for v in vendors] if isinstance(vendors, (list, tuple)) else [str(vendors)]
         found = actions.propose(self.db, str(action), str(reference), names)
         if found not in self.actions and len(self.actions) < MAX_ACTIONS:
@@ -347,13 +350,14 @@ TOOLS: dict[str, tuple[str, dict, Callable]] = {
 # --- Asking ----------------------------------------------------------------------------------------
 
 
-def ask(db: Session, question: str) -> s.AskOut:
+def ask(db: Session, question: str, permissions: Collection[str] = ()) -> s.AskOut:
+    """permissions: of the person asking. They are not offered what they may not do."""
     question = question.replace("\x00", "").strip()
     if not ai.enabled():
         return _from_search(db, question, "Written answers need an AI key, which an owner can add to the server.")
     if ai.over_budget(db):
         return _from_search(db, question, "This month's AI budget is used up, so here is a plain search.")
-    desk = Desk(db)
+    desk = Desk(db, permissions)
     answer = _converse(db, desk, question)
     if not answer:
         return _from_search(db, question, "The AI could not answer just now.")

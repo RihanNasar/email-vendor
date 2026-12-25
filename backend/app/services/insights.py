@@ -3,15 +3,16 @@
 import re
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import case, func, not_, or_, select
+from sqlalchemy import case, false, func, not_, or_, select, true
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.db import utcnow
+from app.core.roles import mail_out_of_reach
 from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.models import (
@@ -64,18 +65,34 @@ def _join(*parts: Optional[str]) -> str:
 # --- Desk ------------------------------------------------------------------------------------
 
 
-def desk(db: Session) -> s.DeskOut:
+def pending_approvals(db: Session, can: Optional[Collection[str]] = None) -> int:
+    query = select(func.count()).select_from(OutboxItem).where(OutboxItem.status == "pending", _for(can))
+    return db.scalar(query) or 0
+
+
+def _for(can: Optional[Collection[str]]):
+    """Outgoing mail that someone with these permissions decides on. None is everything."""
+    if can is None:
+        return true()
+    return OutboxItem.kind.not_in(mail_out_of_reach(can)) if "mail" in can else false()
+
+
+def desk(db: Session, can: Optional[Collection[str]] = None) -> s.DeskOut:
+    """can: what this person's role covers, so accounts is not told to ask vendors for rates. None is everything."""
+
+    def mine(permission: str) -> bool:
+        return can is None or permission in can
+
     now = utcnow()
-    pending = db.scalar(select(func.count()).select_from(OutboxItem).where(OutboxItem.status == "pending")) or 0
-    late = _late_threads(db, now)
-    quote_items = _quote_items(db, now, late)
+    late = _late_threads(db, now) if mine("mail") else []
+    quote_items = _quote_items(db, now, late) if mine("quotes") else {}
     items = [
         *quote_items.values(),
         *(_thread_item(t, now) for t in late if not (t.category in QUOTE_MAIL and t.quote_id in quote_items)),
-        *_approval_items(db),
-        *_shipment_items(db, now.date()),
-        *_invoice_items(db, now.date()),
-        *_vendor_items(db, now.date()),
+        *_approval_items(db, can),
+        *(_shipment_items(db, now.date()) if mine("shipments") else []),
+        *(_invoice_items(db, now.date()) if mine("invoices") else []),
+        *(_vendor_items(db, now.date()) if mine("contacts") else []),
     ]
     items.sort(key=lambda i: (SEVERITY[i.severity], i.due_at or datetime.max, GROUPS[i.group], i.key))
     # Possible fraud comes first: someone may be about to answer it or pay.
@@ -84,7 +101,7 @@ def desk(db: Session) -> s.DeskOut:
     return s.DeskOut(
         items=items[:MAX_ITEMS],
         handled=[s.EventOut.model_validate(e) for e in _handled(db, now)],
-        pending_approvals=pending,
+        pending_approvals=pending_approvals(db, can),
         quotes_open=db.scalar(select(func.count()).select_from(Quote).where(Quote.stage.in_(OPEN_STAGES))) or 0,
         shipments_active=db.scalar(
             select(func.count()).select_from(Shipment).where(Shipment.status.not_in(shipments.CLOSED))
@@ -162,11 +179,11 @@ def _thread_item(t: Thread, now: datetime) -> s.DeskItem:
     )
 
 
-def _approval_items(db: Session) -> list[s.DeskItem]:
+def _approval_items(db: Session, can: Optional[Collection[str]]) -> list[s.DeskItem]:
     counts = dict(
         db.execute(
             select(OutboxItem.status, func.count(OutboxItem.id))
-            .where(OutboxItem.status.in_(("pending", "failed")))
+            .where(OutboxItem.status.in_(("pending", "failed")), _for(can))
             .group_by(OutboxItem.status)
         ).all()
     )
@@ -175,7 +192,7 @@ def _approval_items(db: Session) -> list[s.DeskItem]:
         if not (count := counts.get(status, 0)):
             continue
         newest = db.scalars(
-            select(OutboxItem).where(OutboxItem.status == status).order_by(OutboxItem.id.desc()).limit(3)
+            select(OutboxItem).where(OutboxItem.status == status, _for(can)).order_by(OutboxItem.id.desc()).limit(3)
         ).all()
         failed = status == "failed"
         verb = "not sent" if failed else "to approve"

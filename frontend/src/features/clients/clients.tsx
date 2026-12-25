@@ -51,7 +51,7 @@ function ClientRow({ item: c, here }: { item: Client; here: boolean }) {
     <li className="px-4 py-4 md:px-5">
       <div className="flex items-start gap-3">
         <div className={cn("min-w-0 flex-1", !c.active && "opacity-70")}>
-          <h2 className="flex flex-wrap items-center gap-2 text-xl leading-6">{c.name}{!c.active && <Tag tone="over">Paused</Tag>}{here && <Tag>You are here</Tag>}{c.active && mailbox && <Tag tone={mailbox.tone}>{mailbox.text}</Tag>}</h2>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl leading-6">{c.name}</h2>{!c.active && <Tag tone="over">Paused</Tag>}{here && <Tag>You are here</Tag>}{c.active && mailbox && <Tag tone={mailbox.tone}>{mailbox.text}</Tag>}</div>
           <p className="mt-0.5 text-sm text-muted">{plural(c.people, "person", "people")}, {c.last_seen_at ? `last seen ${fmtAgo(c.last_seen_at)}` : "nobody has signed in yet"}</p>
           {c.note && <p className="mt-1 max-w-prose whitespace-pre-wrap text-sm">{c.note}</p>}
           {c.mailbox_error && <p className="mt-1 text-sm text-over">{c.mailbox_error}</p>}

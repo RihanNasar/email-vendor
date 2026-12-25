@@ -10,6 +10,7 @@ from sqlalchemy.orm import aliased
 from app import demo
 from app.core import tenancy
 from app.core.db import Base, SessionLocal
+from app.core.security import hash_password
 from app.domain import models as m
 from app.domain import settings_store
 from app.main import app
@@ -252,6 +253,16 @@ def test_switching_company(client, db, owner):
     me = client.get("/api/v1/me").json()
     assert (me["workspace"]["name"], me["user"]["role"], me["user"]["name"]) == ("Rival Freight", "accounts", "Owner")
     assert client.post("/api/v1/quotes", json={}).status_code == 403
+    # Signing in opens the company used last, also right after switching.
+    owner.password_hash = hash_password("a long password")
+    db.commit()
+    body = {"login": owner.login, "password": "a long password"}
+    for choice in (WORKSPACE, rival, WORKSPACE):
+        client.post("/api/v1/auth/switch", json={"workspace_id": choice})
+        token = client.post("/api/v1/auth/login", json=body).json()["token"]
+        assert (
+            client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"}).json()["workspace"]["id"] == choice
+        )
 
 
 def test_a_client_admin_cannot_take_over_a_login_shared_with_another_company(client, db, owner):
@@ -335,7 +346,7 @@ def test_only_the_platform_team_sees_clients(client, db, owner):
 
 
 def test_adding_a_client_and_helping_it(client, anon, db, owner):
-    owner.platform_admin = True
+    owner.platform_admin, owner_id = True, owner.id
     db.commit()
     made = client.post("/api/v1/platform/workspaces", json=NEW)
     assert made.status_code == 200, made.text
@@ -355,6 +366,15 @@ def test_adding_a_client_and_helping_it(client, anon, db, owner):
     with SessionLocal() as theirs:
         tenancy.use(theirs, made.json()["id"])
         assert "support_opened" in theirs.scalars(select(m.Event.verb)).all()
+    # Also for someone who has a role there themselves: a visit never changes anything.
+    with SessionLocal() as theirs:
+        tenancy.use(theirs, made.json()["id"])
+        theirs.add(m.Membership(user_id=owner_id, workspace_id=made.json()["id"], role="admin"))
+        theirs.commit()
+    me = anon.get("/api/v1/me").json()
+    assert (me["support"], me["user"]["role"], me["permissions"]) == (True, "viewer", [])
+    assert anon.post("/api/v1/quotes", json={}).status_code == 403
+    assert anon.put("/api/v1/auth/password", json={}).status_code in (403, 405)
     # Our own workspace got nothing from any of this.
     assert not [v for v in db.scalars(select(m.Event.verb)) if v in ("created", "support_opened")]
 

@@ -1,5 +1,6 @@
 """Who may change what. Everyone in a workspace can look at everything in it; roles limit changes."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 PERMISSIONS = {
@@ -44,6 +45,11 @@ MAIL_KIND_NEEDS = {
     "outcome_notice": "quotes",
     "invoice_dispute": "invoices",
 }
+
+
+def mail_out_of_reach(can: Collection[str]) -> list[str]:
+    """Kinds of outgoing mail that someone with these permissions may read but not decide on."""
+    return [kind for kind, needed in MAIL_KIND_NEEDS.items() if needed not in can]
 
 
 def permissions(role: str) -> frozenset[str]:

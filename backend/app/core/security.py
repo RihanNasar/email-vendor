@@ -88,15 +88,16 @@ def current_user(
     membership = db.scalar(
         select(Membership).where(Membership.user_id == user.id, Membership.workspace_id == workspace_id)
     )
-    if workspace and workspace.active and membership and membership.active:
-        user.role = membership.role
-    elif workspace and claims.get("support") and user.platform_admin:
+    visiting = request.state.support = bool(claims.get("support") and user.platform_admin)
+    if workspace and visiting:  # view only, also for someone who has a role there
         user.role, membership = "viewer", None
+    elif workspace and workspace.active and membership and membership.active and not claims.get("support"):
+        user.role = membership.role
     else:
         raise unauthorized
     tenancy.use(db, workspace_id)
     path = request.url.path
-    own_account = path.endswith("/auth/password")
+    own_account = path.endswith("/auth/password") and not visiting
     if user.must_change_password and not own_account and not path.endswith("/me"):
         raise HTTPException(403, "Choose a new password first")
     # The assistant only looks things up, so a viewer may ask it.

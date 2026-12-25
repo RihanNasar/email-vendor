@@ -19,6 +19,7 @@ export function Approvals() {
   const tab = TABS.find((t) => t.value === params.get("tab")) ?? TABS[0];
   const id = Number(params.get("id")) || null;
   const canEdit = useCan("mail");
+  const mayDecide = useMayDecide();
   const author = useAuthorName();
   const list = useOutboxTab(tab);
   const [editing, setEditing] = useState<number | null>(null);
@@ -30,7 +31,10 @@ export function Approvals() {
     if (tab.value !== "waiting") return list.items.length ? [{ author: "", items: list.items }] : [];
     const by = new Map<string, Item[]>();
     for (const item of list.items) by.set(item.author, [...(by.get(item.author) ?? []), item]);
-    return [...by].map(([name, items]) => ({ author: name, items }));
+    const all = [...by].map(([name, items]) => ({ author: name, items }));
+    // What this person can decide comes first; the rest is for a colleague.
+    return [...all.filter((g) => g.items.some(mayDecide)), ...all.filter((g) => !g.items.some(mayDecide))];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mayDecide is new on every render and only follows the role
   }, [list.items, tab.value]);
   const flat = groups.flatMap((g) => g.items);
 
@@ -59,7 +63,6 @@ export function Approvals() {
     },
   });
   const step = (by: 1 | -1) => { const next = flat[place + by]; if (next) { setEditing(null); go({ id: next.id }); } };
-  const mayDecide = useMayDecide();
   const waiting = mayDecide(selected) && selected?.status === "pending" && editing == null && !actions.busy;
   useShortcuts({
     j: () => step(1),
@@ -90,7 +93,7 @@ export function Approvals() {
           {list.isPending ? <ListLoading />
             : list.error ? <ErrorState error={list.error} retry={list.refetch} />
             : !flat.length ? <Empty className="lg:hidden" icon={tab.value === "waiting" ? <CircleCheckBig /> : <Inbox />} title={tab.empty}>{tab.hint}</Empty>
-            : <DraftList groups={groups} selected={selected?.id} opened={id} onOpen={(next) => { setEditing(null); go({ id: next }); }} onReview={canEdit ? (items) => setReviewing(items.filter(mayDecide)) : undefined} />}
+            : <DraftList groups={groups} selected={selected?.id} opened={id} onOpen={(next) => { setEditing(null); go({ id: next }); }} mayDecide={mayDecide} onReview={setReviewing} />}
         </div>
       </section>
       <section aria-label="Draft" className={cn("min-w-0 flex-1 bg-ground lg:block", !id && "hidden")}>
