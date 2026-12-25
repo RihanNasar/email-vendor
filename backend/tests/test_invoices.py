@@ -224,3 +224,20 @@ def test_history(db):
     texts = [e.text for e in db.query(m.Event).filter_by(entity_type="invoice", entity_id=row.id)]
     assert texts[0] == "Invoice INV-1 from Gulf Line: USD 2,000, USD 150 over the agreed rate"
     assert texts[1].startswith("Due on")
+
+
+def test_another_vendor_on_the_job_means_another_check(db):
+    who = ops.partner(db)
+    job = ops.job(db, who)
+    row = ops.bill(db, who, [("Ocean freight", 1850)], shipment=job)
+    shipments.update(db, job, {"partner_id": ops.partner(db, "Red Sea").id}, SYSTEM)
+    assert kinds(row) == ["new_charge"]
+
+
+def test_dispute_route(client, db):
+    pytest.importorskip("app.services.threads")
+    who = ops.partner(db)
+    row = ops.bill(db, who, [("Ocean freight", 2000)], shipment=ops.job(db, who))
+    out = client.post(f"{API}/{row.id}/dispute").json()
+    assert (out["status"], out["kind"]) == ("pending", "invoice_dispute")
+    assert client.get(f"{API}/{row.id}").json()["status"] == "disputed"

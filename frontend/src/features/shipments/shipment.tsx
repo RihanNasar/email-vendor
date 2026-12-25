@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { AlertOctagon, Ban, Mail, MoreHorizontal, RotateCcw, Ship } from "lucide-react";
 import { ApiError, type S } from "@/api/client";
 import { useCanEdit } from "@/api/hooks";
-import { fmtAgo, fmtDate } from "@/lib/format";
+import { fmtAgo } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import {
   Button, buttonClass, Confirm, CopyButton, Dialog, Empty, ErrorState, Field, FileChip, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,

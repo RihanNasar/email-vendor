@@ -54,7 +54,7 @@ export function NextStep({ shipment, className }: { shipment: Row; className?: s
   return (
     <span className={cn("block leading-tight", className)}>
       <span className={cn("line-clamp-2", shipment.exception && "text-over")}>{shipment.next_step}</span>
-      {on && <span className={cn("num block text-xs", late ? "text-over" : "text-muted")}>{dueWords(on)}</span>}
+      {on && !/ today$/.test(shipment.next_step) && <span className={cn("num block text-xs", late ? "text-over" : "text-muted")}>{dueWords(on)}</span>}
     </span>
   );
 }
@@ -65,12 +65,6 @@ export function dueWords(day: string): string {
   if (days === 1) return "Tomorrow";
   if (days < 0) return `${plural(-days, "day")} late`;
   return days < 7 ? `In ${days} days` : fmtDate(day);
-}
-
-export function Docs({ shipment }: { shipment: Row }) {
-  if (!shipment.docs_required) return null;
-  if (!shipment.docs_missing) return <span className="text-sm text-muted">Complete</span>;
-  return <span className="num whitespace-nowrap text-sm font-medium text-flag-text">{shipment.docs_missing} missing</span>;
 }
 
 export const who = (s: Row) => s.customer?.name ?? s.contact_name ?? "No customer";

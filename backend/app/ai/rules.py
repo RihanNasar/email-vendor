@@ -13,6 +13,7 @@ from typing import Any, NamedTuple, Optional
 
 from app.ai import places
 from app.core.db import utcnow
+from app.mail.parser import tidy
 
 _I = re.IGNORECASE
 
@@ -685,7 +686,7 @@ _TRANSPORT = re.compile(
 
 def read_request(text: str, today: Optional[date] = None) -> Reading:
     r = Reading()
-    text = text[:60_000]
+    text = tidy(text[:60_000])
     origin, destination = lane(text)
     for name, found in (("origin", origin), ("destination", destination)):
         if found:
@@ -936,7 +937,8 @@ def _days(patterns: Iterable[str], text: str) -> Optional[int]:
 def read_offer(text: str, today: Optional[date] = None, equipment: Optional[str] = None) -> Optional[Offer]:
     """None when there is neither a price nor a clear no."""
     today = today or utcnow().date()
-    lines, totals = charges(text[:30_000])
+    text = tidy(text[:30_000])
+    lines, totals = charges(text)
     decline = _DECLINE.search(text)
     if not lines and not totals:
         if not decline:
@@ -1058,7 +1060,7 @@ def invoice_number(text: str) -> Optional[str]:
 
 
 def read_invoice(text: str, today: Optional[date] = None) -> Optional[InvoiceData]:
-    text = text[:60_000]
+    text = tidy(text[:60_000])
     number = invoice_number(text)
     if not number:
         return None
@@ -1221,6 +1223,7 @@ def triage(
     automatic: bool = False,
     labels: Iterable[Any] = (),
 ) -> Triage:
+    text = tidy(text[:60_000])
     both = f"{subject}\n{text}"
     reading = reading or read_request(both)
     t = Triage(label=match_label(both, labels), summary=first_sentence(text) or squash(subject)[:140] or None)

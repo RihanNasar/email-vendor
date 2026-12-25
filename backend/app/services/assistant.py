@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.ai import client as ai
 from app.core.config import settings
 from app.core.db import utcnow
 from app.domain import schemas as s
@@ -326,20 +327,9 @@ TOOLS: dict[str, tuple[str, dict, Callable]] = {
 # --- Asking ----------------------------------------------------------------------------------------
 
 
-def _client():
-    from openai import OpenAI
-
-    return OpenAI(
-        api_key=settings.openai_api_key,
-        base_url=settings.openai_base_url or None,
-        timeout=settings.ai_timeout_seconds,
-        max_retries=1,
-    )
-
-
 def ask(db: Session, question: str) -> s.AskOut:
     question = question.replace("\x00", "").strip()
-    if not settings.openai_api_key:
+    if not ai.enabled():
         return _from_search(db, question, "Written answers need an AI key, which an owner can add to the server.")
     desk = Desk(db)
     answer = _converse(db, desk, question)
@@ -357,21 +347,24 @@ def _converse(db: Session, desk: Desk, question: str) -> Optional[str]:
         for name, (text, parameters, _) in TOOLS.items()
     ]
     call = AICall(operation="ask", model=settings.ai_model, input_tokens=0, output_tokens=0, ok=False)
+    # Other servers mostly only know the older name.
+    limit = "max_tokens" if settings.openai_base_url else "max_completion_tokens"
     answer = None
     try:
-        client = _client()
+        service = ai._get_client()
         for round_ in range(MAX_ROUNDS):
-            reply = client.chat.completions.create(
+            reply = service.chat.completions.create(
                 model=settings.ai_model,
                 messages=messages,
                 tools=tools,
                 # The last round has to be an answer.
                 tool_choice="none" if round_ == MAX_ROUNDS - 1 else "auto",
-                max_completion_tokens=800,
+                **{limit: ai.MAX_OUTPUT_TOKENS},
             )
             if reply.usage:
                 call.input_tokens += reply.usage.prompt_tokens
                 call.output_tokens += reply.usage.completion_tokens
+                call.cost_usd = ai.cost(settings.ai_model, call.input_tokens, call.output_tokens)
             message = reply.choices[0].message
             wanted = message.tool_calls or []
             if not wanted:

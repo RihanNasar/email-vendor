@@ -362,13 +362,19 @@ _FORWARD_MARK = re.compile(
 )
 
 
+def tidy(text: str) -> str:
+    """Shortens long runs of blanks, which mean nothing and make pattern matching crawl."""
+    text = re.sub(r"[ \t\u00a0]{4,}", "   ", text.replace("\r\n", "\n"))
+    return re.sub(r"\n[ \t]*(?:\n[ \t]*){2,}", "\n\n", text)
+
+
 def new_text(text: str, subject: str = "") -> str:
     """What this person wrote now, without the conversation quoted below it.
 
     A forwarded mail is kept whole: there the quoted part is the point. Answers typed between
     quoted lines are kept too.
     """
-    text = (text or "").replace("\r\n", "\n")
+    text = tidy(text or "")
     if _FORWARD.match(subject) or _FORWARD_MARK.search(text):
         return re.sub(r"(?m)^[ \t]*(?:>[ \t]?)+", "", text).strip()
     if block := _HEADER_BLOCK.search(text):

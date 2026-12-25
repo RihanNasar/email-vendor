@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, false, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.db import utcnow
@@ -131,8 +131,15 @@ def agreed_lines(db: Session, invoice: Invoice) -> Optional[list[dict[str, Any]]
 
 
 def _earlier(db: Session, invoice: Invoice) -> list[Invoice]:
-    """This vendor's invoices that came before this one."""
-    query = select(Invoice).where(Invoice.partner_id == invoice.partner_id).options(*LOAD).order_by(Invoice.id)
+    """This vendor's invoices that came before this one, for the same job or with the same number."""
+    same_number = shipments.code_column(Invoice.number) == _number(invoice.number)
+    same_job = Invoice.shipment_id == invoice.shipment.id if invoice.shipment else false()
+    query = (
+        select(Invoice)
+        .where(Invoice.partner_id == invoice.partner_id, or_(same_number, same_job))
+        .options(*LOAD)
+        .order_by(Invoice.id)
+    )
     if invoice.id:
         query = query.where(Invoice.id < invoice.id)
     return [i for i in db.scalars(query) if i is not invoice]

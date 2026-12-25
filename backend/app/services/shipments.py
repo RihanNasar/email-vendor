@@ -594,6 +594,7 @@ def update(db: Session, shipment: Shipment, changes: dict[str, Any], actor: Acto
     changes = {k: (v or None) if isinstance(v, str) else v for k, v in changes.items()}
     status = changes.pop("status", None)
     said: list[str] = []
+    vendor_before = shipment.partner
 
     for key, model, what in (
         ("customer", Customer, "customer"),
@@ -659,6 +660,13 @@ def update(db: Session, shipment: Shipment, changes: dict[str, Any], actor: Acto
         _set_status(db, shipment, status, actor)
     shipment.updated_at = utcnow()
     db.flush()
+    if shipment.partner is not vendor_before:
+        from app.services import invoices
+
+        # The agreed rate is with another vendor now.
+        for bill in invoices.for_shipment(db, shipment.id):
+            if bill.status == "received":
+                invoices.audit(db, bill)
 
 
 # --- Free time ------------------------------------------------------------------------------------
@@ -1036,9 +1044,10 @@ def _code(text: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", text.upper())
 
 
-def _code_column(column):
+def code_column(column):
+    """_code(), in SQL."""
     column = func.upper(column)
-    for char in " -/.":
+    for char in " -/._#":
         column = func.replace(column, char, "")
     return column
 
@@ -1075,7 +1084,7 @@ def find_by_reference(db: Session, text: Optional[str]) -> Optional[Shipment]:
     for start in range(0, len(ordered), 500):
         chunk = ordered[start : start + 500]
         columns = (Shipment.bl_no, Shipment.booking_no, Shipment.customer_ref)
-        hits.update(db.scalars(select(Shipment.id).where(or_(*(_code_column(c).in_(chunk) for c in columns)))))
+        hits.update(db.scalars(select(Shipment.id).where(or_(*(code_column(c).in_(chunk) for c in columns)))))
     return get(db, hits.pop()) if len(hits) == 1 else None
 
 

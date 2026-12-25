@@ -226,6 +226,13 @@ def test_ask_missing_waits_for_a_person_and_does_not_pile_up(db, owner):
     assert error.value.status_code == 409
 
 
+def test_ask_missing_returns_the_draft(client):
+    quote = new_quote(client, weight_kg=None)
+    draft = client.post(f"{API}/quotes/{quote['id']}/ask-missing").json()
+    assert (draft["status"], draft["kind"], draft["quote"]["ref"]) == ("pending", "missing_info", "Q-1001")
+    assert draft["to_emails"] == ["omar@al-noor-trading.com"]
+
+
 # --- Asking vendors -----------------------------------------------------------------------------
 
 

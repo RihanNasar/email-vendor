@@ -39,7 +39,7 @@ def ai(monkeypatch):
     def use(*replies):
         fake = FakeAI(*replies)
         monkeypatch.setattr(settings, "openai_api_key", "test")
-        monkeypatch.setattr(assistant, "_client", lambda: fake)
+        monkeypatch.setattr(assistant.ai, "_get_client", lambda: fake)
         return fake
 
     return use
@@ -65,6 +65,7 @@ def test_it_looks_things_up_and_names_its_sources(client, db, ai):
     assert listed["total"] == 2 and opened["cost_total"] == 2450
     call = db.query(m.AICall).one()
     assert (call.operation, call.input_tokens, call.output_tokens, call.ok) == ("ask", 200, 20, True)
+    assert call.cost_usd > 0
 
 
 def test_every_tool_answers_and_none_writes(db, ai):

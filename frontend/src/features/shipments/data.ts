@@ -16,8 +16,8 @@ export const useShipments = (query: ShipmentQuery, enabled = true) =>
 
 const one = (id: number) => [...keys.shipments, id];
 
-export const useShipment = (id: number) =>
-  useQuery({ queryKey: one(id), queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}", { params: { path: { shipment_id: id } } })) });
+export const useShipment = (id: number, enabled = true) =>
+  useQuery({ queryKey: one(id), enabled, queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}", { params: { path: { shipment_id: id } } })) });
 
 export const useShipmentEvents = (id: number) =>
   useQuery({ queryKey: [...one(id), "events"], queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}/events", { params: { path: { shipment_id: id } } })) });

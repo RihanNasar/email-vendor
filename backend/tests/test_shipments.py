@@ -528,3 +528,11 @@ def test_naive_and_aware_times(client, db):
     out = client.patch(url, json={"done_at": "2026-01-05T02:00:00+04:00"}).json()
     done = next(x for x in out["milestones"] if x["code"] == "departed")["done_at"]
     assert done == "2026-01-04T22:00:00Z"
+
+
+def test_email_routes(client, db):
+    pytest.importorskip("app.services.threads")
+    row = ops.shipment(db, customer=ops.customer(db))
+    for path, kind in (("request-documents", "document_request"), ("send-update", "status_update")):
+        out = client.post(f"{API}/{row.id}/{path}").json()
+        assert (out["status"], out["kind"], out["shipment"]["ref"]) == ("pending", kind, row.ref)

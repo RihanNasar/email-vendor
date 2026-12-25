@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.domain import settings_store
 from app.domain.models import Customer, Partner
-from app.mail.parser import ParsedMail, new_text
+from app.mail.parser import ParsedMail, new_text, tidy
 from app.services.customers import FREE_MAIL
 
 _SECOND_LEVEL = {"co", "com", "net", "org", "gov", "edu", "ac"}
@@ -145,6 +145,7 @@ _PAYMENT = re.compile(
 
 
 def mentions_bank_change(text: str) -> bool:
+    text = tidy(text)
     return bool(_BANK_CHANGE.search(text) and _PAYMENT.search(text))
 
 

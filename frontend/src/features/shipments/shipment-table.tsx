@@ -2,9 +2,10 @@ import { useNavigate } from "react-router-dom";
 import { AlertOctagon } from "lucide-react";
 import type { S } from "@/api/client";
 import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import { MilestoneRail, ModeIcon, Ref, Route, Tag } from "@/ui";
-import { Docs, Eta, FreeTimeNote, groupByDue, NextStep, who } from "./row-parts";
+import { Eta, FreeTimeNote, groupByDue, NextStep, who } from "./row-parts";
 
 type Row = S["ShipmentRow"];
 
@@ -17,7 +18,7 @@ export function ShipmentTable({ rows, dim }: { rows: Row[]; dim?: boolean }) {
   const navigate = useNavigate();
   return (
     <div className={cn("overflow-hidden rounded border border-line bg-panel transition-opacity", dim && "opacity-60")}>
-      <table className="data-table table-fixed">
+      <table className="data-table table-fixed [&_tr[data-link]>td]:py-2.5">
         <colgroup>
           <col className="w-[17%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[10%]" />
           <col className="w-[17%]" /><col className="w-[9%]" /><col className="hidden w-[13%] xl:table-column" />
@@ -30,12 +31,12 @@ export function ShipmentTable({ rows, dim }: { rows: Row[]; dim?: boolean }) {
         {groupByDue(rows).map((group) => (
           <tbody key={group.key} aria-label={group.label}>
             <tr>
-              <th colSpan={6} scope="rowgroup" className="!h-auto !pb-1.5 !pt-4 !text-ink"><GroupTitle {...group} count={group.rows.length} /></th>
+              <th colSpan={6} scope="rowgroup" className="!h-auto !pb-1.5 !pt-4 !text-ink"><GroupTitle label={group.label} tone={group.tone} count={group.rows.length} /></th>
               <td className="hidden xl:table-cell" />
             </tr>
             {group.rows.map((s) => (
               <tr key={s.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) navigate(`/shipments/${s.id}`); }}>
-                <td className="!py-2">
+                <td>
                   <Ref to={`/shipments/${s.id}`}>{s.ref}</Ref>
                   <span className="block truncate" title={who(s)}>{who(s)}</span>
                 </td>
@@ -50,7 +51,7 @@ export function ShipmentTable({ rows, dim }: { rows: Row[]; dim?: boolean }) {
                   <span className="mt-1.5 block pr-3"><MilestoneRail milestones={s.milestones} held={Boolean(s.exception)} /></span>
                 </td>
                 <td><Eta shipment={s} /></td>
-                <td><NextStep shipment={s} />{s.docs_missing > 0 && !/^Get /.test(s.next_step) && <Docs shipment={s} />}</td>
+                <td><NextStep shipment={s} />{s.docs_missing > 0 && !/^Get /.test(s.next_step) && <span className="num block text-xs font-medium text-flag-text">{plural(s.docs_missing, "document")} missing</span>}</td>
                 <td><FreeTimeNote value={s.free_time} /></td>
                 <td className="hidden xl:table-cell"><span className="block truncate" title={s.partner?.company}>{s.partner?.company ?? <span className="text-muted">None yet</span>}</span></td>
               </tr>
@@ -67,7 +68,7 @@ export function ShipmentCards({ rows, dim }: { rows: Row[]; dim?: boolean }) {
     <div className={cn("space-y-5 transition-opacity", dim && "opacity-60")}>
       {groupByDue(rows).map((group) => (
         <section key={group.key} aria-label={group.label}>
-          <h2 className="mb-1.5 px-1"><GroupTitle {...group} count={group.rows.length} /></h2>
+          <h2 className="mb-1.5 px-1"><GroupTitle label={group.label} tone={group.tone} count={group.rows.length} /></h2>
           <ul className="divide-y divide-line rounded border border-line bg-panel">
             {group.rows.map((s) => <li key={s.id}><ShipmentCard shipment={s} /></li>)}
           </ul>
@@ -92,10 +93,10 @@ function ShipmentCard({ shipment: s }: { shipment: Row }) {
         <NextStep shipment={s} className="min-w-0 flex-1" />
         <Eta shipment={s} className="shrink-0 text-right text-sm" />
       </div>
-      {(s.free_time || s.docs_missing > 0) && (
+      {(s.free_time || (s.docs_missing > 0 && !/^Get /.test(s.next_step))) && (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           <FreeTimeNote value={s.free_time} />
-          {s.docs_missing > 0 && <span className="num text-sm font-medium text-flag-text">{s.docs_missing} {s.docs_missing === 1 ? "document" : "documents"} missing</span>}
+          {s.docs_missing > 0 && !/^Get /.test(s.next_step) && <span className="num text-sm font-medium text-flag-text">{plural(s.docs_missing, "document")} missing</span>}
         </div>
       )}
     </div>
