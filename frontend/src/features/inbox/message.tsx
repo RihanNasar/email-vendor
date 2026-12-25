@@ -21,7 +21,7 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} aria-expanded={false}
-        className={cn("flex h-11 w-full items-center gap-3 rounded-md px-4 text-left", out ? "bg-hull/45 hover:bg-hull/70" : "bg-ink/[0.04] hover:bg-ink/[0.07]")}>
+        className={cn("flex h-11 w-full items-center gap-3 rounded-md px-4 text-left", out ? "bg-panel hover:bg-sunken" : "border border-line hover:bg-panel")}>
         <span className="max-w-[38%] shrink-0 truncate text-sm font-medium">{name}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-muted">{message.body_text.replace(/\s+/g, " ").slice(0, 200)}</span>
         {attached.length > 0 && <Paperclip className="size-3.5 shrink-0 text-muted" aria-label="Has attachments" />}
@@ -30,7 +30,7 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
     );
 
   return (
-    <article className={cn(out ? "rounded-md bg-hull/45" : "border-b border-line last:border-b-0")} aria-label={`${out ? "Sent by" : "From"} ${name}, ${fmtDateTime(message.sent_at)}`}>
+    <article className={cn(out ? "rounded-md bg-panel" : "border-b border-line last:border-b-0")} aria-label={`${out ? "Sent by" : "From"} ${name}, ${fmtDateTime(message.sent_at)}`}>
       <header className={cn("relative flex items-start gap-3 pt-3", out && "px-4")}>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">

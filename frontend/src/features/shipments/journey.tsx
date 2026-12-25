@@ -26,7 +26,7 @@ export function Journey({ shipment, actions, canEdit }: { shipment: S["ShipmentO
         ))}
       </ol>
       {open && next && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pb-2 pt-5">
           <p className="min-w-0 flex-1 basis-56 text-md">
             <span className="text-muted">Next: </span><span className="font-medium">{next.label}</span>
             {next.planned_on && <PlannedNote day={next.planned_on} />}
@@ -54,10 +54,10 @@ function StepItem({ step, state, line, actions, canEdit }: { step: Step; state: 
   const late = !done && state !== "skipped" && step.planned_on != null && daysUntil(step.planned_on) < 0;
   const body = (
     <>
-      <span className={cn("relative z-10 grid size-6 shrink-0 place-items-center rounded-full border-2",
-        done ? "border-transit bg-transit text-panel" : state === "next" ? "border-transit bg-panel" : "border-edge/60 bg-panel",
+      <span className={cn("relative z-10 grid size-5 shrink-0 place-items-center rounded-full border",
+        done ? "border-ink bg-ink text-panel" : state === "next" ? "border-ink bg-panel" : "border-edge/60 bg-panel",
         state === "held" && "border-over bg-over")}>
-        {done && <Check className="size-4" strokeWidth={3} aria-hidden />}
+        {done && <Check className="size-3" strokeWidth={2.5} aria-hidden />}
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className={cn("block font-medium leading-tight", !done && state !== "next" && "text-muted")}>{step.label}</span>
@@ -72,7 +72,7 @@ function StepItem({ step, state, line, actions, canEdit }: { step: Step; state: 
   const style = "group relative flex w-full items-start gap-3 rounded md:flex-col md:gap-2.5";
   return (
     <li className="relative min-w-0 flex-1 pb-5 md:pb-5" aria-current={state === "current" || state === "held" ? "step" : undefined}>
-      {line && <span aria-hidden className={cn("absolute left-[11px] top-6 h-full w-0.5 md:left-6 md:top-[11px] md:h-0.5 md:w-full", line === "done" ? "bg-transit" : "bg-line")} />}
+      {line && <span aria-hidden className={cn("absolute left-[9.5px] top-5 h-full w-px md:left-5 md:top-[9.5px] md:h-px md:w-full", line === "done" ? "bg-ink" : "bg-line")} />}
       {canEdit
         ? <StepPopover step={step} actions={actions} trigger={<button type="button" className={cn(style, "md:pr-3")} aria-label={`${step.label}, ${done ? `done ${fmtDate(step.done_at)}` : "not done"}. Change`}>{body}</button>} />
         : <div className={cn(style, "md:pr-3")}>{body}</div>}

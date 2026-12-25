@@ -8,7 +8,7 @@ import { SHIPMENT_STATUS } from "@/lib/labels";
 import { shipmentLane } from "@/map";
 import { LaneHeader } from "@/map/lane-header";
 import {
-  Aside, Button, buttonClass, Confirm, CopyButton, Dialog, Empty, ErrorState, Field, FileChip, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,
+  Button, buttonClass, Confirm, CopyButton, Dialog, Empty, ErrorState, Field, FileChip, Fold, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,
   NoteBox, PageBody, Panel, Ref, Skeleton, Tag, Textarea,
 } from "@/ui";
 import { useShipment, useShipmentActions, useShipmentEvents, type ShipmentActions } from "./data";
@@ -18,6 +18,7 @@ import { DraftDialog } from "./draft-dialog";
 import { FreeTimePanel, hasFreeTime } from "./free-time";
 import { Journey } from "./journey";
 import { MoneyPanel } from "./money";
+import { freeTimeText } from "./row-parts";
 
 type Shipment = S["ShipmentOut"];
 
@@ -43,31 +44,27 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
   const ask = () => actions.requestDocuments.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Ask for documents" }) });
   const update = () => actions.sendUpdate.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Update for the customer" }) });
   const cancelled = s.status === "cancelled";
-  // Free time matters most while the clock runs, and not at all before the box is anywhere near.
-  const clockFirst = hasFreeTime(s) && Boolean(s.free_time && !s.free_time.stopped);
+  const missing = s.documents.filter((d) => d.required && (d.status === "missing" || d.status === "rejected")).length;
   const clock = hasFreeTime(s) && <FreeTimePanel shipment={s} actions={actions} canEdit={canEdit} />;
   const documents = <DocumentsPanel shipment={s} actions={actions} canEdit={canEdit} onAsk={ask} asking={actions.requestDocuments.isPending} />;
 
   return (
     <div className="@container">
       <LaneHeader lane={shipmentLane({ ...s, exception: s.exception })}
-        back={!embedded && <Link to="/shipments" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 font-medium hover:text-hull-ink"><ChevronLeft className="size-4" aria-hidden />Shipments</Link>}
+        back={!embedded && <Link to="/shipments" className="-ml-1 inline-flex min-h-7 items-center gap-0.5 rounded-sm pr-1 hover:text-ink"><ChevronLeft className="size-4" aria-hidden />Shipments</Link>}
         title={`${s.origin ?? "Origin not known"} to ${s.destination ?? "destination not known"}`}
         meta={
           <>
-            <Ref className="text-hull-ink">{s.ref}</Ref>
+            <Ref>{s.ref}</Ref>
             <Tag tone={SHIPMENT_STATUS[s.status].tone}>{SHIPMENT_STATUS[s.status].label}</Tag>
             {s.customer && <Link to={`/customers/${s.customer.id}`} className="link">{s.customer.name}</Link>}
-            {s.partner && <span>with <Link to={`/vendors/${s.partner.id}`} className="link">{s.partner.company}</Link></span>}
-            {s.commodity && <span>{s.commodity}</span>}
-            {s.quote && <span>from <Ref to={`/quotes/${s.quote.id}`}>{s.quote.ref}</Ref></span>}
             {s.thread_id && <Link to={`/inbox/${s.thread_id}`} className="link">Conversation</Link>}
           </>
         }
         actions={
           <>
             <CopyButton text={s.tracking_url}>Tracking link</CopyButton>
-            {canEdit && !cancelled && <Button icon={<Mail className="size-4" />} loading={actions.sendUpdate.isPending} onClick={update}>Send update<span className="max-sm:sr-only"> to customer</span></Button>}
+            {canEdit && !cancelled && <Button icon={<Mail className="size-4" />} loading={actions.sendUpdate.isPending} onClick={update}>Send update</Button>}
             {canEdit && (
               <Menu trigger={<IconButton label="More actions"><MoreHorizontal /></IconButton>}>
                 {!s.exception && !cancelled && <MenuItem icon={<AlertOctagon />} onSelect={() => setProblem(true)}>Report a problem</MenuItem>}
@@ -89,19 +86,14 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
         <Arrival shipment={s} />
       </LaneHeader>
       {s.exception && <ProblemBanner shipment={s} actions={actions} canEdit={canEdit} onEdit={() => setProblem(true)} />}
-      <PageBody className="space-y-8">
-        <Journey shipment={s} actions={actions} canEdit={canEdit} />
-        <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_300px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
-          <div className="min-w-0 space-y-8 @container">
-            {clockFirst ? <>{clock}{documents}</> : <>{documents}{clock}</>}
-            <MoneyPanel shipment={s} canEdit={canEdit} />
-            <HistoryPanel id={s.id} actions={actions} canEdit={canEdit} />
-          </div>
-          <Aside label="Details" className="w-full">
-            <Details shipment={s} actions={actions} canEdit={canEdit && !cancelled} />
-            {s.files.length > 0 && <section><h2>Files <span className="num ml-1 font-sans text-sm font-normal text-muted">{s.files.length}</span></h2><div className="flex flex-wrap gap-2">{s.files.map((f) => <FileChip key={f.id} file={f} />)}</div></section>}
-          </Aside>
-        </div>
+      <PageBody className="max-w-[920px] pt-6">
+        <div className="relief mb-8 px-5 py-2 md:px-8 md:py-4"><Journey shipment={s} actions={actions} canEdit={canEdit} /></div>
+        <Fold title="Documents" note={missing ? <span className="text-flag-text">{missing} missing</span> : s.documents.length ? "All here" : "None needed"}>{documents}</Fold>
+        {clock && <Fold title="Free time" note={s.free_time ? <span className={freeTimeText(s.free_time).tone}>{freeTimeText(s.free_time).text}</span> : "Not set"}>{clock}</Fold>}
+        <Fold title="Details" note={s.commodity}><div className="grid gap-x-12 gap-y-8 md:grid-cols-2 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:text-muted"><Details shipment={s} actions={actions} canEdit={canEdit && !cancelled} /></div></Fold>
+        <Fold title="Money"><MoneyPanel shipment={s} canEdit={canEdit} /></Fold>
+        {s.files.length > 0 && <Fold title="Files" note={s.files.length}><div className="flex flex-wrap gap-2">{s.files.map((f) => <FileChip key={f.id} file={f} />)}</div></Fold>}
+        <Fold title="Notes and history"><HistoryPanel id={s.id} actions={actions} canEdit={canEdit} /></Fold>
       </PageBody>
       {problem && <ProblemDialog shipment={s} actions={actions} onClose={() => setProblem(false)} />}
       <DraftDialog draft={draft?.item ?? null} title={draft?.title ?? ""} onClose={() => setDraft(null)} />
@@ -120,19 +112,19 @@ function Arrival({ shipment: s }: { shipment: Shipment }) {
   if (!day || s.status === "cancelled") return null;
   const days = daysUntil(day.slice(0, 10));
   return (
-    <div className="mt-5">
-      <p className="text-sm text-hull-muted">{landed ? "Arrived" : days < 0 ? "Should have arrived" : "Arrives"}</p>
-      <p className="num font-head text-3xl">{fmtDate(day)}{!landed && days >= 0 && <span className="ml-3 font-sans text-lg font-medium tracking-normal text-hull-muted">{days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}</span>}</p>
+    <div>
+      <p className="text-sm text-muted">{landed ? "Arrived" : days < 0 ? "Should have arrived" : "Arrives"}</p>
+      <p className="num font-head text-3xl">{fmtDate(day)}{!landed && days >= 0 && <span className="ml-3 font-sans text-lg font-normal tracking-normal text-muted">{days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}</span>}</p>
     </div>
   );
 }
 
 function ProblemBanner({ shipment: s, actions, canEdit, onEdit }: { shipment: Shipment; actions: ShipmentActions; canEdit: boolean; onEdit: () => void }) {
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-over/30 bg-over-soft px-4 py-3.5 md:px-8">
+    <div role="status" className="mx-5 mt-8 flex max-w-[840px] flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-over-soft px-5 py-4 md:mx-auto">
       <AlertOctagon className="size-5 shrink-0 text-over" aria-hidden />
       <div className="min-w-0 flex-1 basis-60">
-        <p className="break-words text-md font-semibold text-over">On hold: {s.exception}</p>
+        <p className="break-words font-medium text-over">On hold: {s.exception}</p>
         <p className="text-sm">Reported {fmtAgo(s.exception_at)}. The customer sees that it is on hold, not why.</p>
       </div>
       {canEdit && (
@@ -179,11 +171,7 @@ function HistoryPanel({ id, actions, canEdit }: { id: number; actions: ShipmentA
 function LoadingPage() {
   return (
     <div role="status" aria-label="Loading shipment">
-      <div className="h-[250px] space-y-2.5 bg-hull px-4 py-12 md:px-8"><Skeleton className="h-9 w-72 max-w-full" /><Skeleton className="h-4 w-96 max-w-full" /></div>
-      <PageBody className="space-y-5">
-        <Skeleton className="h-32" />
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]"><div className="space-y-5"><Skeleton className="h-52" /><Skeleton className="h-64" /></div><Skeleton className="h-[480px]" /></div>
-      </PageBody>
+      <PageBody className="max-w-[920px] pt-10"><Skeleton className="h-11 w-96 max-w-full" /><Skeleton className="mb-12 mt-4 h-4 w-52" /><Skeleton className="mb-8 h-56 rounded-lg" /><Skeleton className="h-40 rounded-lg" /></PageBody>
     </div>
   );
 }

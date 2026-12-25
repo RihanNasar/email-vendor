@@ -111,7 +111,7 @@ function Expiry({ hub }: { hub: Hub }) {
   if (!papers.length) return null;
   const { email, name } = hub.company;
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded border border-flag bg-flag-soft px-4 py-3">
+    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md bg-flag-soft px-5 py-4">
       <ShieldAlert className="size-5 shrink-0 text-flag-text" aria-hidden />
       <div className="min-w-0 flex-1 basis-56">
         {papers.map((p) => <p key={p.name} className="font-medium">Your {p.name} {p.days < 0 ? `expired on ${fmtDate(p.day)}` : p.days === 0 ? "expires today" : `expires on ${fmtDate(p.day)}, in ${plural(p.days, "day")}`}</p>)}

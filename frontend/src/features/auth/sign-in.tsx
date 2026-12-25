@@ -143,11 +143,11 @@ const LANES: Lane[] = [
 
 function Container({ children }: { children: ReactNode }) {
   return (
-    <main className="relative flex min-h-dvh flex-col bg-sea text-hull-ink md:flex-row">
+    <main className="relative flex min-h-dvh flex-col bg-ground md:flex-row">
       <div className="relative h-[200px] shrink-0 md:order-last md:h-auto md:flex-1">
-        <RouteMap lanes={LANES} frame className="absolute inset-0" inset={{ top: 60, bottom: 70 }} label="A chart with shipping lanes between Asia, the Gulf and Europe" />
+        <RouteMap lanes={LANES} className="absolute inset-0" inset={{ top: 60, bottom: 70 }} label="A chart with shipping lanes between Asia, the Gulf and Europe" />
       </div>
-      <div className="flex flex-1 flex-col bg-panel px-5 py-6 text-ink md:max-w-[480px] md:px-12 md:py-9">
+      <div className="flex flex-1 flex-col px-5 py-6 md:max-w-[480px] md:px-12 md:py-9">
         <Logo className="text-[26px]" />
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-start py-8 md:justify-center">{children}</div>
         <p className="text-sm text-muted">Quotes, shipments and email for freight teams.</p>

@@ -36,10 +36,10 @@ export function Eta({ shipment, className }: { shipment: Row; className?: string
   return (
     <span className={cn("block leading-tight", className)}>
       <span className="num whitespace-nowrap">{arrived ? `Arrived ${fmtDate(day)}` : fmtDate(day)}</span>
-      {missed ? <span className="block whitespace-nowrap text-xs text-over">Date has passed</span>
+      {missed ? <span className="block whitespace-nowrap text-sm text-over">Date has passed</span>
         : drift && (
           <Tooltip content={`First planned for ${fmtDate(drift.planned)}`}>
-            <span className={cn("block whitespace-nowrap text-xs", drift.days > 0 ? "text-over" : "text-clear")}>
+            <span className={cn("block whitespace-nowrap text-sm", drift.days > 0 ? "text-over" : "text-clear")}>
               {plural(Math.abs(drift.days), "day")} {drift.days > 0 ? "late" : "early"}
             </span>
           </Tooltip>
@@ -54,7 +54,7 @@ export function NextStep({ shipment, className }: { shipment: Row; className?: s
   return (
     <span className={cn("block leading-tight", className)}>
       <span className={cn("line-clamp-2", shipment.exception && "text-over")}>{shipment.next_step}</span>
-      {on && !/ today$/.test(shipment.next_step) && <span className={cn("num block text-xs", late ? "text-over" : "text-muted")}>{dueWords(on)}</span>}
+      {on && !/ today$/.test(shipment.next_step) && <span className={cn("num block text-sm", late ? "text-over" : "text-muted")}>{dueWords(on)}</span>}
     </span>
   );
 }

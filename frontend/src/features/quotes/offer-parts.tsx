@@ -39,9 +39,9 @@ export function BaseTotal({ offer, base }: { offer: Offer; base: string }) {
 export function OfferActions({ offer, chosen, editable, onChoose, onOpen, size = "md", className }: { offer: Offer; size?: "sm" | "md"; className?: string } & Omit<OffersProps, "quote">) {
   const on = chosen === offer.id;
   if (!editable) return on ? <Tag tone="action">Chosen</Tag> : null;
-  if (offer.needs_review) return <Button size={size} variant="primary" className={className} onClick={() => onOpen(offer)}>Check this offer</Button>;
+  if (offer.needs_review) return <Button size={size} variant="secondary" className={className} onClick={() => onOpen(offer)}>Check this offer</Button>;
   return (
-    <Button size={size} variant={!on && chosen == null && offer.tags.includes("recommended") ? "primary" : "secondary"} aria-pressed={on} className={cn(on && "border-ink bg-ink text-panel hover:bg-ink", className)} aria-label={`${on ? "Pricing from" : "Use"} the offer from ${offer.partner.company}`} onClick={() => onChoose(offer)}>
+    <Button size={size} variant={!on && chosen == null && offer.tags.includes("recommended") ? "primary" : "secondary"} aria-pressed={on} className={cn(on && "border-ink", className)} aria-label={`${on ? "Pricing from" : "Use"} the offer from ${offer.partner.company}`} onClick={() => onChoose(offer)}>
       {on ? <><Check className="size-4" aria-hidden />In use</> : "Use this offer"}
     </Button>
   );

@@ -84,7 +84,7 @@ export function ThreadPane({ id, onPatch, onBack, side = false, shortcuts = true
           onPatch={onPatch} onBack={onBack} onPanel={panel.toggle} onReprocess={() => reprocess.mutate()} onLink={() => setLinking(true)} />
       </div>
       {panel.wide && panel.shown && (
-        <aside aria-label="Quote, shipment and contact" className="scroll-thin w-[300px] shrink-0 overflow-y-auto bg-sunken min-[1440px]:w-[340px]">{context}</aside>
+        <aside aria-label="Quote, shipment and contact" className="scroll-thin w-[300px] shrink-0 overflow-y-auto border-l border-line min-[1440px]:w-[340px]">{context}</aside>
       )}
       {!panel.wide && <Drawer open={panel.drawer} onOpenChange={(open) => { if (!open) panel.closeDrawer(); }} title="About this conversation"><div className="-m-5">{context}</div></Drawer>}
       <LinkDialog open={linking} onOpenChange={setLinking} onPick={(values, said) => patchThreads({ ids: [id], patch: values }, { onSuccess: () => { toast.success(said); } })} />

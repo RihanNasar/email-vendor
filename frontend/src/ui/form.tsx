@@ -5,7 +5,7 @@ import { Check, ChevronDown, Minus } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const CONTROL =
-  "w-full rounded border border-edge/70 bg-panel px-3 text-base text-ink transition-colors hover:border-edge focus-visible:border-action focus-visible:ring-1 focus-visible:ring-offset-0 disabled:bg-sunken disabled:text-muted aria-[invalid=true]:border-over";
+  "w-full rounded border border-edge/60 bg-panel px-3 text-base text-ink transition-colors hover:border-edge focus-visible:border-action focus-visible:ring-1 focus-visible:ring-offset-0 disabled:bg-sunken disabled:text-muted aria-[invalid=true]:border-over";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(CONTROL, "h-10", className)} {...props} />;
@@ -66,9 +66,9 @@ export function Switch(props: ComponentProps<typeof SW.Root>) {
 export function Segmented<T extends string>({ value, onChange, options, label, size = "md", disabled }: { value: T; onChange: (value: T) => void; options: { value: T; label: ReactNode; count?: number; disabled?: boolean }[]; label: string; size?: "sm" | "md"; disabled?: boolean }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded bg-ink/[0.08] p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto">
       {options.map((o) => (
-        <label key={o.value} className={cn("relative inline-flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action", size === "sm" ? "h-7 px-2.5 text-sm" : "h-8 px-3.5 text-base", value === o.value ? "bg-panel text-ink shadow-[0_1px_2px_rgb(var(--shadow)/0.18)]" : "text-ink/75 hover:text-ink", (disabled || o.disabled) && "pointer-events-none opacity-45")}>
+        <label key={o.value} className={cn("relative inline-flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-action", size === "sm" ? "h-7 px-2.5 text-sm" : "h-8 px-3.5 text-base", value === o.value ? "bg-sunken font-medium text-ink" : "text-muted hover:text-ink", (disabled || o.disabled) && "pointer-events-none opacity-45")}>
           <input type="radio" name={name} checked={value === o.value} disabled={disabled || o.disabled} onChange={() => onChange(o.value)} className="absolute inset-0 cursor-pointer opacity-0" />
           {o.label}
           {o.count != null && <span className="num font-normal">{o.count}</span>}

@@ -56,7 +56,7 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
       <ConversationHeader thread={thread} {...header} />
       <div ref={pane} data-conversation className="scroll-thin relative min-h-0 flex-1 overflow-y-auto" tabIndex={-1}>
         {thread.warnings.length > 0 && (
-          <section aria-label="Fraud warning" className="flex gap-3 border-b border-over/40 bg-over-soft px-4 py-3">
+          <section aria-label="Fraud warning" className="mx-4 mb-2 mt-1 flex max-w-[812px] gap-3 rounded-md bg-over-soft px-5 py-4 min-[1240px]:mx-auto md:mx-6">
             <ShieldAlert className="mt-0.5 size-5 shrink-0 text-over" aria-hidden />
             <div className="min-w-0">
               <h3 className="text-lg text-over">This may not be who it says it is</h3>
@@ -67,8 +67,8 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
         )}
         <div className="mx-auto max-w-[860px] space-y-3 p-4 md:px-6 md:py-5">
           {thread.summary && (
-            <p className="flex gap-2.5 rounded-md bg-sunken px-4 py-3">
-              <Bot className="mt-px size-4 shrink-0 text-action" aria-hidden />
+            <p className="flex gap-2.5 px-1 py-2 text-muted">
+              <Bot className="mt-px size-4 shrink-0" aria-hidden />
               <span className="min-w-0"><span className="sr-only">AI summary: </span>{thread.summary}
                 {thread.ai_reason && <Tooltip content={thread.ai_reason}><button type="button" className="ml-1.5 text-muted underline decoration-dotted underline-offset-2">why sorted this way</button></Tooltip>}
               </span>

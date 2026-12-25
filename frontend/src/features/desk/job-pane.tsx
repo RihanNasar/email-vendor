@@ -36,16 +36,16 @@ interface Props {
 export function JobPane({ at, done, drafts, place, total, next, onNext, onStep, onClose, onOpen }: Props) {
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-sunken px-2 md:px-4">
-        <IconButton label="Back to the list" className="lg:hidden" onClick={onClose}><ArrowLeft /></IconButton>
-        <span className="num flex-1 truncate px-1 font-medium text-muted">{done ? "Done" : `${place + 1} of ${total}`}</span>
-        <Link to={pageOf(at.kind, at.id)} className={buttonClass("ghost", "md", "px-3 max-sm:hidden")}>Open the full page<ArrowUpRight className="size-4" aria-hidden /></Link>
+      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line px-2 md:px-6">
+        <IconButton label="Back to today" shortcut="Esc" onClick={onClose}><ArrowLeft /></IconButton>
+        <span className="num flex-1 truncate px-1 text-muted">{done ? "Done" : `${place + 1} of ${total}`}</span>
+        <Link to={pageOf(at.kind, at.id)} className={buttonClass("ghost", "md", "px-3 max-sm:hidden")}>Full page<ArrowUpRight className="size-4" aria-hidden /></Link>
         <IconButton label="Previous" shortcut="K" disabled={place <= 0} onClick={() => onStep(-1)}><ChevronLeft /></IconButton>
         <IconButton label="Skip to the next" shortcut="J" disabled={!next} onClick={() => onStep(1)}><ChevronRight /></IconButton>
       </div>
       {done && (
-        <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-clear-soft px-4 py-3 md:px-6">
-          <p className="flex min-w-0 flex-1 basis-52 items-center gap-2.5 font-semibold text-clear"><Check className="size-5 shrink-0" strokeWidth={3} aria-hidden />This one is off your list</p>
+        <div role="status" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3 md:px-8">
+          <p className="flex min-w-0 flex-1 basis-52 items-center gap-2.5 font-medium text-clear"><Check className="size-5 shrink-0" strokeWidth={3} aria-hidden />This one is off your list</p>
           {next ? <Button variant="primary" onClick={onNext} className="max-w-full"><span className="truncate">Next: {next.title}</span><ArrowRight className="size-4 shrink-0" aria-hidden /></Button> : <Button onClick={onClose}>Back to today</Button>}
         </div>
       )}

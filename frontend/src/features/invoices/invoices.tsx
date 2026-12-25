@@ -5,10 +5,9 @@ import type { S } from "@/api/client";
 import { useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { daysUntil, fmtDate, fmtMoney, plural } from "@/lib/format";
-import { INVOICE_STATUS } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, PageHeader, SearchBox, Segmented, SkeletonRows, Tag } from "@/ui";
+import { Button, Empty, ErrorState, PageHeader, SearchBox, Segmented, SkeletonRows } from "@/ui";
 import { useInvoices, useOvercharges, type Filter } from "./data";
 import { InvoiceDetail } from "./invoice-detail";
 import { NewInvoice } from "./new-invoice";
@@ -79,7 +78,7 @@ export function Invoices() {
         </PageHeader>
       </div>
       <div className="min-h-0 flex-1 lg:grid lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <div className={cn("scroll-thin min-h-0 bg-panel lg:overflow-y-auto lg:border-r", id && "hidden lg:block")}>
+        <div className={cn("scroll-thin min-h-0 lg:overflow-y-auto lg:border-r", id && "hidden lg:block")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (q
@@ -87,7 +86,7 @@ export function Invoices() {
               : <Empty icon={<Receipt />} title={NONE[filter].title} action={filter !== "all" && <Button onClick={() => set({ show: "all" })}>Show all invoices</Button>}>{NONE[filter].text}</Empty>)
             : (
               <>
-                <ul className={cn("divide-y divide-line transition-opacity", list.isPlaceholderData && "opacity-60")}>
+                <ul className={cn("transition-opacity", list.isPlaceholderData && "opacity-60")}>
                   {rows.map((r) => <li key={r.id}><InvoiceListRow row={r} selected={r.id === id} to={`/invoices/${r.id}${search}`} /></li>)}
                 </ul>
                 {list.data.total > rows.length && (
@@ -113,7 +112,7 @@ function InvoiceListRow({ row, selected, to }: { row: S["InvoiceRow"]; selected:
   const days = row.due_on && row.status !== "paid" ? daysUntil(row.due_on) : null;
   const finding = row.findings[0];
   return (
-    <Link ref={link} to={to} aria-current={selected || undefined} className={cn("block px-4 py-3 hover:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0", selected && "bg-action-soft hover:bg-action-soft")}>
+    <Link ref={link} to={to} aria-current={selected || undefined} className={cn("block px-5 py-4 hover:bg-panel/60 focus-visible:ring-inset focus-visible:ring-offset-0", selected && "bg-panel hover:bg-panel")}>
       <span className="flex items-baseline justify-between gap-3">
         <span className="min-w-0 truncate font-medium">{row.partner.company}</span>
         <span className="num shrink-0 font-medium">{fmtMoney(row.total, row.currency)}</span>
@@ -122,12 +121,7 @@ function InvoiceListRow({ row, selected, to }: { row: S["InvoiceRow"]; selected:
         <span className="min-w-0 truncate font-ref text-xs">{row.number}{row.shipment && `, ${row.shipment.ref}`}</span>
         {days != null && <span className={cn("num shrink-0", days < 0 && "text-over")}>{days < 0 ? `${plural(-days, "day")} late` : `Due ${fmtDate(row.due_on)}`}</span>}
       </span>
-      <span className="mt-1.5 flex items-center justify-between gap-3">
-        <Tag tone={INVOICE_STATUS[row.status].tone}>{INVOICE_STATUS[row.status].label}</Tag>
-        {finding
-          ? <span className="num truncate text-sm font-medium text-over">{finding.kind === "duplicate" ? "Looks like a duplicate" : row.overcharge && row.overcharge > 0 ? `${fmtMoney(row.overcharge, row.currency)} over` : "Needs a look"}</span>
-          : <span className="text-sm text-muted">{row.expected_total != null ? "Matches" : "Not checked"}</span>}
-      </span>
+      {finding && <span className="num mt-1 block truncate text-sm text-over">{finding.kind === "duplicate" ? "Looks like a duplicate" : row.overcharge && row.overcharge > 0 ? `${fmtMoney(row.overcharge, row.currency)} over the agreed price` : "Needs a look"}</span>}
     </Link>
   );
 }

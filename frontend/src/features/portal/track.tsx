@@ -65,7 +65,7 @@ function Page({ token, t, stale }: { token: string; t: Tracking; stale: boolean 
       meta={<><span className="font-ref text-sm text-ink">{t.ref}</span><span role="status">{stale ? "Trying to reconnect. Last" : "Last"} changed {fmtAgo(t.updated_at)}</span></>}>
       <div className="space-y-4">
         {t.on_hold && (
-          <div className="flex gap-3 rounded border border-over/40 bg-over-soft px-4 py-3.5">
+          <div className="flex gap-3 rounded-md bg-over-soft px-5 py-4">
             <PauseCircle className="mt-0.5 size-5 shrink-0 text-over" aria-hidden />
             <div><p className="font-medium text-over">There is a hold-up</p><p>We know about it and are working on it. The dates below may change, and we will write to you as soon as it is solved.</p></div>
           </div>

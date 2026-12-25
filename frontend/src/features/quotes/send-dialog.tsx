@@ -45,7 +45,7 @@ export function SendQuoteDialog({ quote, onClose }: { quote: Quote; onClose: () 
         </div>
         <section aria-label="What the customer sees" className="self-start">
           <h3 className="mb-1.5 font-sans text-sm font-medium">On their page</h3>
-          <div className="border-t-4 border-hull bg-sunken p-4">
+          <div className="rounded-md bg-sunken p-5">
             <p className="font-head text-lg leading-tight">{company?.company_name}</p>
             <p className="mt-2 text-sm text-muted">Quote {quote.ref}{quote.valid_until ? `, valid until ${fmtDate(quote.valid_until)}` : ""}</p>
             {(quote.origin || quote.destination) && <p className="mt-1 flex font-medium"><Route from={quote.origin} to={quote.destination} mode={quote.mode} /></p>}

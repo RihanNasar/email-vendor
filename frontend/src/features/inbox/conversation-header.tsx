@@ -31,8 +31,8 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
   const closed = thread.state === "done" || thread.state === "spam";
   const popProps = (name: Pop) => ({ open: pop === name, onOpenChange: (open: boolean) => setPop(open ? name : null) });
   return (
-    <header className="shrink-0 border-b border-line bg-panel">
-      <div className="flex h-[52px] items-center gap-1 border-b border-line px-2 lg:px-3">
+    <header className="shrink-0 bg-ground">
+      <div className="flex h-14 items-center gap-1 px-2 lg:px-4">
         {onBack && <IconButton label="Back to the list" className="lg:hidden" onClick={onBack}><ArrowLeft /></IconButton>}
         {canEdit && (
           <>
@@ -50,6 +50,7 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
         {canEdit && (
           <Menu trigger={<IconButton label="More actions"><MoreVertical /></IconButton>}>
             <MenuItem icon={<MailOpen />} onSelect={() => onPatch({ unread: true }, "Marked unread", true)}>Mark unread</MenuItem>
+            {!thread.label && <MenuItem icon={<TagIcon />} onSelect={() => window.setTimeout(() => setPop("label"), 0)}>Add a label</MenuItem>}
             <MenuItem icon={<Link2 />} onSelect={onLink}>Link a quote or shipment</MenuItem>
             <MenuItem icon={<ScanSearch />} onSelect={onReprocess}>Read it again with AI</MenuItem>
             <MenuSeparator />
@@ -62,7 +63,7 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
           </Menu>
         )}
       </div>
-      <div className="mx-auto max-w-[860px] px-4 pb-3 pt-4 md:px-6">
+      <div className="mx-auto max-w-[860px] px-5 pb-4 pt-5 md:px-8 md:pt-8">
         <h2 className="line-clamp-2 break-words text-2xl" title={thread.subject}>{thread.subject || "(no subject)"}</h2>
         <div className="-ml-1.5 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {thread.state === "open" && thread.needs_reply && thread.reply_due_at && <span className="flex items-center gap-1.5 px-1.5 text-sm">Reply due <Deadline at={thread.reply_due_at} /></span>}
@@ -74,7 +75,7 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
               {(Object.keys(CATEGORY) as Row["category"][]).filter((c) => c !== "spam").map((c) => <MenuItem key={c} checked={thread.category === c} onSelect={() => onPatch({ category: c })}>{CATEGORY[c]}</MenuItem>)}
             </Menu>
           ) : <span className="px-1.5 text-sm text-muted">{CATEGORY[thread.category]}</span>}
-          {canEdit ? (
+          {canEdit && !thread.label && pop !== "label" ? null : canEdit ? (
             <LabelPicker {...popProps("label")} current={thread.label?.id} onPick={(patch) => onPatch(patch)} trigger={
               <button type="button" className={chip} aria-label={thread.label ? `Label: ${thread.label.name}. Change` : "Add a label"}>
                 {thread.label ? <><LabelDot color={thread.label.color} /><span className="truncate">{thread.label.name}</span></> : <><TagIcon aria-hidden />Label</>}

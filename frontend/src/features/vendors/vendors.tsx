@@ -5,10 +5,10 @@ import { FileUp, Plus, Star, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
-import { fmtHours, fmtPct, plural } from "@/lib/format";
+import { fmtPct, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, IconButton, ModeIcon, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows, Tag, Tooltip } from "@/ui";
+import { Button, Empty, ErrorState, IconButton, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows, Tag, Tooltip } from "@/ui";
 import { ImportDialog } from "./import-dialog";
 import { ScoreBox } from "./scorecard";
 import { parseSort, SortHeader, sortParam, sortRows, useUrlFilters, type Sort } from "./table-tools";
@@ -106,12 +106,9 @@ function VendorTable({ rows, sort, onSort, canEdit }: { rows: Row[]; sort: Sort;
         <tr>
           <SortHeader id="company" {...head} className="!pl-12">Company</SortHeader>
           <SortHeader id="kind" {...head}>Kind</SortHeader>
-          <th scope="col" className="hidden xl:table-cell">Lanes</th>
           <SortHeader id="score" descFirst {...head}>Score</SortHeader>
           <SortHeader id="answers" descFirst {...head}>Answers</SortHeader>
           <SortHeader id="ontime" descFirst {...head} right>On time</SortHeader>
-          <SortHeader id="price" {...head}>Price</SortHeader>
-          <SortHeader id="open" descFirst {...head} right>Open</SortHeader>
           <SortHeader id="paperwork" {...head}>Paperwork</SortHeader>
         </tr>
       </thead>
@@ -132,30 +129,16 @@ function VendorTable({ rows, sort, onSort, canEdit }: { rows: Row[]; sort: Sort;
               </td>
               <td className="whitespace-nowrap">
                 {PARTNER_KIND[v.kind]}
-                {v.modes.length > 0 && <span className="mt-0.5 flex gap-1.5">{v.modes.map((m) => <Tooltip key={m} content={MODE[m]}><span><ModeIcon mode={m} className="size-3.5" /></span></Tooltip>)}</span>}
               </td>
-              <td className="hidden max-w-[230px] xl:table-cell"><Lanes lanes={v.lanes} /></td>
               <td><ScoreBox card={card} /></td>
-              <td className="num whitespace-nowrap">{card.response_rate_pct == null ? <Unknown /> : <>{fmtPct(card.response_rate_pct)}{card.median_response_hours != null && <span className="block text-muted">in {fmtHours(card.median_response_hours)}</span>}</>}</td>
+              <td className="num whitespace-nowrap">{card.response_rate_pct == null ? <Unknown /> : <>{fmtPct(card.response_rate_pct)}</>}</td>
               <td className="num text-right">{card.on_time_pct == null ? <Unknown /> : fmtPct(card.on_time_pct)}</td>
-              <td className="max-w-[130px] leading-tight">{priceWords(card.price_index) ?? <Unknown />}</td>
-              <td className="num text-right">{v.open_requests || <span className="text-muted">0</span>}</td>
               <td className="whitespace-nowrap">{papers.tone === "neutral" ? <span className="text-muted">{papers.text}</span> : papers.tone === "clear" ? <span className="text-clear">{papers.text}</span> : <Tag tone={papers.tone}>{papers.text}</Tag>}</td>
             </tr>
           );
         })}
       </tbody>
     </table>
-  );
-}
-
-function Lanes({ lanes }: { lanes: Row["lanes"] }) {
-  if (!lanes.length) return <span className="text-muted">None listed</span>;
-  const rest = lanes.length - 1;
-  return (
-    <Tooltip content={rest > 0 && <ul>{lanes.map((l, i) => <li key={i}>{laneWords(l)}</li>)}</ul>}>
-      <span className="block leading-tight"><span className="block truncate">{laneWords(lanes[0])}</span>{rest > 0 && <span className="text-muted">and {plural(rest, "more lane")}</span>}</span>
-    </Tooltip>
   );
 }
 

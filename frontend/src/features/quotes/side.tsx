@@ -4,15 +4,15 @@ import { Building2, Mail, Pencil } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan, useCustomers, useTeam } from "@/api/hooks";
 import { fmtDateTime } from "@/lib/format";
-import { Aside, Button, History, IconButton, Input, NoteBox, Select, Skeleton } from "@/ui";
+import { Button, Fold, History, IconButton, Input, NoteBox, Select, Skeleton } from "@/ui";
 import { type Quote, usePatchQuote, useQuoteEvents } from "./hooks";
 import { fromLocalInput, toLocalInput } from "./time";
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid min-h-9 grid-cols-[76px_minmax(0,1fr)] items-center gap-2"><dt className="text-sm text-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>
+  <div className="grid min-h-9 grid-cols-[110px_minmax(0,1fr)] items-center gap-2"><dt className="text-sm text-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>
 );
 
-export function QuoteSide({ quote, editable, request }: { quote: Quote; editable: boolean; request?: ReactNode }) {
+export function QuoteSide({ quote, editable }: { quote: Quote; editable: boolean }) {
   const canEdit = useCan("quotes");
   const patch = usePatchQuote(quote.id);
   const team = useTeam().data?.filter((u) => u.active && ["owner", "admin", "operator", "sales"].includes(u.role)) ?? [];
@@ -30,11 +30,9 @@ export function QuoteSide({ quote, editable, request }: { quote: Quote; editable
   const shown = all ? events.data : events.data?.slice(0, 8);
 
   return (
-    <Aside label="About this quote" className="w-full">
-      {request && <div className="!pb-2 !pt-1">{request}</div>}
-      <section>
-        <h2>Details</h2>
-        <dl className="-my-1 space-y-1">
+    <>
+      <Fold title="Owner and deadline" note={quote.owner?.name ?? "Nobody yet"}>
+        <dl className="max-w-md space-y-1">
           <Row label="Customer"><CustomerPick quote={quote} editable={editable} onPick={(customer_id) => patch.mutate({ customer_id })} /></Row>
           <Row label="Came from">
             {quote.thread_id ? <Link to={`/inbox/${quote.thread_id}`} className="inline-flex items-center gap-1.5 link"><Mail className="size-4" aria-hidden />Open the conversation</Link> : <span className="text-muted">Entered by hand</span>}
@@ -54,16 +52,15 @@ export function QuoteSide({ quote, editable, request }: { quote: Quote; editable
           </Row>
           <Row label="Received"><span className="text-sm">{fmtDateTime(quote.created_at)}</span></Row>
         </dl>
-      </section>
-      <section>
-        <h2>Notes and history</h2>
-        {canEdit && <div className="mb-4 border-b border-line pb-4"><NoteBox onAdd={(text) => note.mutateAsync(text)} pending={note.isPending} /></div>}
+      </Fold>
+      <Fold title="Notes and history" note={events.data?.length}>
+        {canEdit && <div className="mb-8 max-w-xl"><NoteBox onAdd={(text) => note.mutateAsync(text)} pending={note.isPending} /></div>}
         {events.isPending ? <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
           : events.isError ? <p className="text-sm text-muted">{events.error.message} <button type="button" className="link" onClick={() => void events.refetch()}>Try again</button></p>
           : <History events={shown ?? []} />}
         {(events.data?.length ?? 0) > 8 && <Button size="sm" variant="ghost" className="-ml-2 mt-3" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${events.data!.length}`}</Button>}
-      </section>
-    </Aside>
+      </Fold>
+    </>
   );
 }
 

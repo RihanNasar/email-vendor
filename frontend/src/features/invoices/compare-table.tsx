@@ -25,7 +25,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
       {compareLines(invoice).map((row, i) => {
         const bad = row.state === "over" || row.state === "new";
         return (
-          <Row key={i} className={cn(bad && "bg-over-soft", row.state === "unbilled" && "text-muted")}>
+          <Row key={i} className={cn(row.state === "unbilled" && "text-muted")}>
             <Cell>
               <span className={cn("block break-words", bad && "font-medium")}>{row.label}</span>
               {row.agreedAs && <span className="block text-xs text-muted">Agreed as {row.agreedAs}</span>}
@@ -51,7 +51,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
 function Table({ head, cols, children }: { head: string[]; cols: string; children: ReactNode }) {
   return (
     <div role="table" aria-label="Charges" className={cn("grid sheet overflow-hidden", cols)}>
-      <div role="row" className={ROW + " border-b border-line bg-sunken text-xs font-medium text-muted"}>
+      <div role="row" className={ROW + " border-b border-line text-sm text-muted"}>
         {head.map((h, i) => <span key={h} role="columnheader" className={cn(i > 0 && "text-right", i === 3 && "max-sm:hidden")}>{h}</span>)}
       </div>
       {children}
@@ -59,9 +59,9 @@ function Table({ head, cols, children }: { head: string[]; cols: string; childre
   );
 }
 
-const ROW = "col-span-full grid grid-cols-subgrid items-baseline gap-x-3 py-2";
+const ROW = "col-span-full grid grid-cols-subgrid items-baseline gap-x-3 py-3";
 const Row = ({ children, className, total }: { children: ReactNode; className?: string; total?: boolean }) => (
-  <div role="row" className={cn(ROW, "border-b border-line last:border-b-0", total && "bg-sunken font-semibold", className)}>{children}</div>
+  <div role="row" className={cn(ROW, "border-b border-line last:border-b-0", total && "font-medium", className)}>{children}</div>
 );
 const Cell = ({ children }: { children: ReactNode }) => <span role="cell" className="min-w-0">{children}</span>;
 const Num = ({ children, className }: { children: ReactNode; className?: string }) => <span role="cell" className={cn("num text-right", className)}>{children}</span>;

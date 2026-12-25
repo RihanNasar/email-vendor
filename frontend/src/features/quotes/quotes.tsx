@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { FileText, Plus, SlidersHorizontal } from "lucide-react";
 import { keys, useCan, useMe } from "@/api/hooks";
 import type { S } from "@/api/client";
 import { QUOTE_STAGE } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows } from "@/ui";
+import { Button, Empty, ErrorState, Field, PageBody, PageHeader, Popover, SearchBox, Segmented, Select, SkeletonRows } from "@/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuotes } from "./hooks";
 import { NewQuoteDialog } from "./new-quote";
@@ -56,50 +56,44 @@ export function Quotes() {
   const rows = (quotes.data?.items ?? [])
     .filter((r) => !kind || r.kind === kind)
     .filter((r) => !who || (who === "none" ? !r.owner : who === "act" ? nextStep(r).kind === "act" : r.owner?.id === me?.user.id));
-  const count = (s: StageFilter) => rows.filter((r) => inStage(r, s)).length;
-  const waitingOn = (who: "act" | "wait") => rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === who).length;
+  const waitingOn = (who: "act") => rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === who).length;
   const shown = rows.filter((r) => board || inStage(r, stage)).sort(COMPARE[sort] ?? COMPARE.due);
   const filtered = Boolean(q || kind || who || customerId || stage !== "active");
   const clear = () => { setText(""); set({ q: null, kind: null, who: null, customer: null, stage: null }); };
   const customerName = customerId && quotes.data?.items.find((r) => r.customer?.id === customerId)?.customer?.name;
 
-  const options = [
-    { value: "active", label: "Active" },
-    ...ACTIVE.map((s) => ({ value: s, label: QUOTE_STAGE[s].label })),
-    { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "all", label: "All" },
-  ].map((o) => ({ ...o, count: quotes.data ? count(o.value as StageFilter) : undefined })) as { value: StageFilter; label: string; count?: number }[];
+  // The stages in between are columns on the board; a link that names one still works.
+  const options = ([["active", "Active"], ...(stage !== "active" && ACTIVE.includes(stage as Row["stage"]) ? [[stage, QUOTE_STAGE[stage as Row["stage"]].label]] : []), ["won", "Won"], ["lost", "Lost"], ["all", "All"]] as [StageFilter, string][])
+    .map(([value, label]) => ({ value, label }));
+  const narrowed = [who, kind, sort !== "due"].filter(Boolean).length;
 
   return (
     <>
       <PageHeader
         title="Quotes"
-        meta={quotes.data ? <span>{waitingOn("act")} for you to do, {waitingOn("wait")} waiting for others</span> : <span>Loading</span>}
+        meta={quotes.data ? <span>{waitingOn("act")} need you</span> : <span>Loading</span>}
         actions={
           <>
-            <span className="hidden md:block">
-              <Segmented label="View" value={board ? "board" : "list"} onChange={(v) => set({ view: v === "board" ? "board" : null })} options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }]} />
-            </span>
             {canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>New<span className="-ml-1 hidden sm:inline">quote</span></Button>}
           </>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={text} onChange={setText} placeholder="Search ref, customer, place or goods" className="w-full md:w-80" />
-          <div className="grid w-full grid-cols-3 gap-2 md:flex md:w-auto">
-            <Select aria-label="Whose quotes" value={who} onChange={(e) => set({ who: e.target.value || null })} className="md:w-36">
+          <Segmented label="Stage" value={stage} onChange={(v) => set({ stage: v === "active" ? null : v })} options={options} />
+          <SearchBox value={text} onChange={setText} placeholder="Search quotes" className="min-w-40 flex-1 md:ml-auto md:max-w-56" />
+          <Popover align="end" className="w-64 space-y-4 p-5" trigger={<Button aria-label={narrowed ? `Filter, ${narrowed} on` : "Filter"} icon={<SlidersHorizontal className="size-4" />}>{narrowed || null}</Button>}>
+            <Field label="Whose"><Select value={who} onChange={(e) => set({ who: e.target.value || null })}>
               <option value="">Everyone</option><option value="act">Needs us</option><option value="mine">Mine</option><option value="none">No owner</option>
-            </Select>
-            <Select aria-label="Kind of quote" value={kind} onChange={(e) => set({ kind: e.target.value || null })} className="md:w-32">
+            </Select></Field>
+            <Field label="Kind"><Select value={kind} onChange={(e) => set({ kind: e.target.value || null })}>
               <option value="">All kinds</option><option value="freight">Freight</option><option value="customs">Customs</option><option value="supply">Goods</option>
-            </Select>
-            <Select aria-label="Sort by" value={sort} onChange={(e) => set({ sort: e.target.value === "due" ? null : e.target.value })} className="md:w-40">
+            </Select></Field>
+            <Field label="Order"><Select value={sort} onChange={(e) => set({ sort: e.target.value === "due" ? null : e.target.value })}>
               <option value="due">By deadline</option><option value="newest">Newest</option><option value="value">By value</option>
-            </Select>
-          </div>
+            </Select></Field>
+            <Button size="sm" className="hidden md:inline-flex" onClick={() => set({ view: board ? null : "board" })}>{board ? "Show as a list" : "Show as a board"}</Button>
+          </Popover>
           {customerId && <Button size="sm" onClick={() => set({ customer: null })}>{customerName ? `Only ${customerName}` : "One customer"}: show all</Button>}
-          <div className={board ? "max-w-full md:hidden" : "max-w-full"}>
-            <Segmented label="Stage" value={stage} onChange={(v) => set({ stage: v === "active" ? null : v })} options={options} />
-          </div>
         </div>
       </PageHeader>
 

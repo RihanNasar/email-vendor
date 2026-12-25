@@ -10,22 +10,22 @@ import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { setTheme, useTheme } from "@/lib/theme";
-import { Avatar, Drawer, Kbd, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
+import { Avatar, Drawer, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
 import { countJobs } from "@/features/desk/queue";
 import { CommandPalette } from "./command-palette";
 import { ShortcutSheet } from "./shortcut-sheet";
 
 interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
 
-/** The work, in the order it happens: hear, price, move, pay. */
+/** Four places cover a normal day. */
 const MAIN: Item[] = [
   { to: "/", label: "Today", icon: Sunrise, badge: "today", key: "1" },
   { to: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", key: "2" },
   { to: "/quotes", label: "Quotes", icon: FileText, key: "3" },
   { to: "/shipments", label: "Shipments", icon: Ship, key: "4" },
-  { to: "/invoices", label: "Invoices", icon: Receipt, key: "5" },
 ];
 const RECORDS: Item[] = [
+  { to: "/invoices", label: "Invoices", icon: Receipt, key: "5" },
   { to: "/vendors", label: "Vendors", icon: Truck, key: "6" },
   { to: "/customers", label: "Customers", icon: Building2, key: "7" },
   { to: "/reports", label: "Reports", icon: BarChart3, key: "8" },
@@ -35,13 +35,13 @@ const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
 const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
 
-/** Our mark is the magenta flare that stands for a light on a nautical chart. */
+/** Our mark is the flare that stands for a light on a nautical chart. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 font-head text-[21px] leading-none", className)}>
+    <span className={cn("inline-flex items-center gap-2 font-head text-[19px] leading-none", className)}>
       <svg viewBox="0 0 24 24" className="size-[1.15em] shrink-0" aria-hidden>
-        <path d="M8.2 15.8C11 8.2 16.5 3 21.6 2.4C21 7.5 15.8 13 8.2 15.8Z" className="fill-action" />
-        <circle cx="5.6" cy="18.4" r="3.1" fill="none" stroke="currentColor" strokeWidth="2.4" />
+        <path d="M8.2 15.8C11 8.2 16.5 3 21.6 2.4C21 7.5 15.8 13 8.2 15.8Z" fill="currentColor" />
+        <circle cx="5.6" cy="18.4" r="3.1" fill="none" stroke="currentColor" strokeWidth="1.9" />
       </svg>
       FortunePro
     </span>
@@ -54,24 +54,22 @@ function useBadges() {
   return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0 };
 }
 
-const ring = "focus-visible:ring-hull-ink focus-visible:ring-offset-hull";
+/** Only words. The one you are on is ink with a line under it. */
+const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-3 text-base transition-colors after:absolute after:inset-x-3 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
 
-function TopLink({ item, count, className }: { item: Item; count?: number; className?: string }) {
+function TopLink({ item, count }: { item: Item; count?: number }) {
   return (
-    <NavLink to={item.to} end={item.to === "/"} className={({ isActive }) => cn("flex h-10 items-center gap-2 rounded px-3 text-md font-semibold transition-colors", ring, isActive ? "bg-hull-ink text-hull" : "text-hull-ink/80 hover:bg-hull-deep hover:text-hull-ink", className)}>
-      {({ isActive }) => <>{item.label}{!!count && <Count n={count} today={item.badge === "today"} active={isActive} />}</>}
+    <NavLink to={item.to} end={item.to === "/"} className={({ isActive }) => topLink(isActive)}>
+      {item.label}{!!count && <Count n={count} />}
     </NavLink>
   );
 }
 
-/** Yellow means people are waiting for you. The inbox number is only information. */
-const Count = ({ n, today, active, className }: { n: number; today?: boolean; active?: boolean; className?: string }) => (
-  <span className={cn("num grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold", today ? "bg-flag text-flag-ink" : active ? "bg-hull/25 text-hull" : "bg-hull-ink/10 text-hull-ink", className)}>{n > 99 ? "99+" : n}</span>
-);
+const Count = ({ n, className }: { n: number; className?: string }) => <span className={cn("num text-xs text-muted", className)}>{n > 99 ? "99+" : n}</span>;
 
 function DrawerLink({ item, onClick }: { item: Item; onClick: () => void }) {
   return (
-    <NavLink to={item.to} onClick={onClick} className={({ isActive }) => cn("flex h-12 items-center gap-3.5 rounded px-3 text-md font-medium", isActive ? "bg-hull text-hull-ink" : "hover:bg-sunken")}>
+    <NavLink to={item.to} onClick={onClick} className={({ isActive }) => cn("flex h-12 items-center gap-3.5 rounded px-3 text-md font-medium", isActive ? "bg-sunken" : "hover:bg-sunken")}>
       <item.icon className="size-5 text-muted" aria-hidden />{item.label}
     </NavLink>
   );
@@ -91,15 +89,17 @@ function AccountMenu({ wide }: { wide?: boolean }) {
   const admin = me.platform_admin && !me.support;
   return (
     <Menu align={wide ? "start" : "end"} trigger={
-      <button type="button" aria-label={`${me.user.name}, ${me.workspace.name}. Account`} className={cn("flex h-10 items-center gap-2 rounded pl-1.5 pr-2 text-left", wide ? "h-12 w-full hover:bg-sunken" : cn("hover:bg-hull-deep", ring))}>
-        <Avatar name={me.user.name} size={28} className={wide ? undefined : "bg-hull-ink text-hull"} />
-        <span className={cn("min-w-0", wide ? "flex-1" : "hidden max-w-36 min-[1440px]:block")}>
-          <span className="block truncate text-sm font-semibold leading-tight">{me.user.name}</span>
-          <span className={cn("block truncate text-xs", wide ? "text-muted" : "text-hull-muted")}>{me.workspace.name}</span>
-        </span>
-        <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden />
+      <button type="button" aria-label={`${me.user.name}, ${me.workspace.name}. Account`} className={cn("flex h-10 items-center gap-2 rounded-full px-1.5 text-left", wide ? "h-12 w-full hover:bg-sunken" : "hover:bg-sunken")}>
+        <Avatar name={me.user.name} size={28} />
+        {wide && (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium leading-tight">{me.user.name}</span>
+            <span className="block truncate text-xs text-muted">{me.workspace.name}</span>
+          </span>
+        )}
       </button>
     }>
+      {!wide && <MenuLabel>{me.user.name}, {me.workspace.name}</MenuLabel>}
       {!me.support && me.workspaces.length > 1 && (
         <>
           <MenuLabel>Work for</MenuLabel>
@@ -126,16 +126,15 @@ function AccountMenu({ wide }: { wide?: boolean }) {
   );
 }
 
-/** Records that do not fit beside the daily work on a smaller laptop. */
+/** What is needed now and then, not every hour. */
 function MoreMenu() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const here = RECORDS.find((r) => pathname.startsWith(r.to));
+  const all = [...RECORDS, AGENTS];
+  const here = all.find((r) => pathname.startsWith(r.to));
   return (
-    <Menu align="start" trigger={
-      <button type="button" className={cn("flex h-10 items-center gap-1 rounded px-3 text-md font-semibold xl:hidden", ring, here ? "bg-hull-ink text-hull" : "text-hull-ink/80 hover:bg-hull-deep")}>{here?.label ?? "More"}<ChevronDown className="size-4" aria-hidden /></button>
-    }>
-      {RECORDS.map((r) => <MenuItem key={r.to} icon={<r.icon />} onSelect={() => navigate(r.to)}>{r.label}</MenuItem>)}
+    <Menu align="start" trigger={<button type="button" className={topLink(Boolean(here))}>{here?.label ?? "More"}<ChevronDown className="size-3.5" aria-hidden /></button>}>
+      {all.map((r) => <MenuItem key={r.to} icon={<r.icon />} onSelect={() => navigate(r.to)}>{r.label}</MenuItem>)}
     </Menu>
   );
 }
@@ -179,42 +178,37 @@ export function Shell({ children }: { children: ReactNode }) {
           <button type="button" className="rounded-sm underline underline-offset-2 hover:no-underline" onClick={() => session.leave()}>Leave</button>
         </div>
       )}
-      {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-        <NavLink to="/settings/mailbox" className="flex min-h-9 items-center justify-center gap-2 bg-hull-ink px-4 py-1.5 text-center text-sm text-ground hover:underline">
-          <span aria-hidden className="size-2 shrink-0 rounded-full bg-flag" /><span>No mailbox is connected, so mail is not coming in or going out. <span className="font-semibold underline underline-offset-2">Connect one</span></span>
-        </NavLink>
-      )}
-      <header className="hidden h-[68px] shrink-0 items-center gap-1 border-b border-hull-deep bg-hull px-5 text-hull-ink lg:flex xl:px-8">
-        <NavLink to="/" className={cn("mr-3 rounded xl:mr-6", ring)} aria-label="FortunePro, go to today"><Logo /></NavLink>
-        <nav aria-label="Main" className="flex items-center gap-0.5">
+      <header className="hidden h-[76px] shrink-0 items-center px-6 lg:flex xl:px-10">
+        <div className="flex-1"><NavLink to="/" className="inline-flex rounded-sm" aria-label="FortunePro, go to today"><Logo /></NavLink></div>
+        <nav aria-label="Main" className="flex items-center gap-1">
           {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
-          {RECORDS.map((i) => <TopLink key={i.to} item={i} className="hidden xl:flex" />)}
           <MoreMenu />
         </nav>
-        <span className="flex-1" />
-        <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask" className={cn("flex h-10 items-center gap-2 rounded px-2.5 text-hull-ink/80 hover:bg-hull-deep hover:text-hull-ink min-[1440px]:bg-hull-deep/60", ring)}>
-          <Search className="size-[18px]" aria-hidden /><span className="hidden whitespace-nowrap min-[1440px]:inline">Search or ask</span><Kbd className="hidden whitespace-nowrap border-hull-ink/25 min-[1440px]:inline-flex">{mac ? "⌘" : "Ctrl"} K</Kbd>
-        </button>
-        <TopLink item={AGENTS} className="font-medium" />
-        <AccountMenu />
+        <div className="flex flex-1 items-center justify-end gap-1">
+          {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
+            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="mr-2 flex h-8 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" />Connect a mailbox</NavLink>
+          )}
+          <IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton>
+          <AccountMenu />
+        </div>
       </header>
       <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
       {!immersive && (
-        <nav aria-label="Main" className="grid shrink-0 grid-cols-5 border-t border-hull-deep bg-hull pb-[env(safe-area-inset-bottom)] text-hull-ink lg:hidden">
-          {MAIN.slice(0, 4).map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"} className="group relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold focus-visible:ring-inset focus-visible:ring-hull-ink focus-visible:ring-offset-0">
-              <span className="grid h-7 w-12 place-items-center rounded-full group-aria-[current=page]:bg-hull-ink group-aria-[current=page]:text-hull"><i.icon className="size-5" aria-hidden /></span>{i.label}
-              {!!(i.badge && badges[i.badge]) && <Count n={badges[i.badge]} today={i.badge === "today"} className={cn("absolute left-1/2 top-1 ml-2 h-[18px] min-w-[18px] px-1 text-[11px]", i.badge === "inbox" && "bg-hull-ink text-hull ring-2 ring-hull")} />}
+        <nav aria-label="Main" className="grid shrink-0 grid-cols-5 border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {MAIN.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} className={({ isActive }) => cn("relative flex h-[62px] flex-col items-center justify-center gap-1 text-xs focus-visible:ring-inset focus-visible:ring-offset-0", isActive ? "font-medium text-ink" : "text-muted")}>
+              <i.icon className="size-[22px] stroke-[1.5]" aria-hidden />{i.label}
+              {!!(i.badge && badges[i.badge]) && <Count n={badges[i.badge]} className="absolute left-1/2 top-1.5 ml-3.5 text-[11px] leading-4" />}
             </NavLink>
           ))}
-          <button type="button" onClick={() => setMore(true)} className="flex h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold"><span className="grid h-7 place-items-center"><MenuIcon className="size-5" aria-hidden /></span>More</button>
+          <button type="button" onClick={() => setMore(true)} className="flex h-[62px] flex-col items-center justify-center gap-1 text-xs text-muted"><MenuIcon className="size-[22px] stroke-[1.5]" aria-hidden />More</button>
         </nav>
       )}
 
       <Drawer open={more} onOpenChange={setMore} title="More">
         <div className="-mx-2 flex min-h-full flex-col gap-0.5">
           <button type="button" onClick={() => { setMore(false); setPalette(true); }} className="mb-3 flex h-12 items-center gap-3.5 rounded bg-sunken px-3 text-md font-medium"><Search className="size-5 text-muted" aria-hidden />Search or ask</button>
-          {[MAIN[4], ...RECORDS, APPROVALS, AGENTS, SETTINGS, ...(admin ? [CLIENTS] : [])].map((i) => <DrawerLink key={i.to} item={i} onClick={() => setMore(false)} />)}
+          {[...RECORDS, APPROVALS, AGENTS, SETTINGS, ...(admin ? [CLIENTS] : [])].map((i) => <DrawerLink key={i.to} item={i} onClick={() => setMore(false)} />)}
           <div className="mt-auto pt-6"><AccountMenu wide /></div>
         </div>
       </Drawer>

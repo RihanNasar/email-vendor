@@ -1,76 +1,77 @@
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/host-grotesk/wght.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Cloud Dancer, Pantone 11-4201, is the ground. Lighter white lies on it; ink is the only strong colour. */
   :root {
     color-scheme: light;
-    --ground: 255 255 255;
-    --panel: 255 255 255;
-    --sunken: 243 246 248;
-    --ink: 13 27 42;
-    --muted: 82 97 114;
-    --line: 219 226 232;
-    --edge: 125 138 152;
-    --hull: 201 227 239;
-    --hull-deep: 171 210 227;
-    --hull-ink: 13 27 42;
-    --hull-muted: 50 79 102;
-    --action: 186 15 92;
-    --action-hover: 153 9 74;
-    --action-ink: 255 255 255;
-    --action-soft: 226 241 248;
-    --flag: 255 209 74;
-    --flag-ink: 43 30 0;
-    --flag-soft: 255 241 200;
-    --flag-text: 116 74 0;
-    --over: 183 46 8;
-    --over-soft: 255 233 223;
-    --clear: 17 104 70;
-    --clear-soft: 218 242 230;
-    --transit: 11 91 140;
-    --transit-soft: 219 237 247;
-    --sea: 201 227 239;
-    --sea-shoal: 166 208 227;
-    --sea-text: 52 104 136;
-    --land: 247 230 178;
-    --land-coast: 138 116 62;
-    --shadow: 10 30 50;
+    --ground: 240 238 233;
+    --panel: 250 249 246;
+    --sunken: 231 228 221;
+    --ink: 28 27 25;
+    --muted: 99 95 88;
+    --line: 221 217 209;
+    --edge: 138 132 122;
+    --hull: 240 238 233;
+    --hull-deep: 221 217 209;
+    --hull-ink: 28 27 25;
+    --hull-muted: 99 95 88;
+    --action: 28 27 25;
+    --action-hover: 66 63 58;
+    --action-ink: 250 249 246;
+    --action-soft: 231 228 221;
+    --flag: 190 142 66;
+    --flag-ink: 28 27 25;
+    --flag-soft: 243 233 214;
+    --flag-text: 112 76 18;
+    --over: 154 58 36;
+    --over-soft: 245 229 222;
+    --clear: 58 92 68;
+    --clear-soft: 226 233 223;
+    --transit: 76 86 94;
+    --transit-soft: 227 229 227;
+    --sea: 240 238 233;
+    --sea-shoal: 229 225 217;
+    --sea-text: 99 95 88;
+    --land: 250 249 246;
+    --land-coast: 214 209 199;
+    --shadow: 74 66 52;
   }
   .dark {
     color-scheme: dark;
-    --ground: 12 19 28;
-    --panel: 12 19 28;
-    --sunken: 22 32 44;
-    --ink: 232 239 245;
-    --muted: 152 168 184;
-    --line: 40 53 68;
-    --edge: 106 123 141;
-    --hull: 17 45 64;
-    --hull-deep: 29 66 89;
-    --hull-ink: 232 239 245;
-    --hull-muted: 158 190 210;
-    --action: 255 128 184;
-    --action-hover: 255 160 202;
-    --action-ink: 50 2 24;
-    --action-soft: 24 52 71;
-    --flag: 255 209 74;
-    --flag-ink: 43 30 0;
-    --flag-soft: 58 47 14;
-    --flag-text: 255 217 110;
-    --over: 255 145 108;
-    --over-soft: 70 32 18;
-    --clear: 112 210 160;
-    --clear-soft: 18 54 40;
-    --transit: 122 196 240;
-    --transit-soft: 20 48 68;
-    --sea: 17 45 64;
-    --sea-shoal: 28 64 86;
-    --sea-text: 122 166 192;
-    --land: 56 52 38;
-    --land-coast: 138 122 78;
+    --ground: 24 23 21;
+    --panel: 33 32 29;
+    --sunken: 44 42 38;
+    --ink: 240 238 233;
+    --muted: 169 164 155;
+    --line: 53 51 46;
+    --edge: 124 119 110;
+    --hull: 24 23 21;
+    --hull-deep: 53 51 46;
+    --hull-ink: 240 238 233;
+    --hull-muted: 169 164 155;
+    --action: 240 238 233;
+    --action-hover: 255 255 255;
+    --action-ink: 24 23 21;
+    --action-soft: 44 42 38;
+    --flag: 206 168 100;
+    --flag-ink: 24 23 21;
+    --flag-soft: 56 47 30;
+    --flag-text: 226 194 136;
+    --over: 236 150 126;
+    --over-soft: 62 38 30;
+    --clear: 156 192 164;
+    --clear-soft: 36 48 39;
+    --transit: 172 183 190;
+    --transit-soft: 44 48 51;
+    --sea: 24 23 21;
+    --sea-shoal: 29 28 25;
+    --sea-text: 169 164 155;
+    --land: 40 38 35;
+    --land-coast: 66 63 57;
     --shadow: 0 0 0;
   }
 
@@ -81,7 +82,7 @@
   }
   h1, h2, h3 { @apply font-head; text-wrap: balance; }
   button, a, input, select, textarea, [tabindex] { @apply outline-none; }
-  :focus-visible { @apply ring-2 ring-action ring-offset-2 ring-offset-panel; }
+  :focus-visible { @apply ring-2 ring-action ring-offset-2 ring-offset-ground; }
   input::placeholder, textarea::placeholder { @apply text-muted; opacity: 0.8; }
   /* iOS zooms the page when a focused field is under 16px. */
   @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
@@ -91,21 +92,22 @@
 }
 
 @layer components {
-  /* One typeface, two widths. Titles and big figures are set wide, like lettering on a hull. */
-  .font-head { font-stretch: 114%; font-weight: 680; letter-spacing: -0.018em; }
-  .link { @apply font-medium underline decoration-edge/70 underline-offset-[3px] hover:decoration-current; }
-  .on-hull .tag { @apply bg-panel; }
-  .on-hull .link { @apply text-hull-ink; }
-  /* A list or table: a strong rule on top, nothing around it. */
-  .sheet { @apply border-t-2 border-ink bg-panel; }
+  /* One typeface. Titles are larger, not heavier. */
+  .font-head { font-weight: 500; letter-spacing: -0.028em; }
+  .link { @apply underline decoration-edge/50 underline-offset-[3px] hover:decoration-current; }
+  /* A list or table lies open on the page. */
+  .sheet { @apply border-t border-line; }
+  /* White on white: the one thing on the page to act on is lifted off the ground by a soft shadow. */
+  .relief { @apply rounded-lg bg-panel shadow-relief; }
+  .relief > .sheet, .fold .sheet { @apply border-t-0; }
   .num { font-variant-numeric: tabular-nums; }
   .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
-  .data-table { @apply w-full border-collapse text-sm; }
-  .data-table th { @apply h-10 whitespace-nowrap border-b border-line px-3 text-left font-medium text-muted; }
-  .data-table td { @apply h-12 border-b border-line px-3 align-middle; }
+  .data-table { @apply w-full border-collapse text-base; }
+  .data-table th { @apply h-10 whitespace-nowrap border-b border-line px-3 text-left text-sm font-normal text-muted; }
+  .data-table td { @apply h-16 border-b border-line px-3 align-middle; }
   .data-table tbody tr:last-child td { @apply border-b-0; }
   /* Under a strong rule the first and last columns line up with its ends. */
   .sheet .data-table :is(th, td):first-child { @apply pl-0; }
   .sheet .data-table :is(th, td):last-child { @apply pr-0; }
-  .data-table tbody tr[data-link] { @apply cursor-pointer hover:bg-sunken; }
+  .data-table tbody tr[data-link] { @apply cursor-pointer transition-colors hover:bg-panel/70; }
 }

@@ -3,34 +3,36 @@
 People work in this eight hours a day, on a desktop, between phone calls. They also check it on a phone at a
 terminal gate. It should feel like good equipment: clear, quick, hard to misuse.
 
-**The idea.** The look comes from nautical charts: pale sea blue, buff land, black type, and magenta for the marks that
-matter to whoever is steering. The chart is not decoration. Anything that travels shows its lane on it (`src/map`), and
-a shipment moves along the lane as its dates pass. The position is worked out from dates, so say so wherever it could
-be read as live.
+**The idea.** White space does the work. The ground is Cloud Dancer (Pantone 11-4201, `#F0EEE9`); a lighter white lies on
+it with a soft shadow; ink is the only strong colour. If a screen feels busy, take something away before restyling it.
 
-**The workflow.** *Today* is the front door. It holds one list, in order: late, ready to send, coming up, no rush.
-Opening a job shows it beside the list, whole, so it can be finished there; the next one follows. Do not make people
-visit five pages to clear their morning. A page puts the decision of the moment first (the offers to choose from, the
-price to send) and the facts beside it.
+**One thing at a time.** Each page puts one thing in front, on the raised white surface (`.relief`): the late jobs, the
+offers to choose from, the price to send. Everything else is one line that says how it stands and opens on request
+(`Fold`). *Today* shows five jobs at most; opening one gives it the whole screen, and the next follows.
+
+**How much to show.** A list row answers three questions: who or where, what to do, by when. No more than five columns.
+A number is shown once per screen. Filters used now and then live behind one button. Leaving something out is fine only
+when it is one click away, and never for fraud warnings, holds, lateness or money that is wrong.
 
 **Colour has a job.**
-- `hull` / `sea` (sea blue): the frame, page heads, and the selected row. It carries no meaning of its own.
-- `action` magenta: the primary button, the route on a map, "today" on a plan. One primary button per view.
-- `flag` yellow: a person must act. `over` red-orange: late, failed, on hold, or costing money.
-- `clear` green: verified, delivered, paid. `transit` blue: moving, and the marks in charts.
-- Never colour alone: always a word next to it. Links are ink with an underline (`.link`).
+- `ground`, `panel`, `sunken`: three whites. Selected and hovered rows use them, not a colour.
+- `action` (ink): the primary button. One per view.
+- `flag` ochre: a person must act. `over` clay: late, failed, on hold, or costing money. `clear` green: verified, paid.
+- Only `flag` and `over` tags are tinted; other states are plain words. Never colour alone. Links are ink, underlined.
+- Dark mode turns it around: Cloud Dancer becomes the type.
+
+**Maps** (`src/map`) are white relief with one thin line, shown only where something moves: a shipment, the shipments
+map, the customer's tracking page, sign-in. Positions are worked out from dates, so say so where it could read as live.
 
 **Trust.** Values AI read and nobody confirmed sit in a **dashed box**. Checked values stand plain, or in a solid box
 where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashes mean nothing else.
 
-**Type.** One family, Archivo. Titles and big numbers use its wider, heavier cut (`font-head`). Sentence case
-everywhere. No all-caps labels, no small line above a heading.
+**Type.** One family, Host Grotesk. Titles (`font-head`) are larger, not heavier. Sentence case everywhere. No all-caps
+labels, no small line above a heading.
 
-**Layout.** The main column is open: a strong rule on top (`Panel`, `.sheet`), then rows and thin lines, with text
-starting where the rule starts. What stands beside it goes in one tinted block (`Aside`). No boxes in boxes, no coloured
-bar down the side of a row, no shadows except on things that float. Page heads are `PageHeader`, or `LaneHeader` when
-there is a route. Quote and shipment pages also open inside Today, so size them with container queries (`@3xl:`), not
-screen width.
+**Layout.** One column: 760px for Today, 920px for a quote or shipment, 1120px for lists. Generous room above a title.
+Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
+Quote and shipment pages also open inside Today, so size them with container queries, not screen width.
 
 **Words.** Plain and short. Say what happened and what to do next. Buttons name the action ("Send quote", not
 "Submit"). Errors come from the server ready to show. No exclamation marks, no emojis, no em dashes. Say "vendor"

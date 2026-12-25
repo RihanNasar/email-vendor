@@ -42,21 +42,21 @@ function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
 
   return (
     <article className="flex min-h-full flex-col" aria-label={`Invoice ${invoice.number}`}>
-      <header className="border-b border-line bg-panel px-4 py-4 md:px-6">
+      <header className="mx-auto w-full max-w-[860px] px-5 pb-2 pt-6 md:px-8">
         <Link to={back} className="-ml-1 mb-1 inline-flex h-10 items-center gap-1.5 rounded px-1 text-sm link lg:hidden"><ArrowLeft className="size-4" aria-hidden />All invoices</Link>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl"><span className="break-all">{invoice.number}</span><Tag tone={INVOICE_STATUS[status].tone} className="font-sans">{INVOICE_STATUS[status].label}</Tag></h2>
             <p className="mt-0.5"><Link to={`/vendors/${invoice.partner.id}`} className="link">{invoice.partner.company}</Link></p>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <p className="num font-head text-2xl">{fmtMoney(invoice.total, invoice.currency)}</p>
             <DueNote invoice={invoice} />
           </div>
         </div>
       </header>
 
-      <div className="flex-1 space-y-6 p-4 md:p-6">
+      <div className="mx-auto w-full max-w-[860px] flex-1 space-y-8 px-5 py-5 md:px-8">
         <Verdict invoice={invoice} />
         <section aria-label="Charges"><CompareTable invoice={invoice} /></section>
         <section>
@@ -70,7 +70,7 @@ function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
       </div>
 
       {canEdit && (
-        <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-line bg-panel px-4 py-3 md:px-6">
+        <footer className="sticky bottom-0 flex flex-wrap items-center gap-2 mx-auto w-full max-w-[860px] bg-ground px-5 py-4 md:px-8">
           {status === "received" && (
             <>
               {query}
@@ -104,14 +104,14 @@ function Verdict({ invoice }: { invoice: Invoice }) {
   if (!invoice.findings.length) {
     const checked = invoice.expected_total != null;
     return (
-      <div className={cn("flex items-start gap-3 rounded border px-3.5 py-3", checked ? "border-clear/40 bg-clear-soft" : "border-line bg-sunken")}>
+      <div className={cn("flex items-start gap-3 rounded-md px-5 py-4", checked ? "bg-clear-soft" : "bg-panel")}>
         <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-sm border-2", checked ? "border-clear text-clear" : "border-dashed border-edge")}>{checked && <Check className="size-3.5" strokeWidth={3} />}</span>
         <p>{checked ? "Everything billed matches the agreed rate." : invoice.shipment ? "There is no agreed rate on this shipment, so the amounts could not be checked." : "This invoice is not linked to a shipment, so the amounts could not be checked. Link it below."}</p>
       </div>
     );
   }
   return (
-    <div className="rounded border border-over/40 bg-over-soft px-3.5 py-3">
+    <div className="rounded-md bg-over-soft px-5 py-4">
       <p className="font-head text-xl text-over">{over > 0 ? `${fmtMoney(over, invoice.currency)} more than agreed` : "This needs a look before you pay it"}</p>
       <ul className="mt-1.5 space-y-1">{invoice.findings.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
     </div>

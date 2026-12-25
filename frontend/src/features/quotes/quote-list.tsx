@@ -2,8 +2,8 @@ import { Link, useNavigate } from "react-router-dom";
 import type { S } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { fmtMoney } from "@/lib/format";
-import { QUOTE_KIND, QUOTE_STAGE } from "@/lib/labels";
-import { Avatar, Deadline, Ref, Route, Tag, TrustBox } from "@/ui";
+import { QUOTE_STAGE } from "@/lib/labels";
+import { Deadline, Route, Tag, TrustBox } from "@/ui";
 import { fmtRate, marginOf } from "./money";
 import { nextStep, type NextStep } from "./next-step";
 
@@ -14,8 +14,8 @@ export const customerOf = (row: Pick<Row, "customer" | "contact_name" | "contact
 /** The one line that says what to do. Yellow only when it is ours to do. */
 export function StepText({ step, className, wrap }: { step: NextStep; className?: string; wrap?: boolean }) {
   return (
-    <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", step.kind === "act" ? "font-medium" : "text-muted", className)}>
-      {step.kind === "act" && <span className="size-2.5 shrink-0 rounded-full bg-flag ring-1 ring-inset ring-ink/25" role="img" aria-label="Needs us" />}
+    <span className={cn("flex min-w-0 items-center gap-2 text-sm", step.kind !== "act" && "text-muted", className)}>
+      {step.kind === "act" && <span className="size-1.5 shrink-0 rounded-full bg-flag" role="img" aria-label="Needs us" />}
       <span className={wrap ? undefined : "truncate"}>{step.text}</span>
     </span>
   );
@@ -54,41 +54,19 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
   const navigate = useNavigate();
   return (
     <div className="sheet">
-      <table className="data-table hidden table-fixed md:table">
-        <colgroup>
-          <col className="w-[18%]" /><col className="w-[21%]" /><col className="w-[24%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[12%]" />
-        </colgroup>
-        <thead>
-          <tr><th scope="col">Quote</th><th scope="col">Route and goods</th><th scope="col">What is next</th><th scope="col">Vendors</th><th scope="col" className="!text-right">Price</th><th scope="col" className="!pl-8">Due</th></tr>
-        </thead>
+      <table className="data-table hidden table-fixed md:table [&_td]:!h-[84px]">
+        <colgroup><col className="w-[36%]" /><col className="w-[34%]" /><col className="w-[17%]" /><col className="w-[13%]" /></colgroup>
+        <thead><tr><th scope="col">Quote</th><th scope="col">Next</th><th scope="col" className="!text-right">Price</th><th scope="col" className="!text-right">Due</th></tr></thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) navigate(`/quotes/${row.id}`); }} className={cn("[&>td]:!h-[68px]", !isActive(row) && "text-muted")}>
+            <tr key={row.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) navigate(`/quotes/${row.id}`); }}>
               <td>
-                <Link to={`/quotes/${row.id}`} className="block truncate text-base font-semibold text-ink hover:underline">{customerOf(row)}</Link>
-                <span className="flex items-center gap-1.5 text-muted"><Ref className="text-sm font-medium">{row.ref}</Ref>{row.kind !== "freight" && <span>{QUOTE_KIND[row.kind]}</span>}</span>
+                <Link to={`/quotes/${row.id}`} className="block truncate text-md font-medium hover:underline">{customerOf(row)}</Link>
+                <span className="flex min-w-0 text-sm text-muted"><RowRoute row={row} /></span>
               </td>
-              <td>
-                <span className="flex"><RowRoute row={row} /></span>
-                <span className="block truncate text-muted">{row.goods || "Goods not known yet"}</span>
-              </td>
-              <td>
-                {isActive(row) && <StepText step={nextStep(row)} className="mb-1" />}
-                <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-5">{QUOTE_STAGE[row.stage].label}</Tag>
-              </td>
-              <td>
-                <span className="num block truncate">{answered(row)}</span>
-                <BestOffer row={row} base={base} />
-              </td>
-              <td className="text-right">
-                {row.sell_total != null ? <><span className="num block truncate font-medium text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span><MarginText sell={row.sell_total} cost={row.cost_total} /></> : <span className="text-muted">Not priced</span>}
-              </td>
-              <td className="!pl-8">
-                <span className="flex items-center justify-between gap-2">
-                  {isActive(row) && row.due_at ? <Deadline at={row.due_at} /> : <span />}
-                  {row.owner && <Avatar name={row.owner.name} size={22} />}
-                </span>
-              </td>
+              <td>{isActive(row) ? <StepText step={nextStep(row)} className="text-base" /> : <Tag tone={QUOTE_STAGE[row.stage].tone}>{QUOTE_STAGE[row.stage].label}</Tag>}</td>
+              <td className="num text-right">{row.sell_total != null ? fmtMoney(row.sell_total, row.sell_currency) : <BestOffer row={row} base={base} />}</td>
+              <td className="text-right">{isActive(row) && row.due_at && <Deadline at={row.due_at} />}</td>
             </tr>
           ))}
         </tbody>
@@ -97,18 +75,12 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
       <ul className="divide-y divide-line md:hidden">
         {rows.map((row) => (
           <li key={row.id}>
-            <Link to={`/quotes/${row.id}`} className="block py-3.5 active:bg-sunken">
-              <span className="flex items-center justify-between gap-3">
-                <span className="truncate text-md font-medium">{customerOf(row)}</span>
-                {isActive(row) && <Deadline at={row.due_at} />}
-              </span>
-              <span className="mt-0.5 flex text-sm"><RowRoute row={row} /></span>
-              {isActive(row) && <StepText step={nextStep(row)} className="mt-1.5" />}
-              <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                <Ref className="text-sm font-medium">{row.ref}</Ref>
-                <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-5">{QUOTE_STAGE[row.stage].label}</Tag>
-                {row.sell_total != null ? <span className="num text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span> : <BestOffer row={row} base={base} />}
-                <MarginText sell={row.sell_total} cost={row.cost_total} />
+            <Link to={`/quotes/${row.id}`} className="block py-4">
+              <span className="flex items-baseline justify-between gap-3"><span className="truncate text-md font-medium">{customerOf(row)}</span>{isActive(row) && <Deadline at={row.due_at} />}</span>
+              <span className="mt-0.5 flex text-sm text-muted"><RowRoute row={row} /></span>
+              <span className="mt-2 flex items-baseline justify-between gap-3">
+                {isActive(row) ? <StepText step={nextStep(row)} /> : <Tag tone={QUOTE_STAGE[row.stage].tone}>{QUOTE_STAGE[row.stage].label}</Tag>}
+                {row.sell_total != null && <span className="num shrink-0 text-sm">{fmtMoney(row.sell_total, row.sell_currency)}</span>}
               </span>
             </Link>
           </li>

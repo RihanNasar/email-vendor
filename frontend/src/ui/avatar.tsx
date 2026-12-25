@@ -7,7 +7,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 export function Avatar({ name, size = 24, className }: { name: string; size?: number; className?: string }) {
   return (
     <Tooltip content={name}>
-      <span style={{ width: size, height: size, fontSize: size * 0.42 }} className={cn("inline-grid shrink-0 place-items-center rounded-full bg-hull font-medium text-hull-ink", className)}>
+      <span style={{ width: size, height: size, fontSize: size * 0.42 }} className={cn("inline-grid shrink-0 place-items-center rounded-full bg-sunken font-medium text-ink", className)}>
         <span aria-hidden>{initials(name) || "?"}</span>
         <span className="sr-only">{name}</span>
       </span>

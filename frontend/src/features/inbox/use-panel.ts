@@ -7,7 +7,7 @@ const KEY = "fp-inbox-panel";
 export function usePanel(roomy = true) {
   const big = useSyncExternalStore((l) => { wideScreen.addEventListener("change", l); return () => wideScreen.removeEventListener("change", l); }, () => wideScreen.matches);
   const wide = roomy && big;
-  const [shown, setShown] = useState(() => localStorage.getItem(KEY) !== "off");
+  const [shown, setShown] = useState(() => localStorage.getItem(KEY) === "on");
   const [drawer, setDrawer] = useState(false);
   const toggle = () => {
     if (!wide) { setDrawer(true); return; }

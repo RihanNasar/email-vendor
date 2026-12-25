@@ -45,7 +45,7 @@ export function RatePortal() {
               <CargoList cargo={r.cargo} />
             </div>
           </Panel>
-          {r.note && <div className="rounded-md bg-hull/50 px-4 py-3"><p className="text-sm text-muted">Note from {r.company.name}</p><p className="whitespace-pre-wrap">{r.note}</p></div>}
+          {r.note && <div className="rounded-md bg-panel px-4 py-3"><p className="text-sm text-muted">Note from {r.company.name}</p><p className="whitespace-pre-wrap">{r.note}</p></div>}
           <a href={r.hub_url} className="hidden min-h-11 items-center gap-1.5 link lg:inline-flex">All your requests and jobs with us<ArrowRight className="size-4" aria-hidden /></a>
         </div>
         <div ref={top} tabIndex={-1} className="min-w-0 focus-visible:ring-0 focus-visible:ring-offset-0">

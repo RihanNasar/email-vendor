@@ -83,7 +83,7 @@ export function Inbox() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      <section aria-label="Conversations" className={cn("min-w-0 flex-1 flex-col border-r border-line bg-panel lg:flex lg:w-[340px] lg:flex-none xl:w-[320px] min-[1440px]:w-[352px]", id ? "hidden" : "flex")}>
+      <section aria-label="Conversations" className={cn("min-w-0 flex-1 flex-col border-r border-line bg-ground lg:flex lg:w-[340px] lg:flex-none xl:w-[320px] min-[1440px]:w-[352px]", id ? "hidden" : "flex")}>
         <ThreadList {...view} list={list} current={id} picked={picked} onPick={pick} onCompose={() => setComposing({})}
           bulk={picked.size > 0 && <BulkBar count={picked.size} all={rows.length} onAll={() => setPicked(new Set(rows.map((r) => r.id)))} onClear={() => setPicked(new Set())} onPatch={changePicked} />} />
       </section>

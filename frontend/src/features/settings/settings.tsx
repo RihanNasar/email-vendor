@@ -27,22 +27,22 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={<><span className={cn(section && "hidden md:inline")}>Settings</span>{section && <Link to="/settings" className="-ml-1 inline-flex h-9 items-center gap-1 text-lg md:hidden"><ChevronLeft className="size-5" aria-hidden />Settings</Link>}</>} />
-      <div className="mx-auto grid w-full max-w-[1440px] md:grid-cols-[200px_minmax(0,1fr)] md:gap-8 md:p-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10">
+      <div className="mx-auto grid w-full max-w-[1120px] md:grid-cols-[180px_minmax(0,1fr)] md:gap-14 md:px-10 md:pb-24 md:pt-2">
         <nav aria-label="Settings" className={cn("md:sticky md:top-6 md:block md:self-start", section && "hidden")}>
-          <ul className="divide-y divide-line border-b border-line bg-panel md:space-y-0.5 md:divide-y-0 md:border-0 md:bg-transparent">
+          <ul className="divide-y divide-line border-b border-line md:space-y-0.5 md:divide-y-0 md:border-0 md:bg-transparent">
             {SECTIONS.map((s) => (
               <li key={s.id}>
                 <NavLink to={`/settings/${s.id}`} aria-current={s === current ? "page" : undefined}
-                  className={cn("flex min-h-16 items-center gap-3 px-4 focus-visible:ring-inset focus-visible:ring-offset-0 md:min-h-9 md:rounded md:px-2.5 md:font-medium", s === current ? "md:bg-action-soft md:text-action" : "md:text-muted md:hover:bg-ink/[0.05] md:hover:text-ink")}>
-                  <s.icon className="size-[18px] shrink-0 text-muted md:text-current" aria-hidden />
-                  <span className="min-w-0 flex-1"><span className="block text-md font-medium md:text-base">{s.label}</span><span className="block text-sm text-muted md:hidden">{s.about}</span></span>
+                  className={cn("flex min-h-16 items-center gap-3 px-5 focus-visible:ring-inset focus-visible:ring-offset-0 md:min-h-9 md:rounded md:px-0", s === current ? "md:text-ink" : "md:text-muted md:hover:text-ink")}>
+                  <s.icon className="size-[18px] shrink-0 text-muted md:hidden" aria-hidden />
+                  <span className="min-w-0 flex-1"><span className="block text-md md:text-base">{s.label}</span><span className="block text-sm text-muted md:hidden">{s.about}</span></span>
                   <ChevronRight className="size-4 text-muted md:hidden" aria-hidden />
                 </NavLink>
               </li>
             ))}
           </ul>
         </nav>
-        <div key={current.id} className={cn("min-w-0 p-4 pb-8 md:block md:p-0", !section && "hidden")}>{current.page}</div>
+        <div key={current.id} className={cn("min-w-0 px-5 pb-8 md:block md:p-0", !section && "hidden")}>{current.page}</div>
       </div>
     </>
   );

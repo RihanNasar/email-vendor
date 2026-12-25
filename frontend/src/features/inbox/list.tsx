@@ -60,11 +60,11 @@ export function ThreadList({ list, current, picked, onPick, bulk, onCompose, fil
 
   return (
     <>
-      <header className="shrink-0 border-b border-line bg-panel">
-        <div className="flex h-[52px] items-center gap-1 pl-4 pr-3">
+      <header className="shrink-0 border-b border-line bg-ground">
+        <div className="flex h-16 items-center gap-1 pl-5 pr-3">
           <h1 className="flex-1 text-2xl">Inbox</h1>
           <CheckMail />
-          {canEdit && <Button size="sm" className="h-8" icon={<PenLine className="size-4" />} onClick={onCompose}>New mail</Button>}
+          {canEdit && <Button size="sm" className="h-8" icon={<PenLine className="size-4" />} onClick={onCompose}>Write</Button>}
         </div>
         <div className="flex gap-2 px-3 pb-2.5">
           <SearchBox value={text} onChange={setText} placeholder="Search mail" className="min-w-0 flex-1" />

@@ -6,7 +6,7 @@ import { call, client, type S } from "@/api/client";
 import { keys, useCan, useCompany } from "@/api/hooks";
 import { parseSort, SortHeader, sortParam, sortRows, useUrlFilters, type Sort } from "@/features/vendors/table-tools";
 import { cn } from "@/lib/cn";
-import { fmtAgo, fmtDateTime, fmtMoney, fmtPct, plural } from "@/lib/format";
+import { fmtAgo, fmtDateTime, fmtMoney, plural } from "@/lib/format";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button, Empty, ErrorState, PageBody, PageHeader, SearchBox, Select, SkeletonRows, Tooltip } from "@/ui";
 import { CustomerForm } from "./customer-form";
@@ -75,9 +75,7 @@ function CustomerRows({ rows, sort, onSort }: { rows: Row[]; sort: Sort; onSort:
         <thead>
           <tr>
             <SortHeader id="name" {...head} className="">Customer</SortHeader>
-            <SortHeader id="quotes" descFirst right {...head}>Quotes</SortHeader>
-            <SortHeader id="won" descFirst right {...head}>Won</SortHeader>
-            <SortHeader id="rate" descFirst right {...head}>Win rate</SortHeader>
+            <SortHeader id="won" descFirst right {...head}>Quotes won</SortHeader>
             <SortHeader id="shipments" descFirst right {...head}>Active shipments</SortHeader>
             <SortHeader id="revenue" descFirst right {...head}>Revenue, {base}</SortHeader>
             <SortHeader id="contact" descFirst {...head} className="!pl-6">Last contact</SortHeader>
@@ -90,11 +88,9 @@ function CustomerRows({ rows, sort, onSort }: { rows: Row[]; sort: Sort; onSort:
                 <Link to={`/customers/${c.id}`} className="block truncate text-base font-medium hover:underline">{c.name}</Link>
                 <span className="block truncate text-muted">{[c.contact_name, c.email].filter(Boolean).join(", ") || "No contact yet"}</span>
               </td>
-              <td className="num text-right">{c.quotes}</td>
-              <td className="num text-right">{c.won}</td>
-              <td className="num text-right">{c.win_rate_pct == null ? <span className="text-muted">None decided</span> : fmtPct(c.win_rate_pct)}</td>
+              <td className="num text-right">{c.won} of {c.quotes}</td>
               <td className="num text-right">{c.active_shipments || <span className="text-muted">0</span>}</td>
-              <td className="num text-right">{c.revenue_base ? <span className="font-medium">{fmtMoney(c.revenue_base, "", { cents: false }).trim()}</span> : <span className="text-muted">0</span>}</td>
+              <td className="num text-right">{c.revenue_base ? <span>{fmtMoney(c.revenue_base, "", { cents: false }).trim()}</span> : <span className="text-muted">0</span>}</td>
               <td className="whitespace-nowrap !pl-6">{c.last_contact_at ? <Tooltip content={fmtDateTime(c.last_contact_at)}><time dateTime={c.last_contact_at}>{fmtAgo(c.last_contact_at)}</time></Tooltip> : <span className="text-muted">Never</span>}</td>
             </tr>
           ))}

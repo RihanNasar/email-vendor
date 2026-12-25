@@ -20,7 +20,7 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
   const cell = (o: Offer, className?: string) => cn("px-3 py-2 text-right @3xl:px-4 align-top", o.id === mark && "bg-action-soft", className);
   // One column stands out: the offer in use, or until then the one we would take.
   const mark = chosen ?? offers.find((o) => o.tags.includes("recommended"))?.id;
-  const head = "sticky left-0 z-10 bg-panel py-2 pr-4 text-left align-top font-normal text-muted";
+  const head = "sticky left-0 z-10 bg-inherit py-2 pr-4 text-left align-top font-normal text-muted";
   const row = (label: string, render: (o: Offer) => ReactNode, className?: string) => (
     <tr className={cn("border-b border-line", className)}><th scope="row" className={head}>{label}</th>{offers.map((o) => <td key={o.id} className={cell(o)}>{render(o)}</td>)}</tr>
   );
@@ -29,7 +29,7 @@ export function OfferTable({ quote, editable, chosen, onChoose, onOpen }: Offers
 
   return (
     <div className="scroll-thin overflow-x-auto" tabIndex={offers.length > 5 ? 0 : undefined} role="region" aria-label="Offers side by side">
-      <table className="w-full table-fixed border-collapse text-base" style={{ minWidth: 112 + offers.length * 164 }}>
+      <table className="w-full table-fixed border-collapse bg-inherit text-base" style={{ minWidth: 112 + offers.length * 164 }}>
         <colgroup><col className="w-[112px] @3xl:w-[150px]" />{offers.map((o) => <col key={o.id} />)}</colgroup>
         <thead>
           <tr className="border-b border-line">

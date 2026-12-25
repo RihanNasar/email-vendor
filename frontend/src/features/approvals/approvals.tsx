@@ -74,7 +74,7 @@ export function Approvals() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      <section aria-label="Drafts" className={cn("min-w-0 flex-1 flex-col border-r border-line bg-panel lg:flex lg:w-[340px] lg:flex-none min-[1440px]:w-[380px]", id ? "hidden" : "flex")}>
+      <section aria-label="Drafts" className={cn("min-w-0 flex-1 flex-col border-r border-line bg-ground lg:flex lg:w-[340px] lg:flex-none min-[1440px]:w-[380px]", id ? "hidden" : "flex")}>
         <header className="shrink-0 border-b border-line">
           <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3">
             <h1 className="truncate text-xl min-[390px]:text-2xl">Outgoing mail</h1>
@@ -83,7 +83,7 @@ export function Approvals() {
           <div role="group" aria-label="Show" className="scroll-thin flex overflow-x-auto px-2">
             {TABS.map((t) => (
               <button key={t.value} type="button" aria-pressed={t.value === tab.value} onClick={() => { setEditing(null); go({ tab: t.value }); }}
-                className={cn("relative flex h-10 shrink-0 items-center gap-1.5 px-2 text-sm font-medium after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] focus-visible:ring-inset focus-visible:ring-offset-0", t.value === tab.value ? "text-ink after:bg-action" : "text-muted hover:text-ink")}>
+                className={cn("relative flex h-10 shrink-0 items-center gap-1.5 px-2 text-sm font-medium after:absolute after:inset-x-2 after:bottom-0 after:h-px focus-visible:ring-inset focus-visible:ring-offset-0", t.value === tab.value ? "text-ink after:bg-ink" : "text-muted hover:text-ink")}>
                 {t.label}{t.value === tab.value && list.total > 0 && <span className="num font-normal">{list.total}</span>}
               </button>
             ))}

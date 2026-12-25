@@ -68,18 +68,18 @@ export const Composer = forwardRef<ComposerHandle, { thread: Thread }>(function 
 
   if (!tab)
     return (
-      <div className="flex shrink-0 gap-2 border-t border-line bg-panel px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" onClick={() => open("reply")} className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded border border-edge/60 px-3 text-left text-muted hover:border-edge hover:text-ink">
+      <div className="mx-auto flex w-full max-w-[860px] shrink-0 gap-2 px-4 py-4 md:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" onClick={() => open("reply")} className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line bg-panel px-4 text-left text-muted hover:border-edge hover:text-ink">
           <Reply className="size-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate">Reply to {thread.contact_name || lastWriter || "this conversation"}</span><Kbd className="hidden md:inline-flex">R</Kbd>
         </button>
-        <Button className="h-10" icon={<StickyNote className="size-4" />} onClick={() => open("note")}>Note<Kbd className="hidden md:inline-flex">C</Kbd></Button>
+        <Button className="h-11" icon={<StickyNote className="size-4" />} onClick={() => open("note")}>Note<Kbd className="hidden md:inline-flex">C</Kbd></Button>
       </div>
     );
 
   const tabClass = (on: boolean) => cn("flex h-9 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium focus-visible:ring-inset focus-visible:ring-offset-0", on ? "border-action text-ink" : "border-transparent text-muted hover:text-ink");
   return (
     <section aria-label={note ? "Write an internal note" : "Write a reply"}
-      className={cn("relative flex max-h-[72%] shrink-0 flex-col border-t-2 border-edge/50 pb-[env(safe-area-inset-bottom)]", note ? "bg-flag-soft" : "bg-panel")}
+      className={cn("relative flex max-h-[72%] shrink-0 flex-col border-t border-line pb-[env(safe-area-inset-bottom)]", note ? "bg-flag-soft" : "bg-panel")}
       onDragOver={(e) => { if (!note && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { setDragging(false); if (note) return; e.preventDefault(); const files = filesFrom(e.dataTransfer); if (files.length) attach.mutate(files); }}

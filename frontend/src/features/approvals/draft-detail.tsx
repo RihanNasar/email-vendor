@@ -24,7 +24,7 @@ export function DraftDetail({ item, actions, editing, onEdit, onBack, onReuse, l
   const byAgent = item.author !== "user";
   return (
     <div className="flex h-full flex-col">
-      {!embedded && <div className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-panel px-2 lg:hidden">
+      {!embedded && <div className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line bg-ground px-2 lg:hidden">
         <IconButton label="Back to the list" onClick={onBack}><ArrowLeft /></IconButton>
         <span className="min-w-0 truncate font-medium">{byAgent ? author(item.author) : "Your team"}</span>
       </div>}
@@ -42,7 +42,7 @@ export function DraftDetail({ item, actions, editing, onEdit, onBack, onReuse, l
             <Notice tone="flag" icon={<UserRoundSearch />}><strong className="font-semibold">You have never written to this address before.</strong> Check it is spelled right and belongs to them.</Notice>
           )}
           {item.reason && (
-            <div className="flex gap-3 rounded-md bg-sunken px-4 py-3.5">
+            <div className="flex gap-3 rounded-md bg-panel px-4 py-3.5">
               {byAgent ? <Bot className="mt-0.5 size-4 shrink-0 text-action" aria-hidden /> : <PenLine className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
               <div><h3 className="font-sans text-sm font-semibold">Why</h3><p>{item.reason}</p>{ALWAYS_WAITS[item.kind] && <p className="mt-0.5 text-sm text-muted">{ALWAYS_WAITS[item.kind]}</p>}</div>
             </div>
@@ -128,24 +128,24 @@ function Actions({ item, actions, onEdit, onReuse, left }: Pick<Props, "item" | 
   const canMail = useCan("mail");
   const seconds = useCountdown(item.status === "scheduled" ? item.send_at : null);
   if (canMail && !mayDecide && item.status === "pending")
-    return <p className="shrink-0 border-t border-line bg-panel px-4 py-3 text-sm text-muted md:px-6">{item.kind === "invoice_dispute" ? "Someone who handles invoices decides about this one." : "Someone who handles quotes decides about this one."}</p>;
+    return <p className="shrink-0 border-t border-line bg-ground px-4 py-3 text-sm text-muted md:px-6">{item.kind === "invoice_dispute" ? "Someone who handles invoices decides about this one." : "Someone who handles quotes decides about this one."}</p>;
   if (!mayDecide || item.status === "sending" || item.status === "sent" || (item.status === "scheduled" && !seconds)) return null;
   const big = "h-11 md:h-10";
   return (
-    <footer className="shrink-0 border-t border-line bg-panel py-3">
+    <footer className="shrink-0 border-t border-line bg-ground py-3">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 md:px-6">
         {(item.status === "pending" || item.status === "failed") && (
           <>
-            <Button variant="primary" className={`${big} flex-1 md:flex-none`} loading={actions.approve.isPending} disabled={actions.busy} icon={item.status === "failed" ? <RotateCcw className="size-4" /> : <Send className="size-4" />} onClick={() => actions.approve.mutate(item)}>
+            <Button variant="primary" className={`${big} flex-1 md:flex-none`} loading={actions.approve.isPending} disabled={actions.busy} icon={item.status === "failed" ? <RotateCcw className="hidden size-4 md:block" /> : <Send className="hidden size-4 md:block" />} onClick={() => actions.approve.mutate(item)}>
               {item.status === "failed" ? "Try again" : "Approve and send"}{item.status === "pending" && <Kbd className="hidden md:inline-flex">Y</Kbd>}
             </Button>
-            <Button className={big} disabled={actions.busy} icon={<PenLine className="size-4" />} onClick={onEdit}>Edit{item.status === "pending" && <Kbd className="hidden md:inline-flex">E</Kbd>}</Button>
+            <Button className={big} disabled={actions.busy} icon={<PenLine className="hidden size-4 md:block" />} onClick={onEdit}>Edit{item.status === "pending" && <Kbd className="hidden md:inline-flex">E</Kbd>}</Button>
             <Button className={big} variant="ghost" disabled={actions.busy} icon={<X className="hidden size-4 md:block" />} onClick={() => actions.dismiss.mutate(item)}>Dismiss{item.status === "pending" && <Kbd className="hidden md:inline-flex">N</Kbd>}</Button>
             {left > 0 && <span className="num ml-auto hidden text-sm text-muted md:inline">{left} more after this</span>}
           </>
         )}
         {item.status === "scheduled" && <Button className={big} loading={actions.undo.isPending} icon={<Undo2 className="size-4" />} onClick={() => actions.undo.mutate(item)}>Stop it<span className="num">({seconds}s)</span></Button>}
-        {item.status === "dismissed" && <Button className={big} icon={<PenLine className="size-4" />} onClick={onReuse}>Use as a new mail</Button>}
+        {item.status === "dismissed" && <Button className={big} icon={<PenLine className="hidden size-4 md:block" />} onClick={onReuse}>Use as a new mail</Button>}
       </div>
     </footer>
   );

@@ -23,7 +23,6 @@ interface Box { x: number; y: number; w: number; h: number }
 
 const WORLD = 10000;
 const project = ([lng, lat]: Point): XY => [((lng + 180) / 360) * WORLD, WORLD / 2 - (WORLD / (2 * Math.PI)) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))];
-const latitudeAt = (y: number) => (Math.atan(Math.exp((WORLD / 2 - y) * ((2 * Math.PI) / WORLD))) * 360) / Math.PI - 90;
 
 /** Cuts the corners off a line three times over, which leaves a smooth one. */
 function smooth(line: XY[]): XY[] {
@@ -52,22 +51,18 @@ const draw = (line: XY[]) => `M${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFix
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Water is lettered in italics, as on a chart. */
-// The number is how many degrees of open water there are across, so a name never runs onto land.
-const WATERS: [string, Point, number][] = [["Indian Ocean", [76, -8], 40], ["Arabian Sea", [64, 16], 14], ["Bay of Bengal", [88, 14], 12], ["Mediterranean Sea", [18, 34.6], 18], ["Red Sea", [38, 19.5], 3], ["North Sea", [3, 56], 8], ["Atlantic Ocean", [-40, 32], 50], ["Pacific Ocean", [-150, 25], 50], ["Pacific Ocean", [160, 22], 30]];
 
 interface Props {
   lanes: Lane[];
   className?: string;
   /** Room kept free of routes, in pixels, for whatever lies on top of the map. */
   inset?: { top?: number; right?: number; bottom?: number; left?: number };
-  /** The black and white scale around the edge of a chart. */
-  frame?: boolean;
   /** Says what the map shows, for people who cannot see it. */
   label: string;
 }
 
-/** A nautical chart of the given lanes. Lines are the usual route, not a live position. Draws nothing for places it does not know. */
-export default function RouteMap({ lanes, className, inset, frame, label }: Props) {
+/** A quiet map of the given lanes, land in white relief. Lines are the usual route, not a live position. Draws nothing for places it does not know. */
+export default function RouteMap({ lanes, className, inset, label }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
@@ -83,12 +78,12 @@ export default function RouteMap({ lanes, className, inset, frame, label }: Prop
 
   return (
     <div ref={host} role="img" aria-label={label} className={cn("overflow-hidden bg-sea", className)}>
-      {size && size.w > 0 && size.h > 0 && <Chart paths={paths} size={size} inset={inset} frame={frame} />}
+      {size && size.w > 0 && size.h > 0 && <Chart paths={paths} size={size} inset={inset} />}
     </div>
   );
 }
 
-function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; line: XY[] }[]; size: { w: number; h: number }; inset?: Props["inset"]; frame?: boolean }) {
+function Chart({ paths, size: { w, h }, inset }: { paths: { lane: Lane; line: XY[] }[]; size: { w: number; h: number }; inset?: Props["inset"] }) {
   const pad = { top: 34, right: 60, bottom: 34, left: 60, ...inset };
   const all = paths.flatMap((p) => p.line);
   // With nothing to show, look at the busiest water there is: Suez to Singapore.
@@ -102,17 +97,6 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
   const [west, east] = [-dx / scale, (w - dx) / scale];
   // Siberia reaches a little past the edge of the world, hence the margin.
   const copies = [-1, 0, 1].filter((n) => (n + 1.05) * WORLD > west && (n - 0.05) * WORLD < east);
-
-  // Lines of longitude and latitude, as many as fit without crowding.
-  const step = [1, 2, 5, 10, 20, 30].find((d) => (d / 360) * WORLD * scale > 88) ?? 30;
-  const lngs: number[] = [];
-  for (let d = Math.ceil(((west / WORLD) * 360 - 180) / step) * step; d <= (east / WORLD) * 360 - 180; d += step) lngs.push(d);
-  const [north, south] = [latitudeAt(-dy / scale), latitudeAt((h - dy) / scale)];
-  const lats: number[] = [];
-  for (let d = Math.ceil(Math.max(-75, south) / step) * step; d <= Math.min(80, north); d += step) lats.push(d);
-  const lngX = (d: number) => place(project([d, 0]))[0];
-  const latY = (d: number) => place(project([0, d]))[1];
-  const degrees = (d: number, plus: string, minus: string) => { const n = ((d + 540) % 360) - 180; return `${Math.abs(n)}°${n > 0 ? plus : n < 0 ? minus : ""}`; };
 
   // Several shipments on one lane share its line; each keeps its own marker.
   const lines = new Map<string, { lane: Lane; line: XY[]; furthest: number }>();
@@ -141,13 +125,6 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
     return must ? { x: x + 10, y: y + 4, anchor: "start" } : null;
   };
   const names = [...ends].map(([name, at]) => ({ name, at, spot: fit(name, at, 7.6, ends.size <= 2) }));
-  const lies = (box: Box) => [...lines.values()].some(({ line }) => line.some(([x, y]) => x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h));
-  const waters = WATERS.flatMap(([name, at, open]) => {
-    const [x, y] = place(project(at));
-    const box = { x: x - name.length * 4.2, y: y - 14, w: name.length * 8.4, h: 20 };
-    const clear = (open / 360) * WORLD * scale > name.length * 6.6 && box.x > (inset?.left ?? 0) + 8 && box.x + box.w < w - 8 && box.y > 8 && box.y < h - 30 && !lies(box) && !taken.some((t) => overlaps(t, box)) && !names.some((n) => Math.hypot(n.at[0] - x, n.at[1] - y) < 40);
-    return clear ? [{ name, x, y }] : [];
-  });
 
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="block">
@@ -157,19 +134,13 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
       </g>
       <defs><path id="fp-land" d={LAND} /></defs>
       {copies.map((n) => <use key={n} href="#fp-land" transform={`translate(${dx + n * WORLD * scale} ${dy}) scale(${scale})`} fill="rgb(var(--land))" stroke="rgb(var(--land-coast))" strokeWidth={0.9 / scale} strokeLinejoin="round" />)}
-      <g stroke="rgb(var(--sea-text))" strokeOpacity={0.22} strokeWidth={1}>
-        {lngs.map((d) => <line key={d} x1={lngX(d)} x2={lngX(d)} y1={0} y2={h} />)}
-        {lats.map((d) => <line key={d} y1={latY(d)} y2={latY(d)} x1={0} x2={w} />)}
-      </g>
-      <g className="fill-sea-text text-[13px] italic" textAnchor="middle">{waters.map((t) => <text key={t.name + t.x} x={t.x} y={t.y}>{t.name}</text>)}</g>
-
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         {[...lines.values()].map(({ lane, line, furthest }) => {
           const { done, left } = cut(line, furthest);
-          const colour = lane.held ? "rgb(var(--over))" : "rgb(var(--action))";
+          const colour = lane.held ? "rgb(var(--over))" : "rgb(var(--ink))";
           return (
-            <g key={lane.key} stroke={colour} strokeWidth={lane.strong ? 2.75 : 2}>
-              <path d={draw(left)} strokeDasharray="1 7" />
+            <g key={lane.key} stroke={colour} strokeWidth={lane.strong ? 1.75 : 1.4}>
+              <path d={draw(left)} strokeDasharray="0.5 6" />
               {furthest > 0 && <path d={draw(done)} />}
             </g>
           );
@@ -177,13 +148,13 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
       </g>
       {names.map(({ name, at, spot }) => (
         <g key={name}>
-          <circle cx={at[0]} cy={at[1]} r={4.5} fill="rgb(var(--ground))" stroke="rgb(var(--ink))" strokeWidth={2} />
-          {spot && <text x={spot.x} y={spot.y} textAnchor={spot.anchor} className="fill-ink text-[13px] font-semibold" stroke="rgb(var(--ground))" strokeOpacity={0.75} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{name}</text>}
+          <circle cx={at[0]} cy={at[1]} r={3.5} fill="rgb(var(--panel))" stroke="rgb(var(--ink))" strokeWidth={1.5} />
+          {spot && <text x={spot.x} y={spot.y} textAnchor={spot.anchor} className="fill-ink text-[13px]" stroke="rgb(var(--panel))" strokeOpacity={0.85} strokeWidth={3} paintOrder="stroke" strokeLinejoin="round">{name}</text>}
         </g>
       ))}
       {markers.map(({ lane, at, angle }) => {
         const shape = (
-          <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)}) rotate(${angle.toFixed(0)})`} fill={lane.held ? "rgb(var(--over))" : "rgb(var(--action))"} stroke="rgb(var(--ground))" strokeWidth={1.75} strokeLinejoin="round">
+          <g transform={`translate(${at[0].toFixed(1)} ${at[1].toFixed(1)}) rotate(${angle.toFixed(0)}) scale(0.82)`} fill={lane.held ? "rgb(var(--over))" : "rgb(var(--ink))"} stroke="rgb(var(--ground))" strokeWidth={1.75} strokeLinejoin="round">
             <circle r={14} fill="transparent" stroke="none" />
             {lane.mode === "air" ? <path d="M11 0L-7 7.5L-3.5 0L-7-7.5Z" /> : lane.mode === "sea" ? <path d="M12 0C8 4 4 5.2-1 5.2H-9V-5.2H-1C4-5.2 8-4 12 0Z" /> : <rect x={-7} y={-5} width={14} height={10} rx={2} />}
             {lane.label && <title>{lane.label}</title>}
@@ -191,17 +162,6 @@ function Chart({ paths, size: { w, h }, inset, frame }: { paths: { lane: Lane; l
         );
         return lane.href ? <Link key={lane.key} to={lane.href} aria-label={lane.label} className="[&:hover_path]:brightness-110">{shape}</Link> : <g key={lane.key}>{shape}</g>;
       })}
-
-      {frame && w > 560 && (
-        <g>
-          {lngs.map((d, i) => <rect key={d} x={lngX(d)} y={h - 5} width={(step / 360) * WORLD * scale / 2} height={5} className="fill-ink" opacity={i >= 0 ? 0.85 : 0} />)}
-          {lats.map((d) => <rect key={d} x={w - 5} y={(latY(d) + latY(d + step)) / 2} width={5} height={latY(d) - (latY(d) + latY(d + step)) / 2} className="fill-ink" opacity={0.85} />)}
-          <g className="num fill-sea-text text-[11px]">
-            {lngs.map((d) => <text key={d} x={lngX(d) + 4} y={h - 11}>{degrees(d, "E", "W")}</text>)}
-            {lats.filter((d) => latY(d) > 16 && latY(d) < h - 26).map((d) => <text key={d} x={w - 10} y={latY(d) - 4} textAnchor="end">{degrees(d, "N", "S")}</text>)}
-          </g>
-        </g>
-      )}
     </svg>
   );
 }

@@ -3,7 +3,7 @@ import { Hand } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { useAgents } from "@/features/approvals/use-outbox";
-import { Confirm, ErrorState, PageBody, PageHeader, Panel, SkeletonRows } from "@/ui";
+import { Confirm, ErrorState, PageBody, PageHeader, Fold, SkeletonRows } from "@/ui";
 import { Activity } from "./activity";
 import { AgentRow } from "./agent-row";
 
@@ -26,10 +26,10 @@ export function Agents() {
   const pending = agents.data?.reduce((n, a) => n + a.pending, 0) ?? 0;
   return (
     <>
-      <PageHeader title="Agents" meta={<span>They read, draft and remind. You decide how far each one may go.{pending > 0 && ` ${pending} ${pending === 1 ? "draft is" : "drafts are"} waiting for you now.`}</span>} />
-      <PageBody className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <PageHeader title="Agents" meta={<span>You decide how far each one may go.{pending > 0 && ` ${pending} ${pending === 1 ? "draft is" : "drafts are"} waiting for you.`}</span>} />
+      <PageBody>
         <div className="min-w-0">
-          <p className="mb-4 flex items-start gap-2.5 text-ink"><Hand className="mt-0.5 size-4 shrink-0 text-flag-text" aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
+          <p className="mb-8 flex items-start gap-2.5 text-muted"><Hand className="mt-0.5 size-4 shrink-0 " aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
           <div className="sheet">
             {agents.isPending ? <SkeletonRows rows={8} /> : agents.isError ? <ErrorState error={agents.error} retry={() => void agents.refetch()} /> : (
               <ul className="divide-y divide-line">
@@ -42,7 +42,7 @@ export function Agents() {
           </div>
           {!owner && <p className="mt-3 text-sm text-muted">Only an owner or admin can change these settings.</p>}
         </div>
-        <Panel title="What they did"><Activity /></Panel>
+        <Fold title="What they did"><Activity /></Fold>
       </PageBody>
       <Confirm open={promoting != null} onOpenChange={(open) => { if (!open) setPromoting(null); }} danger={false} title={`Let ${promoting?.name ?? "it"} send on its own?`} action="Let it send"
         onConfirm={() => { if (promoting) update.mutate({ agent: promoting, patch: { mode: "auto" } }); setPromoting(null); }}>

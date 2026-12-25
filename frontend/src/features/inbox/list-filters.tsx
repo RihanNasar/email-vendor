@@ -17,7 +17,7 @@ export function Views({ filters, set }: Props) {
   const counts = useCounts();
   const more = VIEWS.filter((v) => !TABS.includes(v.value));
   const other = more.find((v) => v.value === filters.view);
-  const tab = (on: boolean) => cn("relative flex h-10 shrink-0 items-center gap-1.5 px-2 text-sm font-medium transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] focus-visible:ring-inset focus-visible:ring-offset-0", on ? "text-ink after:bg-action" : "text-muted hover:text-ink");
+  const tab = (on: boolean) => cn("relative flex h-10 shrink-0 items-center gap-1.5 px-2 text-sm font-medium transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-px focus-visible:ring-inset focus-visible:ring-offset-0", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
   const pick = (view: View) => set({ view: view === "needs_reply" ? undefined : view });
   return (
     <div className="flex px-2" role="group" aria-label="View">
