@@ -12,6 +12,7 @@ from app.core.security import allowed, current_user
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import Event, OutboxItem, User
+from app.services import billing
 
 router = APIRouter()
 
@@ -80,6 +81,8 @@ def update_agent(
     key: s.AgentKey, body: s.AgentPatch, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))
 ):
     before = config.mode(db, key)
+    if body.mode == "auto" and before != "auto" and "ask" in AGENTS[key].allowed_modes:
+        billing.need(db, "auto_send")
     try:
         config.save(db, key, mode_=body.mode, options_=body.options)
     except ValueError as exc:

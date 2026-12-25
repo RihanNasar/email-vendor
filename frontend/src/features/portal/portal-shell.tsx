@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, Mail, Phone } from "lucide-react";
 import { ApiError, type S } from "@/api/client";
 import { cn } from "@/lib/cn";
+import { useNoIndex } from "@/lib/no-index";
 import { Button, Skeleton } from "@/ui";
 
 /** Paper is white whatever the theme, and the page is the document, not the site around it. */
@@ -38,6 +39,7 @@ export function PortalShell({ company, title, meta, actions, width = "wide", ban
     document.title = company ? `${title} | ${company.name}` : title;
     return () => { document.title = before; };
   }, [title, company]);
+  useNoIndex();
   const column = cn("mx-auto w-full px-4 md:px-6 print:max-w-none print:px-0", width === "narrow" ? "max-w-[720px]" : "max-w-[1080px]");
   return (
     <div className="flex min-h-dvh flex-col bg-ground print:block print:min-h-0">

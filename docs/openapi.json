@@ -571,6 +571,178 @@
     }
    }
   },
+  "/api/v1/billing": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Get Billing",
+    "operationId": "get_billing_api_v1_billing_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/billing/plan": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Choose Plan",
+    "description": "The first time this answers with the address of the payment page. After that the plan changes straight away.",
+    "operationId": "choose_plan_api_v1_billing_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanChoice"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingStep"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/billing/refresh": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Refresh Billing",
+    "description": "Back from the payment page: ask how it went instead of waiting to be told.",
+    "operationId": "refresh_billing_api_v1_billing_refresh_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/billing/cancel": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Cancel Plan",
+    "operationId": "cancel_plan_api_v1_billing_cancel_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/billing/portal": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Billing Portal",
+    "operationId": "billing_portal_api_v1_billing_portal_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UrlOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/settings/company": {
    "get": {
     "tags": [
@@ -5822,6 +5994,252 @@
     ]
    }
   },
+  "/api/v1/billing/webhook": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Stripe Webhook",
+    "operationId": "stripe_webhook_api_v1_billing_webhook_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/plans": {
+   "get": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Public Plans",
+    "operationId": "public_plans_api_v1_public_plans_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicPlans"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/signup": {
+   "post": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Sign Up",
+    "operationId": "sign_up_api_v1_public_signup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailSent"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/signup/look": {
+   "post": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Look At Signup",
+    "operationId": "look_at_signup_api_v1_public_signup_look_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignupLook"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/signup/confirm": {
+   "post": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Confirm Signup",
+    "operationId": "confirm_signup_api_v1_public_signup_confirm_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewPasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignupDone"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/password/forgot": {
+   "post": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Forgot Password",
+    "description": "Answers the same for an address we do not know.",
+    "operationId": "forgot_password_api_v1_public_password_forgot_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgotIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailSent"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/password/reset": {
+   "post": {
+    "tags": [
+     "website"
+    ],
+    "summary": "Reset Password",
+    "operationId": "reset_password_api_v1_public_password_reset_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewPasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Done"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/rate/{token}": {
    "get": {
     "tags": [
@@ -6644,6 +7062,194 @@
     ],
     "title": "AuthStatus"
    },
+   "BillingOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "managed",
+       "trial",
+       "starter",
+       "team"
+      ],
+      "title": "Key"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "ended": {
+      "type": "boolean",
+      "title": "Ended"
+     },
+     "trial_days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Days Left"
+     },
+     "payment_failed": {
+      "type": "boolean",
+      "title": "Payment Failed"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features"
+     },
+     "interval": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "month",
+         "year"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Interval"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "trial_ends_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Ends At"
+     },
+     "paid_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid Until"
+     },
+     "cancelled": {
+      "type": "boolean",
+      "title": "Cancelled"
+     },
+     "has_invoices": {
+      "type": "boolean",
+      "title": "Has Invoices"
+     },
+     "people": {
+      "type": "integer",
+      "title": "People"
+     },
+     "people_limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "People Limit"
+     },
+     "card_payment": {
+      "type": "boolean",
+      "title": "Card Payment"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "plans": {
+      "items": {
+       "$ref": "#/components/schemas/PlanOut"
+      },
+      "type": "array",
+      "title": "Plans"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "name",
+     "ended",
+     "trial_days_left",
+     "payment_failed",
+     "features",
+     "interval",
+     "status",
+     "trial_ends_at",
+     "paid_until",
+     "cancelled",
+     "has_invoices",
+     "people",
+     "people_limit",
+     "card_payment",
+     "contact_email",
+     "currency",
+     "plans"
+    ],
+    "title": "BillingOut"
+   },
+   "BillingStep": {
+    "properties": {
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "billing": {
+      "$ref": "#/components/schemas/BillingOut"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "billing"
+    ],
+    "title": "BillingStep"
+   },
    "Body_import_partners_api_v1_partners_import_post": {
     "properties": {
      "file": {
@@ -6858,6 +7464,20 @@
      "patch"
     ],
     "title": "BulkThreadsIn"
+   },
+   "CancelIn": {
+    "properties": {
+     "cancel": {
+      "type": "boolean",
+      "title": "Cancel"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "cancel"
+    ],
+    "title": "CancelIn"
    },
    "Cargo": {
     "properties": {
@@ -8165,6 +8785,17 @@
     "type": "object",
     "title": "DocumentSlotPatch"
    },
+   "Done": {
+    "properties": {
+     "done": {
+      "type": "boolean",
+      "title": "Done",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "Done"
+   },
    "DraftIn": {
     "properties": {
      "instruction": {
@@ -8442,6 +9073,21 @@
      "created_at"
     ],
     "title": "FileOut"
+   },
+   "ForgotIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "title": "Email"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "ForgotIn"
    },
    "FreeTime": {
     "properties": {
@@ -9292,6 +9938,26 @@
     ],
     "title": "LoginIn"
    },
+   "MailSent": {
+    "properties": {
+     "dev_link": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dev Link"
+     }
+    },
+    "type": "object",
+    "required": [
+     "dev_link"
+    ],
+    "title": "MailSent"
+   },
    "MailboxIn": {
     "properties": {
      "email_address": {
@@ -9441,6 +10107,9 @@
    },
    "MeOut": {
     "properties": {
+     "plan": {
+      "$ref": "#/components/schemas/PlanStanding"
+     },
      "user": {
       "$ref": "#/components/schemas/UserOut"
      },
@@ -9499,6 +10168,7 @@
     },
     "type": "object",
     "required": [
+     "plan",
      "user",
      "workspace",
      "workspaces",
@@ -9808,6 +10478,28 @@
      "value"
     ],
     "title": "NameValue"
+   },
+   "NewPasswordIn": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 4000,
+      "title": "Token"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 10,
+      "title": "Password"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "NewPasswordIn"
    },
    "NoteIn": {
     "properties": {
@@ -11555,6 +12247,144 @@
     ],
     "title": "PasswordIn"
    },
+   "PlanChoice": {
+    "properties": {
+     "plan": {
+      "type": "string",
+      "enum": [
+       "starter",
+       "team"
+      ],
+      "title": "Plan"
+     },
+     "interval": {
+      "type": "string",
+      "enum": [
+       "month",
+       "year"
+      ],
+      "title": "Interval"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "plan",
+     "interval"
+    ],
+    "title": "PlanChoice"
+   },
+   "PlanOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "starter",
+       "team"
+      ],
+      "title": "Key"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "about": {
+      "type": "string",
+      "title": "About"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "people": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "People"
+     },
+     "points": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Points"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "name",
+     "about",
+     "month",
+     "year",
+     "people",
+     "points"
+    ],
+    "title": "PlanOut"
+   },
+   "PlanStanding": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "managed",
+       "trial",
+       "starter",
+       "team"
+      ],
+      "title": "Key"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "ended": {
+      "type": "boolean",
+      "title": "Ended"
+     },
+     "trial_days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Days Left"
+     },
+     "payment_failed": {
+      "type": "boolean",
+      "title": "Payment Failed"
+     },
+     "features": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Features"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "name",
+     "ended",
+     "trial_days_left",
+     "payment_failed",
+     "features"
+    ],
+    "title": "PlanStanding"
+   },
    "PriceIn": {
     "properties": {
      "offer_id": {
@@ -12239,6 +13069,50 @@
      "lines"
     ],
     "title": "PublicOffer"
+   },
+   "PublicPlans": {
+    "properties": {
+     "signup_open": {
+      "type": "boolean",
+      "title": "Signup Open"
+     },
+     "trial_days": {
+      "type": "integer",
+      "title": "Trial Days"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "plans": {
+      "items": {
+       "$ref": "#/components/schemas/PlanOut"
+      },
+      "type": "array",
+      "title": "Plans"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signup_open",
+     "trial_days",
+     "currency",
+     "contact_email",
+     "plans"
+    ],
+    "title": "PublicPlans"
    },
    "PublicQuote": {
     "properties": {
@@ -17583,6 +18457,112 @@
     ],
     "title": "ShipmentRow"
    },
+   "SignupDone": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "title": "Token"
+     },
+     "user": {
+      "$ref": "#/components/schemas/UserOut"
+     },
+     "plan": {
+      "type": "string",
+      "enum": [
+       "starter",
+       "team"
+      ],
+      "title": "Plan"
+     },
+     "interval": {
+      "type": "string",
+      "enum": [
+       "month",
+       "year"
+      ],
+      "title": "Interval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "user",
+     "plan",
+     "interval"
+    ],
+    "title": "SignupDone"
+   },
+   "SignupIn": {
+    "properties": {
+     "company": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Company"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$",
+      "title": "Email"
+     },
+     "plan": {
+      "type": "string",
+      "enum": [
+       "starter",
+       "team"
+      ],
+      "title": "Plan",
+      "default": "team"
+     },
+     "interval": {
+      "type": "string",
+      "enum": [
+       "month",
+       "year"
+      ],
+      "title": "Interval",
+      "default": "month"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "company",
+     "name",
+     "email"
+    ],
+    "title": "SignupIn"
+   },
+   "SignupLook": {
+    "properties": {
+     "company": {
+      "type": "string",
+      "title": "Company"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "company",
+     "name",
+     "email"
+    ],
+    "title": "SignupLook"
+   },
    "SupplyItem": {
     "properties": {
      "description": {
@@ -18400,6 +19380,21 @@
     ],
     "title": "ThreadWarning"
    },
+   "TokenIn": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 4000,
+      "title": "Token"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "token"
+    ],
+    "title": "TokenIn"
+   },
    "TokenOut": {
     "properties": {
      "token": {
@@ -18412,6 +19407,19 @@
      "token"
     ],
     "title": "TokenOut"
+   },
+   "UrlOut": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "title": "UrlOut"
    },
    "UserBrief": {
     "properties": {
@@ -18721,6 +19729,38 @@
       "type": "string",
       "title": "Name"
      },
+     "plan": {
+      "type": "string",
+      "enum": [
+       "managed",
+       "trial",
+       "starter",
+       "team"
+      ],
+      "title": "Plan"
+     },
+     "trial_ends_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Ends At"
+     },
+     "subscription_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subscription Status"
+     },
      "active": {
       "type": "boolean",
       "title": "Active"
@@ -18817,6 +19857,9 @@
     "required": [
      "id",
      "name",
+     "plan",
+     "trial_ends_at",
+     "subscription_status",
      "active",
      "ai_budget_usd",
      "note",
@@ -18912,6 +19955,38 @@
       "type": "string",
       "title": "Name"
      },
+     "plan": {
+      "type": "string",
+      "enum": [
+       "managed",
+       "trial",
+       "starter",
+       "team"
+      ],
+      "title": "Plan"
+     },
+     "trial_ends_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Ends At"
+     },
+     "subscription_status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subscription Status"
+     },
      "active": {
       "type": "boolean",
       "title": "Active"
@@ -19004,6 +20079,9 @@
     "required": [
      "id",
      "name",
+     "plan",
+     "trial_ends_at",
+     "subscription_status",
      "active",
      "ai_budget_usd",
      "note",
@@ -19022,6 +20100,33 @@
    },
    "WorkspacePatch": {
     "properties": {
+     "plan": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "managed",
+         "trial"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "trial_ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Trial Ends At"
+     },
      "name": {
       "anyOf": [
        {

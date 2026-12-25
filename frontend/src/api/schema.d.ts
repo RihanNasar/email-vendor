@@ -229,6 +229,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Billing */
+        get: operations["get_billing_api_v1_billing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Plan
+         * @description The first time this answers with the address of the payment page. After that the plan changes straight away.
+         */
+        post: operations["choose_plan_api_v1_billing_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Billing
+         * @description Back from the payment page: ask how it went instead of waiting to be told.
+         */
+        post: operations["refresh_billing_api_v1_billing_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Plan */
+        post: operations["cancel_plan_api_v1_billing_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Billing Portal */
+        post: operations["billing_portal_api_v1_billing_portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/company": {
         parameters: {
             query?: never;
@@ -1636,6 +1727,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stripe Webhook */
+        post: operations["stripe_webhook_api_v1_billing_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Plans */
+        get: operations["public_plans_api_v1_public_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign Up */
+        post: operations["sign_up_api_v1_public_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/signup/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look At Signup */
+        post: operations["look_at_signup_api_v1_public_signup_look_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/signup/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Signup */
+        post: operations["confirm_signup_api_v1_public_signup_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forgot Password
+         * @description Answers the same for an address we do not know.
+         */
+        post: operations["forgot_password_api_v1_public_password_forgot_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_v1_public_password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/rate/{token}": {
         parameters: {
             query?: never;
@@ -1952,6 +2165,54 @@ export interface components {
             /** Needs Setup */
             needs_setup: boolean;
         };
+        /** BillingOut */
+        BillingOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "managed" | "trial" | "starter" | "team";
+            /** Name */
+            name: string;
+            /** Ended */
+            ended: boolean;
+            /** Trial Days Left */
+            trial_days_left: number | null;
+            /** Payment Failed */
+            payment_failed: boolean;
+            /** Features */
+            features: string[];
+            /** Interval */
+            interval: ("month" | "year") | null;
+            /** Status */
+            status: string | null;
+            /** Trial Ends At */
+            trial_ends_at: string | null;
+            /** Paid Until */
+            paid_until: string | null;
+            /** Cancelled */
+            cancelled: boolean;
+            /** Has Invoices */
+            has_invoices: boolean;
+            /** People */
+            people: number;
+            /** People Limit */
+            people_limit: number | null;
+            /** Card Payment */
+            card_payment: boolean;
+            /** Contact Email */
+            contact_email: string | null;
+            /** Currency */
+            currency: string;
+            /** Plans */
+            plans: components["schemas"]["PlanOut"][];
+        };
+        /** BillingStep */
+        BillingStep: {
+            /** Url */
+            url: string | null;
+            billing: components["schemas"]["BillingOut"];
+        };
         /** Body_import_partners_api_v1_partners_import_post */
         Body_import_partners_api_v1_partners_import_post: {
             /**
@@ -2034,6 +2295,11 @@ export interface components {
             /** Ids */
             ids: number[];
             patch: components["schemas"]["ThreadPatch"];
+        };
+        /** CancelIn */
+        CancelIn: {
+            /** Cancel */
+            cancel: boolean;
         };
         /** Cargo */
         Cargo: {
@@ -2417,6 +2683,14 @@ export interface components {
             /** File Id */
             file_id?: number | null;
         };
+        /** Done */
+        Done: {
+            /**
+             * Done
+             * @default true
+             */
+            done: boolean;
+        };
         /**
          * DraftIn
          * @description What the reply should say, in a few words. Empty: let the AI decide.
@@ -2517,6 +2791,11 @@ export interface components {
             created_at: string;
             /** Url */
             url?: string | null;
+        };
+        /** ForgotIn */
+        ForgotIn: {
+            /** Email */
+            email: string;
         };
         /**
          * FreeTime
@@ -2763,6 +3042,11 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MailSent */
+        MailSent: {
+            /** Dev Link */
+            dev_link: string | null;
+        };
         /** MailboxIn */
         MailboxIn: {
             /** Email Address */
@@ -2819,6 +3103,7 @@ export interface components {
         };
         /** MeOut */
         MeOut: {
+            plan: components["schemas"]["PlanStanding"];
             user: components["schemas"]["UserOut"];
             workspace: components["schemas"]["WorkspaceChoice"];
             /** Workspaces */
@@ -2928,6 +3213,13 @@ export interface components {
              * @default 0
              */
             count: number;
+        };
+        /** NewPasswordIn */
+        NewPasswordIn: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
         };
         /** NoteIn */
         NoteIn: {
@@ -3361,6 +3653,57 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PlanChoice */
+        PlanChoice: {
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "starter" | "team";
+            /**
+             * Interval
+             * @enum {string}
+             */
+            interval: "month" | "year";
+        };
+        /** PlanOut */
+        PlanOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "starter" | "team";
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Month */
+            month: number;
+            /** Year */
+            year: number;
+            /** People */
+            people: number | null;
+            /** Points */
+            points: string[];
+        };
+        /** PlanStanding */
+        PlanStanding: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "managed" | "trial" | "starter" | "team";
+            /** Name */
+            name: string;
+            /** Ended */
+            ended: boolean;
+            /** Trial Days Left */
+            trial_days_left: number | null;
+            /** Payment Failed */
+            payment_failed: boolean;
+            /** Features */
+            features: string[];
+        };
         /**
          * PriceIn
          * @description Builds the customer price. Saved as a draft; nothing is sent.
@@ -3543,6 +3886,19 @@ export interface components {
             valid_until?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** PublicPlans */
+        PublicPlans: {
+            /** Signup Open */
+            signup_open: boolean;
+            /** Trial Days */
+            trial_days: number;
+            /** Currency */
+            currency: string;
+            /** Contact Email */
+            contact_email: string | null;
+            /** Plans */
+            plans: components["schemas"]["PlanOut"][];
         };
         /**
          * PublicQuote
@@ -4767,6 +5123,52 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /** SignupDone */
+        SignupDone: {
+            /** Token */
+            token: string;
+            user: components["schemas"]["UserOut"];
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "starter" | "team";
+            /**
+             * Interval
+             * @enum {string}
+             */
+            interval: "month" | "year";
+        };
+        /** SignupIn */
+        SignupIn: {
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /**
+             * Plan
+             * @default team
+             * @enum {string}
+             */
+            plan: "starter" | "team";
+            /**
+             * Interval
+             * @default month
+             * @enum {string}
+             */
+            interval: "month" | "year";
+        };
+        /** SignupLook */
+        SignupLook: {
+            /** Company */
+            company: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+        };
         /** SupplyItem */
         SupplyItem: {
             /** Description */
@@ -4973,10 +5375,20 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** TokenIn */
+        TokenIn: {
+            /** Token */
+            token: string;
+        };
         /** TokenOut */
         TokenOut: {
             /** Token */
             token: string;
+        };
+        /** UrlOut */
+        UrlOut: {
+            /** Url */
+            url: string;
         };
         /** UserBrief */
         UserBrief: {
@@ -5078,6 +5490,15 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "managed" | "trial" | "starter" | "team";
+            /** Trial Ends At */
+            trial_ends_at: string | null;
+            /** Subscription Status */
+            subscription_status: string | null;
             /** Active */
             active: boolean;
             /** Ai Budget Usd */
@@ -5128,6 +5549,15 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "managed" | "trial" | "starter" | "team";
+            /** Trial Ends At */
+            trial_ends_at: string | null;
+            /** Subscription Status */
+            subscription_status: string | null;
             /** Active */
             active: boolean;
             /** Ai Budget Usd */
@@ -5157,6 +5587,10 @@ export interface components {
         };
         /** WorkspacePatch */
         WorkspacePatch: {
+            /** Plan */
+            plan?: ("managed" | "trial") | null;
+            /** Trial Ends At */
+            trial_ends_at?: string | null;
             /** Name */
             name?: string | null;
             /** Active */
@@ -5570,6 +6004,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_billing_api_v1_billing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOut"];
+                };
+            };
+        };
+    };
+    choose_plan_api_v1_billing_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingStep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_billing_api_v1_billing_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOut"];
+                };
+            };
+        };
+    };
+    cancel_plan_api_v1_billing_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    billing_portal_api_v1_billing_portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlOut"];
                 };
             };
         };
@@ -8639,6 +9199,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stripe_webhook_api_v1_billing_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    public_plans_api_v1_public_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPlans"];
+                };
+            };
+        };
+    };
+    sign_up_api_v1_public_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_at_signup_api_v1_public_signup_look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupLook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_signup_api_v1_public_signup_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_public_password_forgot_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_public_password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description Validation Error */

@@ -5,7 +5,7 @@ import { Navigate } from "react-router-dom";
 import { call, client, session, type S } from "@/api/client";
 import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
-import { fmtAgo, fmtMoney, plural } from "@/lib/format";
+import { fmtAgo, fmtDate, fmtMoney, plural } from "@/lib/format";
 import { Button, Confirm, Empty, ErrorState, IconButton, Menu, MenuItem, PageBody, PageHeader, SkeletonRows, Tag } from "@/ui";
 import { AddClient, EditClient } from "./client-forms";
 
@@ -36,6 +36,13 @@ export function Clients() {
   );
 }
 
+function planText(c: Client): string {
+  if (c.plan === "managed") return "Managed by us";
+  if (c.plan === "trial") return c.trial_ends_at && new Date(c.trial_ends_at) < new Date() ? "Trial ended" : `Trial until ${fmtDate(c.trial_ends_at)}`;
+  const how = c.subscription_status === "past_due" || c.subscription_status === "unpaid" ? ", payment failed" : c.subscription_status === "canceled" ? ", ended" : "";
+  return `${c.plan === "team" ? "Team" : "Starter"} plan${how}`;
+}
+
 function ClientRow({ item: c, here }: { item: Client; here: boolean }) {
   const [open, setOpen] = useState<"edit" | "pause" | null>(null);
   const patch = useAction({
@@ -51,7 +58,7 @@ function ClientRow({ item: c, here }: { item: Client; here: boolean }) {
     <li className="py-4 ">
       <div className="flex items-start gap-3">
         <div className={cn("min-w-0 flex-1", !c.active && "opacity-70")}>
-          <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl leading-6">{c.name}</h2>{!c.active && <Tag tone="over">Paused</Tag>}{here && <Tag>You are here</Tag>}{c.active && mailbox && <Tag tone={mailbox.tone}>{mailbox.text}</Tag>}</div>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl leading-6">{c.name}</h2>{!c.active && <Tag tone="over">Paused</Tag>}{here && <Tag>You are here</Tag>}<Tag tone={c.subscription_status === "past_due" || c.subscription_status === "unpaid" ? "over" : "neutral"}>{planText(c)}</Tag>{c.active && mailbox && <Tag tone={mailbox.tone}>{mailbox.text}</Tag>}</div>
           <p className="mt-0.5 text-sm text-muted">{plural(c.people, "person", "people")}, {c.last_seen_at ? `last seen ${fmtAgo(c.last_seen_at)}` : "nobody has signed in yet"}</p>
           {c.note && <p className="mt-1 max-w-prose whitespace-pre-wrap text-sm">{c.note}</p>}
           {c.mailbox_error && <p className="mt-1 text-sm text-over">{c.mailbox_error}</p>}
@@ -59,7 +66,7 @@ function ClientRow({ item: c, here }: { item: Client; here: boolean }) {
         {!here && c.active && <Button size="sm" className="max-sm:hidden" icon={<Eye className="size-4" />} loading={look.isPending} onClick={() => look.mutate()}>Look inside</Button>}
         <Menu trigger={<IconButton label={`More for ${c.name}`}><MoreHorizontal /></IconButton>}>
           {!here && c.active && <MenuItem icon={<Eye />} onSelect={() => look.mutate()}>Look inside</MenuItem>}
-          <MenuItem icon={<PenLine />} onSelect={() => setOpen("edit")}>Name, budget and notes</MenuItem>
+          <MenuItem icon={<PenLine />} onSelect={() => setOpen("edit")}>Name, plan and notes</MenuItem>
           {!here && (c.active ? <MenuItem icon={<Pause />} danger onSelect={() => setOpen("pause")}>Pause</MenuItem> : <MenuItem icon={<Play />} onSelect={() => patch.mutate({ active: true })}>Make active again</MenuItem>)}
         </Menu>
       </div>

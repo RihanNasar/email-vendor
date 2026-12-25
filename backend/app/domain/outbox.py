@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.automation import config as agent_config
 from app.automation.registry import AGENTS, ALWAYS_ASK_KINDS
+from app.core import tenancy
 from app.core.db import utcnow
-from app.domain import settings_store
+from app.domain import plans, settings_store
 from app.domain.events import Actor, record
 from app.domain.models import (
     Customer,
@@ -28,6 +29,7 @@ from app.domain.models import (
     Shipment,
     Thread,
     User,
+    Workspace,
 )
 
 
@@ -49,6 +51,7 @@ def _initial_status(db: Session, author: str, kind: str, to: list[str], thread: 
     if (
         agent_config.mode(db, author) == "auto"
         and kind not in ALWAYS_ASK_KINDS
+        and plans.has(db.get(Workspace, tenancy.required(db)), "auto_send")
         and not (thread and thread.warnings)  # suspected fraud: a person looks first
         and all(is_known_recipient(db, a) for a in to)
     ):

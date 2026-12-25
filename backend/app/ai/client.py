@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.core import tenancy
 from app.core.config import settings
 from app.core.db import utcnow
+from app.domain import plans
 from app.domain.models import AICall, Workspace
 
 log = logging.getLogger(__name__)
@@ -93,7 +94,8 @@ def cost(model: str, input_tokens: int, output_tokens: int) -> Optional[float]:
 
 def over_budget(db: Session) -> bool:
     """This client has used up its AI budget for the month. Everything carries on with the rules that need no AI."""
-    limit = db.scalar(select(Workspace.ai_budget_usd).where(Workspace.id == tenancy.required(db)))
+    workspace = db.get(Workspace, tenancy.required(db))
+    limit = workspace.ai_budget_usd if workspace.ai_budget_usd is not None else plans.of(workspace).ai_budget_usd
     if limit is None:
         return False
     month = utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)

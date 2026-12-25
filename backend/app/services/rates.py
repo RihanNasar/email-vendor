@@ -16,7 +16,7 @@ from app.core.db import utcnow
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import File, Invoice, Offer, Partner, Quote, RateSheet, Shipment
-from app.services import files, rate_reader
+from app.services import billing, files, rate_reader
 from app.services.partners import _same_place
 
 AIR_KG_PER_CBM = 1000 / 6
@@ -295,6 +295,8 @@ def ref(found: dict[str, Any]) -> dict[str, Any]:
 
 def find_for_quote(db: Session, quote: Quote) -> list[dict[str, Any]]:
     """The best contracted rate of each vendor, cheapest first as far as they can be compared."""
+    if not billing.includes(db, "contract_rates"):
+        return []
     if quote.kind != "freight" or not quote.origin or not quote.destination:
         return []
     on = max(quote.ready_on or utcnow().date(), utcnow().date())
@@ -345,7 +347,7 @@ def moved_on(shipment: Shipment) -> date:
 
 def for_bill(db: Session, invoice: Invoice) -> Optional[dict[str, Any]]:
     """The contracted price of the job this bill is for, plus the sheet's general charges."""
-    if invoice.shipment is None:
+    if invoice.shipment is None or not billing.includes(db, "contract_rates"):
         return None
     on = moved_on(invoice.shipment)
     for sheet in _sheets(db, invoice.partner_id):

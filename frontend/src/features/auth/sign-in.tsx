@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { Logo } from "@/app/shell";
 import { call, client, session, type S } from "@/api/client";
+import { usePlans } from "@/features/website/plans";
 import { RouteMap, type Lane } from "@/map";
 import { Button, Field, IconButton, Input, Skeleton } from "@/ui";
 
@@ -44,6 +45,7 @@ function Login({ onDone }: { onDone: (result: S["SessionOut"]) => void }) {
   const [password, setPassword] = useState("");
   const [missing, setMissing] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const plans = usePlans().data;
   const signIn = useMutation({
     mutationFn: () => call(client.POST("/api/v1/auth/login", { body: { login: login.trim(), password } })),
     onSuccess: onDone,
@@ -65,7 +67,10 @@ function Login({ onDone }: { onDone: (result: S["SessionOut"]) => void }) {
       </div>
       <Problem error={signIn.error} />
       <Button type="submit" variant="primary" size="lg" className="mt-5 w-full" loading={signIn.isPending}>Sign in</Button>
-      <p className="mt-4 text-sm text-muted">Forgot your password? An owner or admin of your company can set a new one for you in Settings, Team.</p>
+      <div className="mt-6 space-y-1.5 text-sm text-muted">
+        <p><Link to="/forgot" className="link hover:text-ink">Forgot your password?</Link></p>
+        {plans?.signup_open && <p>New here? <Link to="/sign-up" className="link text-ink">Start a free trial</Link></p>}
+      </div>
     </form>
   );
 }
@@ -108,7 +113,7 @@ function Setup({ onDone }: { onDone: (result: S["SessionOut"]) => void }) {
   );
 }
 
-function PasswordField({ label, value, onChange, error, hint, autoComplete, inputRef }: { label: string; value: string; onChange: (value: string) => void; error?: string; hint?: string; autoComplete: string; inputRef?: React.Ref<HTMLInputElement> }) {
+export function PasswordField({ label, value, onChange, error, hint, autoComplete, inputRef }: { label: string; value: string; onChange: (value: string) => void; error?: string; hint?: string; autoComplete: string; inputRef?: React.Ref<HTMLInputElement> }) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
@@ -120,19 +125,18 @@ function PasswordField({ label, value, onChange, error, hint, autoComplete, inpu
   );
 }
 
-const Problem = ({ error }: { error: Error | null }) => (
+export const Problem = ({ error }: { error: Error | null }) => (
   <div role="alert">
     {error && <p className="mt-4 flex gap-2 rounded bg-over-soft px-3 py-2 text-sm text-over"><AlertCircle className="mt-px size-4 shrink-0" aria-hidden />{error.message}</p>}
   </div>
 );
 
-const PlateSkeleton = () => (
+export const PlateSkeleton = () => (
   <div role="status" aria-label="Loading" className="space-y-5">
     <Skeleton className="h-7 w-28" /><Skeleton className="h-11" /><Skeleton className="h-11" /><Skeleton className="h-11" />
   </div>
 );
 
-/** The door end of a container. The form is the plate riveted to it. */
 /** What we help with, on the chart: a few well-travelled lanes. */
 const LANES: Lane[] = [
   { key: 1, from: "Shanghai", to: "Rotterdam", mode: "sea", progress: 0.62 },
@@ -141,14 +145,14 @@ const LANES: Lane[] = [
   { key: 4, from: "Jeddah", to: "Riyadh", mode: "road", progress: 0.5 },
 ];
 
-function Container({ children }: { children: ReactNode }) {
+export function Container({ children }: { children: ReactNode }) {
   return (
     <main className="relative flex min-h-dvh flex-col bg-ground md:flex-row">
       <div className="relative h-[200px] shrink-0 md:order-last md:h-auto md:flex-1">
         <RouteMap lanes={LANES} className="absolute inset-0" inset={{ top: 60, bottom: 70 }} label="A chart with shipping lanes between Asia, the Gulf and Europe" />
       </div>
       <div className="flex flex-1 flex-col px-5 py-6 md:max-w-[480px] md:px-12 md:py-9">
-        <Logo className="text-[26px]" />
+        <Link to="/" className="w-fit rounded-sm" aria-label="FortunePro"><Logo className="text-[26px]" /></Link>
         <div className="flex w-full max-w-[400px] flex-1 flex-col justify-start py-8 md:justify-center">{children}</div>
         <p className="text-sm text-muted">Quotes, shipments and email for freight teams.</p>
       </div>

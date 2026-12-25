@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, declared_attr, deferred, mapped_column, relationship
 
@@ -57,6 +58,15 @@ class Workspace(Timestamps, Base):
     # Agents and AI reading pause for the rest of the month at this amount. Null: no limit.
     ai_budget_usd: Mapped[Optional[float]] = mapped_column(Float)
     note: Mapped[Optional[str]] = mapped_column(Text)  # for the platform team, never shown to the client
+    # See domain/plans.py. What Stripe says is copied here by services/billing.py and nowhere else.
+    plan: Mapped[str] = mapped_column(String(20), default="managed", server_default="managed")
+    trial_ends_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    billing_interval: Mapped[Optional[str]] = mapped_column(String(10))  # month|year
+    subscription_status: Mapped[Optional[str]] = mapped_column(String(30))  # active|trialing|past_due|unpaid|canceled
+    paid_until: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    stripe_customer_id: Mapped[Optional[str]] = mapped_column(String(100), unique=True, index=True)
+    stripe_subscription_id: Mapped[Optional[str]] = mapped_column(String(100))
 
 
 class Owned:

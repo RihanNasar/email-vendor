@@ -66,6 +66,23 @@ The backend is one container (`backend/Dockerfile`), the frontend is static file
 | `MAIL_TRANSPORT` | `smtp` sends for real (the default). `console` only pretends. |
 | `VITE_API_BASE_URL` | When building the frontend: the backend's address. Defaults to `frontend/.env.production`. |
 
+### The website, sign-up and plans
+
+Off until you switch it on, because it lets anyone start a trial on your server. Prices, limits and the length of the
+trial are in one file, `backend/app/domain/plans.py`; the website, the app and Stripe follow it.
+
+| Setting | Why |
+|---|---|
+| `SIGNUP_ENABLED=true` | Shows the website at `/` and opens sign-up. |
+| `SYSTEM_EMAIL_FROM`, `SYSTEM_SMTP_*` | Sends "confirm your email" and "choose a new password". Sign-up stays closed without it. |
+| `SALES_EMAIL` | "Write to us" on the website and under Settings, Plan. |
+| `STRIPE_SECRET_KEY` | Card payment. Products and prices are made in Stripe by themselves on first use. Try a test key first. |
+| `STRIPE_WEBHOOK_SECRET` | From the webhook you add in Stripe for `<backend>/api/v1/billing/webhook`, with the events `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`. |
+
+Also save the customer portal settings once in Stripe, so "Card and invoices" opens. When a trial or subscription ends,
+that company can still look at everything, but nothing changes and no mail moves. Clients you add yourself are "Managed":
+no limits, and you charge them your own way.
+
 The first owner also runs the platform, and finds **Clients** in the menu. Every setting is listed in `backend/.env.example`. The mailbox is connected in the app under Settings.
 
 ### Coming from version 1

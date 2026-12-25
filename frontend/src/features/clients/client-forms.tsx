@@ -3,7 +3,7 @@ import { call, client, type S } from "@/api/client";
 import { keys, useAction } from "@/api/hooks";
 import { Existing, HandOver, PasswordField } from "@/features/settings/team";
 import { temporaryPassword } from "@/features/settings/parts";
-import { Button, Dialog, Field, Input, Textarea } from "@/ui";
+import { Button, Dialog, Field, Input, Select, Textarea } from "@/ui";
 
 const budget = (text: string) => (text.trim() === "" ? null : Number(text));
 const badBudget = (text: string) => { const n = budget(text); return n != null && !(n >= 0 && n <= 100_000) ? "Enter an amount, or leave it empty" : undefined; };
@@ -43,10 +43,11 @@ export function AddClient({ onClose }: { onClose: () => void }) {
 }
 
 export function EditClient({ item, onClose }: { item: S["WorkspaceOut"]; onClose: () => void }) {
-  const [form, setForm] = useState({ name: item.name, ai: item.ai_budget_usd == null ? "" : String(item.ai_budget_usd), note: item.note ?? "" });
+  const [form, setForm] = useState({ name: item.name, ai: item.ai_budget_usd == null ? "" : String(item.ai_budget_usd), note: item.note ?? "", plan: item.plan });
+  const byCard = item.plan === "starter" || item.plan === "team";
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const save = useAction({
-    run: () => call(client.PATCH("/api/v1/platform/workspaces/{workspace_id}", { params: { path: { workspace_id: item.id } }, body: { name: form.name.trim(), ai_budget_usd: budget(form.ai), note: form.note.trim() || null } })),
+    run: () => call(client.PATCH("/api/v1/platform/workspaces/{workspace_id}", { params: { path: { workspace_id: item.id } }, body: { name: form.name.trim(), ai_budget_usd: budget(form.ai), note: form.note.trim() || null, ...(!byCard && form.plan !== item.plan ? { plan: form.plan as "managed" | "trial" } : {}) } })),
     refresh: [keys.clients], success: "Saved", onDone: onClose,
   });
   const wrong = badBudget(form.ai);
@@ -56,6 +57,9 @@ export function EditClient({ item, onClose }: { item: S["WorkspaceOut"]; onClose
       <form id="edit-client" noValidate onSubmit={(e) => { e.preventDefault(); if (form.name.trim() && !wrong) save.mutate(); }} className="space-y-4">
         <Field label="Company"><Input value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="AI budget per month, USD" hint={BUDGET_HINT} error={wrong}><Input className="num w-32" inputMode="decimal" value={form.ai} onChange={(e) => set({ ai: e.target.value })} /></Field>
+        {byCard
+          ? <p className="text-sm text-muted">They pay by card, so their plan follows their subscription.</p>
+          : <Field label="Plan" hint="Managed has no limits: you charge them yourself. A trial starts today."><Select value={form.plan} onChange={(e) => set({ plan: e.target.value as typeof form.plan })}><option value="managed">Managed by us</option><option value="trial">Free trial</option></Select></Field>}
         <Field label="Notes for your team" hint="The client never sees this"><Textarea rows={3} value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
       </form>
     </Dialog>

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.api import (
     account,
     agents,
+    billing,
     customers,
     inbox,
     insights,
@@ -59,6 +60,7 @@ app.add_middleware(
 for module, permission in (
     (account, None),
     (platform, None),
+    (billing, None),
     (settings_api, None),
     (inbox, "mail"),
     (outbox, "mail"),
@@ -77,6 +79,8 @@ for module, permission in (
         tags=[module.__name__.rsplit(".", 1)[-1]],
         dependencies=[Depends(changes_need(permission))] if permission else [],
     )
+app.include_router(billing.hook, prefix="/api/v1", tags=["billing"])
+app.include_router(billing.website, prefix="/api/v1", tags=["website"])
 app.include_router(public.router, prefix="/api/v1", tags=["public"], dependencies=[Depends(public_access)])
 
 

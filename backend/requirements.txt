@@ -13,6 +13,8 @@ pydantic-settings>=2.6,<3
 PyJWT>=2.10,<3
 bcrypt>=4.2,<5
 cryptography>=43
+# Payment
+httpx>=0.27,<1
 # AI
 openai>=1.57,<3
 # Mail and documents

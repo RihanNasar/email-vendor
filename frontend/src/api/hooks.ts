@@ -1,7 +1,7 @@
 /** Data that more than one screen needs. Hooks for a single feature live next to that feature. */
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { call, client, type S } from "./client";
+import { ApiError, call, client, type S } from "./client";
 
 export const keys = {
   me: ["me"] as const,
@@ -15,6 +15,7 @@ export const keys = {
   partners: ["partners"] as const,
   customers: ["customers"] as const,
   rates: ["rates"] as const,
+  billing: ["billing"] as const,
   labels: ["labels"] as const,
   templates: ["templates"] as const,
   team: ["team"] as const,
@@ -81,7 +82,8 @@ export function useAction<V = void, R = unknown>({ run, refresh = [], success, o
       if (message) toast.success(message);
       onDone?.(result, variables);
     },
-    onError: (error) => toast.error(error.message),
+    // 402: their plan does not cover it, so show where to change that.
+    onError: (error) => toast.error(error.message, error instanceof ApiError && error.status === 402 ? { duration: 9000, action: { label: "See plans", onClick: () => { window.history.pushState(null, "", "/settings/billing"); window.dispatchEvent(new PopStateEvent("popstate")); } } } : undefined),
     onSettled: () => refreshAll(...refresh),
   });
 }

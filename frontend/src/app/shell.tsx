@@ -178,6 +178,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <button type="button" className="rounded-sm underline underline-offset-2 hover:no-underline" onClick={() => session.leave()}>Leave</button>
         </div>
       )}
+      {me?.plan.ended && !me.support && (
+        <div role="status" className="flex min-h-12 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-ink px-4 py-2 text-ground">
+          <span>{me.plan.key === "trial" ? "Your free trial has ended" : "Your subscription has ended"}. Everything is still here, but nothing can be changed and no mail moves.</span>
+          <NavLink to="/settings/billing" className="rounded-sm font-medium underline underline-offset-[3px]">Choose a plan</NavLink>
+        </div>
+      )}
       <header className="hidden h-[76px] shrink-0 items-center px-6 lg:flex xl:px-10">
         <div className="flex-1"><NavLink to="/" className="inline-flex rounded-sm" aria-label="FortunePro, go to today"><Logo /></NavLink></div>
         <nav aria-label="Main" className="flex items-center gap-1">
@@ -185,6 +191,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <MoreMenu />
         </nav>
         <div className="flex flex-1 items-center justify-end gap-1">
+          {me && !me.plan.ended && (me.plan.payment_failed || (me.plan.trial_days_left != null && me.plan.trial_days_left <= 7)) && (
+            <NavLink to="/settings/billing" className={cn("mr-2 flex h-8 items-center rounded-full px-2 text-sm hover:text-ink", me.plan.payment_failed ? "text-over" : "text-muted")}>{me.plan.payment_failed ? "Payment failed" : me.plan.trial_days_left === 1 ? "Last day of your trial" : `${me.plan.trial_days_left} days left in your trial`}</NavLink>
+          )}
           {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
             <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="mr-2 flex h-8 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" />Connect a mailbox</NavLink>
           )}

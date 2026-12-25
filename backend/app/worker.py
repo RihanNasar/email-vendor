@@ -19,7 +19,7 @@ from sqlalchemy import or_, select, update
 from app.core import lease, tenancy
 from app.core.config import settings
 from app.core.db import SessionLocal, utcnow
-from app.domain import settings_store
+from app.domain import plans, settings_store
 from app.domain.events import SYSTEM, record
 from app.domain.models import Lease, OutboxItem, Thread, Workspace
 from app.mail import intake, sender, sync
@@ -49,7 +49,8 @@ def wake_snoozed(db) -> int:
 
 def active_workspaces() -> list[int]:
     with SessionLocal() as db:
-        return list(db.scalars(select(Workspace.id).where(Workspace.active.is_(True)).order_by(Workspace.id)))
+        rows = db.scalars(select(Workspace).where(Workspace.active.is_(True)).order_by(Workspace.id)).all()
+        return [w.id for w in rows if not plans.ended(w)]
 
 
 def _workspaces_with_mail() -> list[int]:
@@ -62,7 +63,8 @@ def _workspaces_with_mail() -> list[int]:
         .distinct()
     )
     with SessionLocal() as db, tenancy.everywhere(db):
-        return list(db.scalars(query))
+        due_for = set(db.scalars(query))
+    return [i for i in active_workspaces() if i in due_for]
 
 
 class _Pool:

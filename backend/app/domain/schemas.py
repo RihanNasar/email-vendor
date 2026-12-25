@@ -1318,7 +1318,17 @@ class WorkspaceChoice(BaseModel):
     role: Role
 
 
+class PlanStanding(BaseModel):
+    key: Literal["managed", "trial", "starter", "team"]
+    name: str
+    ended: bool  # view only until they choose a plan
+    trial_days_left: Optional[int]
+    payment_failed: bool
+    features: list[str]
+
+
 class MeOut(BaseModel):
+    plan: PlanStanding
     user: UserOut
     workspace: WorkspaceChoice
     workspaces: list[WorkspaceChoice]  # every company this login works for
@@ -1349,6 +1359,8 @@ class MemberAdded(UserOut):
 
 
 class WorkspacePatch(In):
+    plan: Optional[Literal["managed", "trial"]] = None  # paid plans follow Stripe
+    trial_ends_at: Optional[datetime] = None
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     active: Optional[bool] = None
     ai_budget_usd: Optional[float] = Field(None, ge=0, le=100_000)
@@ -1358,6 +1370,9 @@ class WorkspacePatch(In):
 class WorkspaceOut(BaseModel):
     id: int
     name: str
+    plan: Literal["managed", "trial", "starter", "team"]
+    trial_ends_at: Optional[Utc]
+    subscription_status: Optional[str]
     active: bool
     ai_budget_usd: Optional[float]
     note: Optional[str]
@@ -1375,6 +1390,102 @@ class WorkspaceOut(BaseModel):
 
 class WorkspaceCreated(WorkspaceOut):
     owner_existing_login: bool
+
+
+# --- Plans, sign-up and payment --------------------------------------------------------------
+
+PlanKey = Literal["starter", "team"]
+Interval = Literal["month", "year"]
+
+
+class PlanOut(BaseModel):
+    key: PlanKey
+    name: str
+    about: str
+    month: int  # whole units of the currency
+    year: int
+    people: Optional[int]
+    points: list[str]
+
+
+class PublicPlans(BaseModel):
+    signup_open: bool
+    trial_days: int
+    currency: Currency
+    contact_email: Optional[str]
+    plans: list[PlanOut]
+
+
+class BillingOut(PlanStanding):
+    interval: Optional[Interval]
+    status: Optional[str]
+    trial_ends_at: Optional[Utc]
+    paid_until: Optional[Utc]
+    cancelled: bool
+    has_invoices: bool
+    people: int
+    people_limit: Optional[int]
+    card_payment: bool  # false: no payment service connected
+    contact_email: Optional[str]
+    currency: Currency
+    plans: list[PlanOut]
+
+
+class PlanChoice(In):
+    plan: PlanKey
+    interval: Interval
+
+
+class BillingStep(BaseModel):
+    url: Optional[str]  # go there to pay; null when the plan changed straight away
+    billing: BillingOut
+
+
+class CancelIn(In):
+    cancel: bool
+
+
+class UrlOut(BaseModel):
+    url: str
+
+
+class SignupIn(In):
+    company: str = Field(min_length=1, max_length=255)
+    name: str = Field(min_length=1, max_length=255)
+    email: Email
+    plan: PlanKey = "team"  # what they looked at, offered again when the trial ends
+    interval: Interval = "month"
+
+
+class MailSent(BaseModel):
+    dev_link: Optional[str]  # only on a developer's machine, where no mail is sent
+
+
+class TokenIn(In):
+    token: str = Field(max_length=4000)
+
+
+class NewPasswordIn(TokenIn):
+    password: str = Field(min_length=10, max_length=200)
+
+
+class SignupLook(BaseModel):
+    company: str
+    name: str
+    email: str
+
+
+class SignupDone(SessionOut):
+    plan: PlanKey
+    interval: Interval
+
+
+class ForgotIn(In):
+    email: str = Field(max_length=255)
+
+
+class Done(BaseModel):
+    done: bool = True
 
 
 # --- Links that work without a login ---------------------------------------------------------

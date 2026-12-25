@@ -192,3 +192,63 @@ def test_empty_v1_database(make_db):
     got = _run(make_db([]))
     assert got["counts"] == [0] * 7
     assert got["user"] is None
+
+
+# --- From one version of ours to the next -----------------------------------------------------
+
+STEP_BY_STEP = textwrap.dedent("""
+    import json
+    from pathlib import Path
+    from alembic import command
+    from alembic.config import Config
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import text
+    from app.core import migrate
+    from app.core.db import engine
+
+    config = Config()
+    config.set_main_option("script_location", str(Path("app/migrations").resolve()))
+    with engine.connect() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0001")
+        now = "'2026-01-01 00:00:00'"
+        yes, no = ("true", "false")
+        conn.execute(text(f"INSERT INTO workspaces (id,name,active,created_at,updated_at) VALUES (1,'Acme',{yes},{now},{now})"))
+        conn.execute(text("INSERT INTO users (id,login,name,platform_admin,password_hash,must_change_password,active,session_version,created_at,updated_at)"
+                          f" VALUES (1,'a@acme.example','A',{no},'x',{no},{yes},1,{now},{now})"))
+        conn.execute(text(f"INSERT INTO memberships (id,workspace_id,user_id,role,active,created_at,updated_at) VALUES (1,1,1,'owner',{yes},{now},{now})"))
+        conn.execute(text("INSERT INTO customers (id,name,workspace_id,created_at,updated_at)"
+                          f" VALUES (1,'Buyer',1,{now},{now})"))
+        conn.commit()
+
+    def count():
+        with engine.connect() as c:
+            return {t: c.execute(text(f"SELECT count(*) FROM {t}")).scalar() for t in ("workspaces", "users", "memberships", "customers")}
+
+    migrate._upgrade_schema()
+    after = count()
+    with engine.connect() as conn:
+        plan = conn.execute(text("SELECT plan, cancel_at_period_end FROM workspaces")).one()
+        conn.commit()
+        # The worst a migration can ask for: build the table that everything hangs on again.
+        with migrate._no_cascade(conn):
+            with Operations(MigrationContext.configure(conn)).batch_alter_table("workspaces", recreate="always" if conn.dialect.name == "sqlite" else "auto"):
+                pass
+            conn.commit()
+        guard = conn.exec_driver_sql("PRAGMA foreign_keys").scalar() if conn.dialect.name == "sqlite" else 1
+    print(json.dumps({"after": after, "rebuilt": count(), "plan": plan[0], "ending": bool(plan[1]), "guard": guard}))
+""")  # fmt: skip
+
+
+def test_nobody_loses_anything_between_versions(make_db):
+    """A migration once rebuilt the companies on SQLite, and the cascade took every member and record with them."""
+    result = subprocess.run(
+        [sys.executable, "-c", STEP_BY_STEP], cwd=ROOT, capture_output=True, text=True,
+        env={**os.environ, "DATABASE_URL": make_db(None), "ADMIN_EMAIL": "", "ADMIN_PASSWORD": ""},
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr[-3000:]
+    out = json.loads(result.stdout.splitlines()[-1])
+    one_each = {"workspaces": 1, "users": 1, "memberships": 1, "customers": 1}
+    assert out["after"] == one_each and out["rebuilt"] == one_each
+    assert (out["plan"], out["ending"], out["guard"]) == ("managed", False, 1)

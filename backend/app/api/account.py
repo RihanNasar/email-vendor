@@ -26,7 +26,7 @@ from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.events import Actor, record
 from app.domain.models import Membership, Partner, Thread, User, Workspace
-from app.services import insights, workspaces
+from app.services import billing, insights, workspaces
 
 router = APIRouter()
 
@@ -136,6 +136,7 @@ def me(request: Request, user: User = Depends(current_user), db: Session = Depen
         workspaces=sorted((_choice(m) for m in memberships), key=lambda c: c.name.lower()),
         permissions=sorted(permissions(user.role)),
         platform_admin=user.platform_admin,
+        plan=billing.standing(db.get(Workspace, here)),
         support=mine is None,
         company=settings_store.company(db),
         ai_enabled=bool(settings.openai_api_key),
@@ -192,6 +193,8 @@ def add_member(body: s.UserIn, user: User = Depends(allowed("manage")), db: Sess
     """Someone who already has a login keeps their own password; they just get this company added."""
     if body.role == "owner":
         _may_touch_owners(user)
+    if body.role != "viewer":
+        billing.room_for_one_more(db)
     existing = workspaces.by_login(db, body.login) is not None
     member = workspaces.add_person(
         db, tenancy.required(db), login=body.login, name=body.name, password=body.password, role=body.role
@@ -224,6 +227,10 @@ def update_member(
         )
         if not others:
             raise HTTPException(409, "A workspace needs at least one owner")
+    counted = member.active and member.role != "viewer"
+    will_count = (member.active if body.active is None else body.active) and (body.role or member.role) != "viewer"
+    if will_count and not counted:
+        billing.room_for_one_more(db)
     if body.name is not None or body.new_password:
         _check_only_ours(db, member, user)
     if body.name is not None:

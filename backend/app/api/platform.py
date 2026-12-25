@@ -1,11 +1,14 @@
 """For whoever runs FortunePro for several companies: add clients, see how they are doing, switch them off."""
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core import tenancy
-from app.core.db import get_db
+from app.core.db import get_db, to_naive_utc, utcnow
 from app.core.security import current_user, issue_token, platform_admin
+from app.domain import plans
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import User, Workspace
@@ -49,8 +52,15 @@ def update_workspace(
     workspace = _get(db, workspace_id)
     if body.active is False and workspace_id == tenancy.required(db):
         raise HTTPException(409, "You are working in this one right now. Switch to another first.")
-    for field, value in body.model_dump(exclude_unset=True).items():
-        if field in ("name", "active") and value is None:
+    sent = body.model_dump(exclude_unset=True)
+    if sent.get("plan") and workspace.subscription_status in plans.PAYING:
+        raise HTTPException(409, "They pay by card. End that subscription first.")
+    if sent.get("plan") == "trial" and "trial_ends_at" not in sent:
+        sent["trial_ends_at"] = utcnow() + timedelta(days=plans.TRIAL_DAYS)
+    if sent.get("trial_ends_at"):
+        sent["trial_ends_at"] = to_naive_utc(sent["trial_ends_at"])
+    for field, value in sent.items():
+        if field in ("name", "active", "plan") and value is None:
             continue
         setattr(workspace, field, value)
     db.commit()

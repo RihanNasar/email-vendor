@@ -8,6 +8,7 @@ OPEN = {
     ("GET", "/api/v1/auth/status"),
     ("POST", "/api/v1/auth/setup"),
     ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/billing/webhook"),  # signed by Stripe instead
 }
 
 

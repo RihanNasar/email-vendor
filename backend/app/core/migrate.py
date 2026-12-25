@@ -2,11 +2,13 @@
 
 import logging
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import func, select, text
+from sqlalchemy import Connection, func, select, text
 
 from app.core.config import settings
 from app.core.db import SessionLocal, engine
@@ -14,6 +16,24 @@ from app.domain.models import User
 
 log = logging.getLogger(__name__)
 _LOCK_ID = 7_204_110
+
+
+@contextmanager
+def _no_cascade(conn: Connection) -> Iterator[None]:
+    """SQLite changes some columns by building the table again and dropping the old one. With foreign keys on, that
+    drop deletes every row that points at it: rebuilding the companies would empty the whole database."""
+    if conn.dialect.name != "sqlite":
+        yield
+        return
+    conn.commit()  # the switch does nothing inside a transaction
+    conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+    conn.commit()
+    try:
+        yield
+    finally:
+        conn.rollback()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+        conn.commit()
 
 
 def _upgrade_schema() -> None:
@@ -26,8 +46,9 @@ def _upgrade_schema() -> None:
             conn.commit()
         try:
             config.attributes["connection"] = conn
-            command.upgrade(config, "head")
-            conn.commit()
+            with _no_cascade(conn):
+                command.upgrade(config, "head")
+                conn.commit()
             from app.core import legacy_import
 
             with SessionLocal() as db:

@@ -1,8 +1,22 @@
 {
-  "navigationFallback": { "rewrite": "/index.html", "exclude": ["/assets/*", "/favicon.svg"] },
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/assets/*",
+      "/favicon.svg"
+    ]
+  },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer"
-  }
+  },
+  "routes": [
+    {
+      "route": "/p/*",
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      }
+    }
+  ]
 }

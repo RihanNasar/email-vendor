@@ -54,6 +54,7 @@ def _clean_database(_tables):
     for limiter in (
         security.login_limiter,
         security.login_total_limiter,
+        security.signup_limiter,
         security.public_limiter,
         security.public_write_limiter,
     ):

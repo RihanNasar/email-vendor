@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router-dom";
-import { Building2, ChevronLeft, ChevronRight, Mail, Tags, TextQuote, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, CreditCard, Mail, Tags, TextQuote, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/ui";
 import { AccountSettings } from "./account";
+import { BillingSettings } from "./billing";
 import { CompanySettings } from "./company";
 import { LabelSettings } from "./labels";
 import { MailboxSettings } from "./mailbox";
@@ -14,6 +15,7 @@ const SECTIONS: { id: string; label: string; about: string; icon: LucideIcon; pa
   { id: "company", label: "Company", about: "Signature, markup, response times, exchange rates", icon: Building2, page: <CompanySettings /> },
   { id: "mailbox", label: "Mailbox", about: "The address mail comes in to and goes out from", icon: Mail, page: <MailboxSettings /> },
   { id: "team", label: "Team", about: "Who can sign in and what they can do", icon: Users, page: <TeamSettings /> },
+  { id: "billing", label: "Plan", about: "What you use, what it costs, invoices", icon: CreditCard, page: <BillingSettings /> },
   { id: "labels", label: "Labels", about: "How conversations are sorted", icon: Tags, page: <LabelSettings /> },
   { id: "templates", label: "Reply templates", about: "Text you send again and again", icon: TextQuote, page: <TemplateSettings /> },
   { id: "account", label: "My account", about: "Password, appearance, shortcuts", icon: UserRound, page: <AccountSettings /> },

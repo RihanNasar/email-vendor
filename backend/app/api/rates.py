@@ -9,7 +9,7 @@ from app.core.security import current_user
 from app.domain import schemas as s
 from app.domain.events import Actor
 from app.domain.models import Partner, RateSheet, User
-from app.services import files, rate_reader, rates
+from app.services import billing, files, rate_reader, rates
 
 router = APIRouter()
 
@@ -29,6 +29,7 @@ def upload_rate_sheet(
     partner_id: int, file: UploadFile = File(), db: Session = Depends(get_db), user: User = Depends(current_user)
 ):
     """Read, but not in use until someone has looked at it."""
+    billing.need(db, "contract_rates")
     partner = db.get(Partner, partner_id)
     if partner is None:
         raise HTTPException(404, "No such partner")
@@ -52,6 +53,8 @@ def update_rate_sheet(
     sheet_id: int, body: s.RateSheetPatch, db: Session = Depends(get_db), user: User = Depends(current_user)
 ):
     """Taking a sheet into use also checks this vendor's open invoices against it."""
+    if body.status == "active":
+        billing.need(db, "contract_rates")
     sheet = rates.get(db, sheet_id)
     rates.update(db, sheet, body.model_dump(exclude_unset=True), Actor.user(user))
     db.commit()

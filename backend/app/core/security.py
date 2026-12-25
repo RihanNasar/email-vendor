@@ -17,6 +17,7 @@ from app.core import tenancy
 from app.core.config import settings
 from app.core.db import get_db, utcnow
 from app.core.roles import PERMISSIONS, ROLES, permissions
+from app.domain import plans
 from app.domain.models import Membership, User, Workspace
 from app.domain.settings_store import app_secret
 
@@ -104,6 +105,10 @@ def current_user(
     changes = request.method not in ("GET", "HEAD", "OPTIONS") and not path.endswith("/api/v1/ask")
     if user.role == "viewer" and changes and not own_account:
         raise HTTPException(403, "Your account can view but not change things")
+    paying = "/billing" in path or "/auth/" in path or "/platform/" in path
+    if request.method not in ("GET", "HEAD", "OPTIONS") and not paying and plans.ended(workspace):
+        over = "Your free trial has ended" if workspace.plan == "trial" else "Your subscription has ended"
+        raise HTTPException(402, f"{over}. Everything is still here. Choose a plan in Settings to carry on.")
     if membership and (membership.last_seen_at is None or utcnow() - membership.last_seen_at > timedelta(minutes=5)):
         membership.last_seen_at = utcnow()
         db.commit()
@@ -191,6 +196,8 @@ def client_ip(request: Request) -> str:
 login_limiter = RateLimiter(limit=10, seconds=300)
 # Per login whatever the address, because the address can be faked behind some proxies.
 login_total_limiter = RateLimiter(limit=60, seconds=300)
+# Sending mail to an address somebody typed: few, so it cannot be used to pester people.
+signup_limiter = RateLimiter(limit=6, seconds=3600)
 public_limiter = RateLimiter(limit=120, seconds=60)
 public_write_limiter = RateLimiter(limit=20, seconds=60)
 

@@ -13,6 +13,11 @@ const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: k
 // Vendors and customers open one light page; only the team needs the full app frame.
 const Shell = lazy(async () => ({ default: (await import("./shell")).Shell }));
 const SignIn = page(() => import("@/features/auth/sign-in"), "SignIn");
+const Landing = page(() => import("@/features/website/landing"), "Landing");
+const SignUp = page(() => import("@/features/auth/sign-up"), "SignUp");
+const Welcome = page(() => import("@/features/auth/sign-up"), "Welcome");
+const Forgot = page(() => import("@/features/auth/reset"), "Forgot");
+const Reset = page(() => import("@/features/auth/reset"), "Reset");
 const Desk = page(() => import("@/features/desk/desk"), "Desk");
 const Inbox = page(() => import("@/features/inbox/inbox"), "Inbox");
 const Approvals = page(() => import("@/features/approvals/approvals"), "Approvals");
@@ -58,6 +63,7 @@ function RequireSession() {
     window.addEventListener("fp-signed-out", out);
     return () => window.removeEventListener("fp-signed-out", out);
   }, [qc]);
+  if (!signedIn && location.pathname === "/") return <Suspense fallback={<div className="min-h-dvh" />}><Landing /></Suspense>;
   if (!signedIn) return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   return <Shell><ErrorBoundary key={/^\/(inbox|invoices)/.exec(location.pathname)?.[1] ?? location.pathname}><Suspense fallback={<Loading />}><Outlet /></Suspense></ErrorBoundary></Shell>;
 }
@@ -71,6 +77,10 @@ export function App() {
             <Suspense fallback={<div className="h-dvh"><Loading /></div>}>
               <Routes>
                 <Route path="/sign-in" element={<SignIn />} />
+                <Route path="/sign-up" element={<SignUp />} />
+                <Route path="/welcome" element={<Welcome />} />
+                <Route path="/forgot" element={<Forgot />} />
+                <Route path="/reset" element={<Reset />} />
                 <Route path="/p/rate/:token" element={<RatePortal />} />
                 <Route path="/p/hub/:token" element={<HubPortal />} />
                 <Route path="/p/quote/:token" element={<QuotePortal />} />

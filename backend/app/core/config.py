@@ -52,6 +52,20 @@ class Settings(BaseSettings):
     # "smtp" sends for real. "console" only records the message: use it for demos.
     mail_transport: Literal["smtp", "console"] = "smtp"
 
+    # The website. Off by default: opening sign-up lets anyone start a trial on this server.
+    signup_enabled: bool = False
+    # Shown on the website and in billing for "write to us".
+    sales_email: str = ""
+    # Mail from the platform itself (confirm your address, new password). Not a client's mailbox.
+    system_email_from: str = ""
+    system_smtp_server: str = ""
+    system_smtp_port: int = 587
+    system_smtp_user: str = ""
+    system_smtp_password: str = ""
+    # Card payment. Without the key plans can be seen but not bought.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+
     # Background worker: mail sync, outbox, agents.
     enable_worker: bool = True
     enable_email_monitoring: bool = True
