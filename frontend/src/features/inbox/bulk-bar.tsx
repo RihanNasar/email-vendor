@@ -13,7 +13,7 @@ export function BulkBar({ count, all, onAll, onClear, onPatch }: { count: number
     <div role="toolbar" aria-label="Selected conversations" className="border-t border-line bg-action-soft px-2.5 pb-2 pt-1">
       <div className="flex h-8 items-center gap-1 text-sm">
         <span className="num pl-1 font-semibold" role="status">{count} selected</span>
-        {count < all && <button type="button" onClick={onAll} className="ml-1.5 rounded-sm font-medium text-action hover:underline">Select all {all} shown</button>}
+        {count < all && <button type="button" onClick={onAll} className="ml-1.5 rounded-sm link">Select all {all} shown</button>}
         <IconButton label="Clear selection" shortcut="Esc" size="sm" className="ml-auto" onClick={onClear}><X /></IconButton>
       </div>
       <div className="flex flex-wrap gap-1.5">

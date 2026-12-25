@@ -5,7 +5,7 @@ import type { S } from "@/api/client";
 import { useCustomers, usePartners, useTeam } from "@/api/hooks";
 import { fmtDate, fmtNumber } from "@/lib/format";
 import { MODE } from "@/lib/labels";
-import { ContainerNo, Panel } from "@/ui";
+import { ContainerNo } from "@/ui";
 import { ContainerHint } from "./container-field";
 import type { ShipmentActions } from "./data";
 import { InlineField } from "./inline-field";
@@ -42,8 +42,7 @@ export function Details({ shipment: s, actions, canEdit }: { shipment: Shipment;
   const air = s.mode === "air";
 
   return (
-    <Panel title="Details">
-      <div className="space-y-5">
+    <>
         <Group title="Transport">
           {!air && s.mode !== "road" && (
             <InlineField label="Container" value={s.container_no ?? ""} mono canEdit={canEdit} hint={(typed) => <ContainerHint value={typed} />} onSave={(v) => save({ container_no: v || null })}
@@ -86,14 +85,13 @@ export function Details({ shipment: s, actions, canEdit }: { shipment: Shipment;
           {text("delivery_address", "Delivery", { type: "long" })}
           {text("special_instructions", "Instructions", { type: "long" })}
         </Group>
-      </div>
-    </Panel>
+    </>
   );
 }
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div>
-    <h3 className="mb-1 border-b border-line pb-1 text-md">{title}</h3>
+  <section>
+    <h2>{title}</h2>
     <div>{children}</div>
-  </div>
+  </section>
 );

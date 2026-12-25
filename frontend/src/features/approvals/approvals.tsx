@@ -77,7 +77,7 @@ export function Approvals() {
       <section aria-label="Drafts" className={cn("min-w-0 flex-1 flex-col border-r border-line bg-panel lg:flex lg:w-[340px] lg:flex-none min-[1440px]:w-[380px]", id ? "hidden" : "flex")}>
         <header className="shrink-0 border-b border-line">
           <div className="flex h-[52px] items-center justify-between gap-2 pl-4 pr-3">
-            <h1 className="text-2xl">Approvals</h1>
+            <h1 className="text-2xl">Outgoing mail</h1>
             {canEdit && tab.value === "waiting" && flat.filter(mayDecide).length > 1 && <Button size="sm" className="h-8" icon={<CheckCheck className="size-4" />} onClick={() => setReviewing(flat.filter(mayDecide))}>Approve several</Button>}
           </div>
           <div role="group" aria-label="Show" className="scroll-thin flex overflow-x-auto px-2">

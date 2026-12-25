@@ -17,8 +17,8 @@ export function Journey({ shipment, actions, canEdit }: { shipment: S["ShipmentO
   const held = Boolean(shipment.exception);
   const open = canEdit && shipment.status !== "cancelled";
   return (
-    <section aria-label="Journey" className="rounded border border-line bg-panel">
-      <ol className="flex flex-col px-4 pt-4 md:flex-row md:px-5 md:pt-6">
+    <section aria-label="Journey" className="sheet">
+      <ol className="flex flex-col pt-5 md:flex-row md:pt-6">
         {steps.map((step, i) => (
           <StepItem key={step.id} step={step} actions={actions} canEdit={open}
             state={step.done_at ? (i === last ? (held ? "held" : "current") : "done") : i < last ? "skipped" : i === last + 1 ? "next" : "ahead"}
@@ -26,8 +26,8 @@ export function Journey({ shipment, actions, canEdit }: { shipment: S["ShipmentO
         ))}
       </ol>
       {open && next && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3 md:px-5">
-          <p className="min-w-0 flex-1 basis-56 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-4">
+          <p className="min-w-0 flex-1 basis-56 text-md">
             <span className="text-muted">Next: </span><span className="font-medium">{next.label}</span>
             {next.planned_on && <PlannedNote day={next.planned_on} />}
           </p>
@@ -54,7 +54,7 @@ function StepItem({ step, state, line, actions, canEdit }: { step: Step; state: 
   const late = !done && state !== "skipped" && step.planned_on != null && daysUntil(step.planned_on) < 0;
   const body = (
     <>
-      <span className={cn("relative z-10 grid size-6 shrink-0 place-items-center rounded-sm border-2",
+      <span className={cn("relative z-10 grid size-6 shrink-0 place-items-center rounded-full border-2",
         done ? "border-transit bg-transit text-panel" : state === "next" ? "border-transit bg-panel" : "border-edge/60 bg-panel",
         state === "held" && "border-over bg-over")}>
         {done && <Check className="size-4" strokeWidth={3} aria-hidden />}
@@ -103,7 +103,7 @@ function StepForm({ step, actions, onDone }: { step: Step; actions: ShipmentActi
   const redated = step.done_at ? happened !== isoDay(new Date(step.done_at)) : false;
   return (
     <div className="space-y-4">
-      <p className="font-head text-lg font-semibold">{step.label}</p>
+      <p className="font-head text-lg">{step.label}</p>
       <Field label="Happened on" hint={done ? `Marked by ${step.updated_by ?? "someone"} for ${fmtDateTime(step.done_at)}` : undefined}>
         <Input type="date" max={today} value={happened} onChange={(e) => setHappened(e.target.value)} />
       </Field>

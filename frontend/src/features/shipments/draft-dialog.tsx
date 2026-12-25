@@ -6,7 +6,7 @@ import { Button, Dialog, Field, FileChip, Input, Textarea } from "@/ui";
 
 const REFRESH = [keys.outbox, keys.threads, keys.shipments, keys.invoices];
 
-/** A drafted email, read and changed before it goes. Closing it leaves the draft in Approvals. */
+/** A drafted email, read and changed before it goes. Closing it leaves the draft on Today. */
 export function DraftDialog({ draft, onClose, title }: { draft: S["OutboxOut"] | null; onClose: () => void; title: string }) {
   if (!draft) return null;
   return <DraftForm key={draft.id} draft={draft} onClose={onClose} title={title} />;
@@ -30,7 +30,7 @@ function DraftForm({ draft, onClose, title }: { draft: S["OutboxOut"]; onClose: 
     refresh: REFRESH,
     onDone: (item) => { sendToast(item); onClose(); },
   });
-  const leave = useAction({ run: save, refresh: REFRESH, success: "Draft kept in Approvals", onDone: onClose });
+  const leave = useAction({ run: save, refresh: REFRESH, success: "Draft kept. It waits on Today.", onDone: onClose });
   const discard = useAction({
     run: () => call(client.POST("/api/v1/outbox/{item_id}/dismiss", { params: { path } })),
     refresh: REFRESH, success: "Draft discarded", onDone: onClose,
@@ -44,7 +44,7 @@ function DraftForm({ draft, onClose, title }: { draft: S["OutboxOut"]; onClose: 
       footer={
         <>
           <Button variant="ghost" className="mr-auto" disabled={busy} loading={discard.isPending} onClick={() => discard.mutate()}>Discard</Button>
-          <Button disabled={busy || !ready} loading={leave.isPending} onClick={() => leave.mutate()}>Leave in Approvals</Button>
+          <Button disabled={busy || !ready} loading={leave.isPending} onClick={() => leave.mutate()}>Keep as a draft</Button>
           <Button variant="primary" disabled={busy || !ready} loading={approve.isPending} onClick={() => approve.mutate()}>Approve and send</Button>
         </>
       }>

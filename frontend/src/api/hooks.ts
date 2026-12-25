@@ -98,7 +98,7 @@ export function useSendToast() {
         label: "Undo",
         onClick: () =>
           void call(client.POST("/api/v1/outbox/{item_id}/undo", { params: { path: { item_id: item.id } } }))
-            .then(() => toast("Not sent. It is back in Approvals as a draft."))
+            .then(() => toast("Not sent. It is a draft again."))
             .catch((e: Error) => toast.error(e.message))
             .finally(() => refresh(...linked)),
       },

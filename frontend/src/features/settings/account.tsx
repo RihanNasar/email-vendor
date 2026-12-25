@@ -26,11 +26,11 @@ export function AccountSettings() {
         {!user.must_change_password && (
           <Panel title="This device" flush>
             <div className="divide-y divide-line">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div><p className="font-medium">Appearance</p><p className="text-sm text-muted">Dark is easier on the eyes at night</p></div>
                 <Segmented<Theme> label="Appearance" value={theme} onChange={setTheme} options={[{ value: "system", label: "Match device" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
               </div>
-              <div className="flex items-center justify-between gap-6 px-4 py-3">
+              <div className="flex items-center justify-between gap-6 py-3">
                 <div><label htmlFor="single-keys" className="font-medium">Single-key shortcuts</label><p className="text-sm text-muted">Press ? anywhere to see them. Switch them off if you use speech input or press keys by accident.</p></div>
                 <Switch id="single-keys" checked={shortcuts} onCheckedChange={(on) => { setShortcuts(on); setOn(on); }} />
               </div>

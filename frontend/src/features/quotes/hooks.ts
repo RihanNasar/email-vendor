@@ -73,8 +73,8 @@ export function useQuoteMailToast(quoteId: number) {
         label: "Undo",
         onClick: () => void Promise.allSettled(items.map((i) => call(client.POST("/api/v1/outbox/{item_id}/undo", { params: { path: { item_id: i.id } } })))).then((results) => {
           const failed = results.filter((r) => r.status === "rejected").length;
-          if (failed) toast.error(failed === items.length ? "Too late to undo. It has already been sent." : `${failed} of ${items.length} had already been sent. The rest are back in Approvals.`);
-          else toast("Not sent. You will find it in Approvals as a draft.");
+          if (failed) toast.error(failed === items.length ? "Too late to undo. It has already been sent." : `${failed} of ${items.length} had already been sent. The rest are drafts again, on Today.`);
+          else toast("Not sent. It is a draft again, on Today.");
           refresh(...linked);
         }),
       },

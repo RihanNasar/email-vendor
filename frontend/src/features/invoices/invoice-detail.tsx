@@ -43,14 +43,14 @@ function Loaded({ invoice, back }: { invoice: Invoice; back: string }) {
   return (
     <article className="flex min-h-full flex-col" aria-label={`Invoice ${invoice.number}`}>
       <header className="border-b border-line bg-panel px-4 py-4 md:px-6">
-        <Link to={back} className="-ml-1 mb-1 inline-flex h-10 items-center gap-1.5 rounded px-1 text-sm font-medium text-action hover:underline lg:hidden"><ArrowLeft className="size-4" aria-hidden />All invoices</Link>
+        <Link to={back} className="-ml-1 mb-1 inline-flex h-10 items-center gap-1.5 rounded px-1 text-sm link lg:hidden"><ArrowLeft className="size-4" aria-hidden />All invoices</Link>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
             <h2 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl"><span className="break-all">{invoice.number}</span><Tag tone={INVOICE_STATUS[status].tone} className="font-sans">{INVOICE_STATUS[status].label}</Tag></h2>
-            <p className="mt-0.5"><Link to={`/vendors/${invoice.partner.id}`} className="text-action hover:underline">{invoice.partner.company}</Link></p>
+            <p className="mt-0.5"><Link to={`/vendors/${invoice.partner.id}`} className="link">{invoice.partner.company}</Link></p>
           </div>
           <div className="text-right">
-            <p className="num font-head text-2xl font-semibold">{fmtMoney(invoice.total, invoice.currency)}</p>
+            <p className="num font-head text-2xl">{fmtMoney(invoice.total, invoice.currency)}</p>
             <DueNote invoice={invoice} />
           </div>
         </div>
@@ -112,7 +112,7 @@ function Verdict({ invoice }: { invoice: Invoice }) {
   }
   return (
     <div className="rounded border border-over/40 bg-over-soft px-3.5 py-3">
-      <p className="font-head text-xl font-semibold text-over">{over > 0 ? `${fmtMoney(over, invoice.currency)} more than agreed` : "This needs a look before you pay it"}</p>
+      <p className="font-head text-xl text-over">{over > 0 ? `${fmtMoney(over, invoice.currency)} more than agreed` : "This needs a look before you pay it"}</p>
       <ul className="mt-1.5 space-y-1">{invoice.findings.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
     </div>
   );

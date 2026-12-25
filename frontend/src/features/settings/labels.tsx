@@ -28,7 +28,7 @@ export function LabelSettings() {
           : (
             <ul className="divide-y divide-line">
               {labels.data.map((l) => (
-                <li key={l.id} className="flex items-start gap-3 px-4 py-3">
+                <li key={l.id} className="flex items-start gap-3 py-3">
                   <span aria-hidden className="mt-1 size-3 shrink-0 rounded-[2px]" style={{ background: l.color }} />
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2"><span className={cn("truncate font-medium", !l.active && "text-muted")}>{l.name}</span>{!l.active && <Tag>Switched off</Tag>}</p>

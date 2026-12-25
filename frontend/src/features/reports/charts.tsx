@@ -6,15 +6,15 @@ import type { Bucket, Week } from "./weekly";
 
 const MUTED = "rgb(var(--muted))";
 const RULE = "rgb(var(--line))";
-const ACTION = "rgb(var(--action))";
-export const PALE = "rgb(var(--action) / 0.45)";
+const MAIN = "rgb(var(--transit))";
+export const PALE = "rgb(var(--transit) / 0.45)";
 const axis = { tickLine: false, axisLine: false, tick: { fill: MUTED, fontSize: 12 } } as const;
 
 /** One hue, darker as a request gets further. Validated as an ordinal ramp on both surfaces. */
 const STEPS = [
   { key: "requests", label: "Requests", fill: PALE },
-  { key: "quoted", label: "Quoted", fill: "rgb(var(--action) / 0.7)" },
-  { key: "won", label: "Won", fill: ACTION },
+  { key: "quoted", label: "Quoted", fill: "rgb(var(--transit) / 0.7)" },
+  { key: "won", label: "Won", fill: MAIN },
 ] as const;
 
 function Tip({ title, children }: { title: string; children: ReactNode }) {
@@ -37,8 +37,8 @@ export function SpeedChart({ weekly, summary }: { weekly: Week[]; summary: strin
                 const w = active ? (payload?.[0]?.payload as Week | undefined) : undefined;
                 return w ? <Tip title={`Week of ${fmtDate(w.week)}`}><p><strong className="num font-semibold">{fmtHours(w.median_quote_hours)}</strong> median, {w.quoted} quoted</p></Tip> : null;
               }} />
-            <Line dataKey="median_quote_hours" stroke={ACTION} strokeWidth={2} strokeLinecap="round" connectNulls isAnimationActive={false}
-              dot={weekly.length <= 27 ? { r: 3, fill: ACTION, strokeWidth: 0 } : false} activeDot={{ r: 5, stroke: "rgb(var(--panel))", strokeWidth: 2 }}
+            <Line dataKey="median_quote_hours" stroke={MAIN} strokeWidth={2} strokeLinecap="round" connectNulls isAnimationActive={false}
+              dot={weekly.length <= 27 ? { r: 3, fill: MAIN, strokeWidth: 0 } : false} activeDot={{ r: 5, stroke: "rgb(var(--panel))", strokeWidth: 2 }}
               label={({ index, x, y, value }: { index?: number; x?: number | string; y?: number | string; value?: unknown }) =>
                 index === last ? <text key={index} x={Number(x) + 9} y={Number(y) + 4} fontSize={12} fontWeight={600} fill="rgb(var(--ink))">{fmtHours(Number(value))}</text> : <g key={index} />} />
           </LineChart>
@@ -91,7 +91,7 @@ export function RankedBars({ title, rows, className }: { title: string; rows: { 
               <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
               <span className="num shrink-0 font-medium">{r.note && <span className="mr-2 text-sm font-normal text-muted">{r.note}</span>}{r.text}</span>
             </div>
-            {max > 0 && <div aria-hidden className="mt-1 h-1.5"><div className="h-full min-w-0.5 rounded-r-sm bg-action" style={{ width: `${(Math.max(0, r.value) / max) * 100}%` }} /></div>}
+            {max > 0 && <div aria-hidden className="mt-1 h-1.5"><div className="h-full min-w-0.5 rounded-r-sm bg-transit" style={{ width: `${(Math.max(0, r.value) / max) * 100}%` }} /></div>}
           </li>
         ))}
       </ul>
@@ -105,7 +105,7 @@ export function MoneySplit({ cost, margin }: { cost: number; margin: number }) {
   return (
     <div aria-hidden className="mt-4 flex h-7 gap-0.5">
       <div className="rounded" style={{ width: `${(cost / (cost + margin)) * 100}%`, background: PALE }} />
-      <div className="flex-1 rounded bg-action" />
+      <div className="flex-1 rounded bg-transit" />
     </div>
   );
 }

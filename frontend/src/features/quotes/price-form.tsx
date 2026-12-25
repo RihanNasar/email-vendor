@@ -70,7 +70,7 @@ export function PriceForm({ draft, offer, ctx, onChange }: { draft: PriceDraft; 
             ))}
           </ul>
           <Button size="sm" variant="ghost" className="-ml-2 mt-2" icon={<Plus className="size-4" />} onClick={() => onChange({ ...draft, dirty: true, byHand: true, rows: [...draft.rows, { label: "", amount: 0, cost: null }] })}>Add a charge</Button>
-          <p className="mt-2 flex items-baseline justify-between border-t border-edge pt-2.5"><span className="font-medium">Customer pays</span><span className="num font-head text-2xl font-semibold">{fmtMoney(total, draft.currency)}</span></p>
+          <p className="mt-2 flex items-baseline justify-between border-t border-edge pt-2.5"><span className="font-medium">Customer pays</span><span className="num font-head text-2xl">{fmtMoney(total, draft.currency)}</span></p>
         </div>
         <MarginPanel sell={total} cost={cost} currency={draft.currency} unknown={noRate.length ? "The margin shows once the exchange rate is known." : undefined} />
       </div>

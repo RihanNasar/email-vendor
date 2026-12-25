@@ -7,7 +7,7 @@ import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { fmtDate, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
-import { Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
+import { Aside, Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
 import { VendorOffers } from "./offers";
 import { Scorecard } from "./scorecard";
 import { VendorForm } from "./vendor-form";
@@ -16,13 +16,14 @@ import { expiryWords, laneWords } from "./words";
 type Vendor = S["PartnerOut"];
 const at = (id: number) => ({ params: { path: { partner_id: id } } });
 
-export function VendorPage() {
-  const id = Number(useParams().id);
+export function VendorPage({ id: given }: { id?: number }) {
+  const param = Number(useParams().id);
+  const id = given ?? param;
   const vendor = useQuery({ queryKey: [...keys.partners, id], queryFn: () => call(client.GET("/api/v1/partners/{partner_id}", at(id))), enabled: Number.isInteger(id) });
   const events = useQuery({ queryKey: [...keys.partners, id, "events"], queryFn: () => call(client.GET("/api/v1/partners/{partner_id}/events", at(id))), enabled: Number.isInteger(id) });
 
   if (!Number.isInteger(id) || (vendor.error instanceof ApiError && vendor.error.status === 404))
-    return <Empty title="No such vendor" action={<Link to="/vendors" className="font-medium text-action hover:underline">All vendors</Link>}>They may have been deleted.</Empty>;
+    return <Empty title="No such vendor" action={<Link to="/vendors" className="link">All vendors</Link>}>They may have been deleted.</Empty>;
   if (vendor.isError) return <ErrorState error={vendor.error} retry={() => void vendor.refetch()} />;
   if (!vendor.data) return <Loading />;
   const v = vendor.data;
@@ -37,7 +38,7 @@ export function VendorPage() {
             {events.isPending ? <SkeletonRows rows={3} className="-m-4" /> : events.isError ? <ErrorState error={events.error} retry={() => void events.refetch()} /> : <History events={events.data} />}
           </Panel>
         </div>
-        <Aside vendor={v} />
+        <Contact vendor={v} />
         <Panel title="History" className="lg:hidden">{events.data ? <History events={events.data} /> : <Skeleton className="h-16" />}</Panel>
       </PageBody>
     </>
@@ -95,16 +96,16 @@ function Header({ vendor: v }: { vendor: Vendor }) {
   );
 }
 
-function Aside({ vendor: v }: { vendor: Vendor }) {
+function Contact({ vendor: v }: { vendor: Vendor }) {
   const papers = [expiryWords("Licence", v.license_expires_on), expiryWords("Insurance", v.insurance_expires_on)].filter((p) => p != null);
   return (
-    <aside className="min-w-0 divide-y divide-line self-start rounded border border-line bg-panel [&>section]:p-4 [&_h2]:mb-2 [&_h2]:text-lg">
+    <Aside>
       <section>
         <h2>Contact</h2>
         <ul className="space-y-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
           {v.contact_name && <li className="flex gap-2.5"><UserRound aria-hidden />{v.contact_name}</li>}
-          <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${v.email}`} className="min-w-0 break-all text-action hover:underline">{v.email}</a></li>
-          {v.phone && <li className="flex gap-2.5"><Phone aria-hidden /><a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className="num text-action hover:underline">{v.phone}</a></li>}
+          <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${v.email}`} className="min-w-0 break-all link">{v.email}</a></li>
+          {v.phone && <li className="flex gap-2.5"><Phone aria-hidden /><a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className="num link">{v.phone}</a></li>}
           {v.address && <li className="flex gap-2.5"><MapPin aria-hidden /><span className="whitespace-pre-line">{v.address}</span></li>}
         </ul>
       </section>
@@ -128,7 +129,7 @@ function Aside({ vendor: v }: { vendor: Vendor }) {
       </section>
       <HubLink vendor={v} />
       <Notes key={v.id} vendor={v} />
-    </aside>
+    </Aside>
   );
 }
 
@@ -178,6 +179,6 @@ function Notes({ vendor: v }: { vendor: Vendor }) {
 const Loading = () => (
   <div role="status" aria-label="Loading">
     <div className="space-y-2 border-b border-line bg-panel px-4 pb-4 pt-5 md:px-6"><Skeleton className="h-6 w-64" /><Skeleton className="h-3.5 w-40" /></div>
-    <PageBody className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]"><div className="rounded border border-line bg-panel"><SkeletonRows rows={5} /></div><Skeleton className="h-80" /></PageBody>
+    <PageBody className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]"><div className="sheet"><SkeletonRows rows={5} /></div><Skeleton className="h-80" /></PageBody>
   </div>
 );

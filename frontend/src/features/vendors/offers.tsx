@@ -17,7 +17,7 @@ export function VendorOffers({ id }: { id: number }) {
     <Panel title="Recent offers" actions={!!offers.data?.length && <span className="text-sm text-muted">{chosen} of {offers.data.length} chosen</span>} flush>
       {offers.isPending ? <SkeletonRows rows={4} />
         : offers.isError ? <ErrorState error={offers.error} retry={() => void offers.refetch()} />
-        : !offers.data.length ? <p className="p-4 text-sm text-muted">No offers yet. Ask them for a rate from any open quote.</p>
+        : !offers.data.length ? <p className="py-4 text-sm text-muted">No offers yet. Ask them for a rate from any open quote.</p>
         : (
           <>
             <ul className="divide-y divide-line">{offers.data.slice(0, all ? undefined : FIRST).map((o) => <Offer key={o.id} offer={o} />)}</ul>
@@ -31,7 +31,7 @@ export function VendorOffers({ id }: { id: number }) {
 function Offer({ offer: o }: { offer: S["OfferOut"] }) {
   const terms = [o.carrier, o.routing, o.transit_days != null && `${plural(o.transit_days, "day")} transit`, o.free_days != null && `${plural(o.free_days, "free day")}`].filter(Boolean);
   return (
-    <li className="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3">
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3">
       <div className="min-w-0 flex-1 basis-56">
         <p className="font-medium">{terms.join(", ") || o.lines.map((l) => l.label).slice(0, 3).join(", ") || "Offer"}</p>
         <p className="text-sm text-muted">{fmtDate(o.created_at)}, {SOURCE[o.source].toLowerCase()}{o.valid_until && `, valid to ${fmtDate(o.valid_until)}`}</p>

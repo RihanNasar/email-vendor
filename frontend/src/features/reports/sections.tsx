@@ -14,14 +14,14 @@ type Weekly = S["ReportOut"]["weekly"];
 
 const span = (days: number) => (days === 365 ? "the last year" : `the last ${days} days`);
 const whole = (r: S["ReportOut"], n: number) => fmtMoney(n, r.base_currency, { cents: false });
-const SECTION = "border-b border-line px-4 py-6 last:border-b-0 md:px-6 md:py-7";
+const SECTION = "border-b border-line py-6 last:border-b-0 md:py-7";
 
 function Question({ ask, answer, children, evidence }: { ask: string; answer: ReactNode; children?: ReactNode; evidence?: ReactNode }) {
   return (
     <section className={cn(SECTION, "grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
       <div className={cn("min-w-0", !evidence && "lg:col-span-2")}>
-        <h2 className="text-lg text-muted">{ask}</h2>
-        <p className="mt-1 font-head text-3xl font-semibold md:text-4xl">{answer}</p>
+        <h2 className="text-xl">{ask}</h2>
+        <p className="mt-1 font-head text-3xl">{answer}</p>
         {children && <div className="mt-2 max-w-prose space-y-2 text-muted [&_strong]:font-semibold [&_strong]:text-ink">{children}</div>}
       </div>
       {evidence && <div className="min-w-0">{evidence}</div>}
@@ -29,7 +29,7 @@ function Question({ ask, answer, children, evidence }: { ask: string; answer: Re
   );
 }
 
-const Quiet = ({ children }: { children: ReactNode }) => <p className="flex min-h-24 items-center rounded border border-dashed border-line px-5 py-4 text-sm text-muted">{children}</p>;
+const Quiet = ({ children }: { children: ReactNode }) => <p className="flex min-h-24 items-center rounded-md bg-sunken px-5 py-4 text-sm text-muted">{children}</p>;
 
 function trendWords(timed: Weekly): string {
   if (timed.length < 4) return "";
@@ -73,7 +73,7 @@ function Figure({ label, value, swatch, over }: { label: string; value: string; 
   return (
     <div className="min-w-0">
       <dt className="flex items-center gap-1.5 text-sm text-muted">{swatch && <span aria-hidden className="size-2.5 shrink-0 rounded-[2px]" style={{ background: swatch }} />}{label}</dt>
-      <dd className={cn("font-head text-xl font-semibold sm:text-2xl", over && "text-over")}>{value}</dd>
+      <dd className={cn("font-head text-xl sm:text-2xl", over && "text-over")}>{value}</dd>
     </div>
   );
 }
@@ -87,12 +87,12 @@ export function Earnings({ report: r }: Props) {
           <dl className="grid grid-cols-3 gap-4">
             <Figure label="Customers pay" value={whole(r, r.revenue)} />
             <Figure label="Vendors cost" value={whole(r, r.cost)} swatch={PALE} />
-            <Figure label="You keep" value={whole(r, r.margin)} swatch="rgb(var(--action))" over={r.margin < 0} />
+            <Figure label="You keep" value={whole(r, r.margin)} swatch="rgb(var(--transit))" over={r.margin < 0} />
           </dl>
           <MoneySplit cost={r.cost} margin={r.margin} />
         </div>
       }>
-      <p>{r.margin < 0 ? "A loss" : "Margin"} on quotes won in {span(r.days)}{r.margin_pct != null && <>, <strong className="num">{fmtPct(r.margin_pct)}</strong> of what customers pay</>}. Other currencies are converted with <Link to="/settings/company" className="text-action hover:underline">your exchange rates</Link>.</p>
+      <p>{r.margin < 0 ? "A loss" : "Margin"} on quotes won in {span(r.days)}{r.margin_pct != null && <>, <strong className="num">{fmtPct(r.margin_pct)}</strong> of what customers pay</>}. Other currencies are converted with <Link to="/settings/company" className="link">your exchange rates</Link>.</p>
     </Question>
   );
 }
@@ -102,7 +102,7 @@ export function Origins({ report: r }: Props) {
   const rows = (list: S["NameValue"][]) => list.slice(0, 6).map((x) => ({ name: x.name, value: x.value, text: whole(r, x.value), note: x.count ? plural(x.count, "win") : undefined }));
   return (
     <section className={SECTION}>
-      <h2 className="text-lg text-muted">Where does the business come from?</h2>
+      <h2 className="text-xl">Where does the business come from?</h2>
       <div className="mt-4 grid gap-x-10 gap-y-8 md:grid-cols-2">
         {r.top_customers.length > 0 && <RankedBars title="Customers, by revenue" rows={rows(r.top_customers)} />}
         {r.top_lanes.length > 0 && <RankedBars title="Lanes, by revenue" rows={rows(r.top_lanes)} />}
@@ -114,8 +114,8 @@ export function Origins({ report: r }: Props) {
 function Watch({ value, title, none, link, action, over, children }: { value: string | null; title: string; none: string; link: string; action: string; over?: boolean; children: ReactNode }) {
   return (
     <div>
-      <p className="font-head text-2xl font-semibold">{value ? <><span className={cn(over && "text-over")}>{value}</span> {title}</> : none}</p>
-      <p className="mt-1 text-muted">{children} {value && <Link to={link} className="whitespace-nowrap text-action hover:underline">{action}</Link>}</p>
+      <p className="font-head text-2xl">{value ? <><span className={cn(over && "text-over")}>{value}</span> {title}</> : none}</p>
+      <p className="mt-1 text-muted">{children} {value && <Link to={link} className="whitespace-nowrap link">{action}</Link>}</p>
     </div>
   );
 }
@@ -123,7 +123,7 @@ function Watch({ value, title, none, link, action, over, children }: { value: st
 export function Savings({ report: r }: Props) {
   return (
     <section className={SECTION}>
-      <h2 className="text-lg text-muted">What money is being protected?</h2>
+      <h2 className="text-xl">What money is being protected?</h2>
       <div className="mt-3 grid gap-x-10 gap-y-6 md:grid-cols-2">
         <Watch value={r.overcharges_found ? whole(r, r.overcharges_found) : null} title="overcharged by vendors" none="No overcharges found" link="/invoices" action="See invoices">Found by checking each bill against the offer you accepted.</Watch>
         <Watch value={r.demurrage_exposure ? whole(r, r.demurrage_exposure) : null} title="in demurrage building up" none="No demurrage building up" link="/shipments?view=attention" action="See shipments" over>From containers kept past their free time.</Watch>
@@ -156,8 +156,8 @@ export function WeeklyTable({ report: r }: Props) {
   const right = "!text-right";
   return (
     <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-4 font-medium text-action hover:underline focus-visible:ring-inset focus-visible:ring-offset-0 md:px-6 [&::-webkit-details-marker]:hidden"><ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />Show every week as a table</summary>
-      <div className="scroll-thin overflow-x-auto border-t border-line md:px-3">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-4 link focus-visible:ring-inset focus-visible:ring-offset-0 [&::-webkit-details-marker]:hidden"><ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />Show every week as a table</summary>
+      <div className="scroll-thin overflow-x-auto border-t border-line ">
         <table className="data-table">
           <thead><tr><th scope="col">Week of</th><th scope="col" className={right}>Requests</th><th scope="col" className={right}>Quoted</th><th scope="col" className={right}>Won</th><th scope="col" className={right}>Median to quote</th></tr></thead>
           <tbody className="num [&_td]:!h-9">

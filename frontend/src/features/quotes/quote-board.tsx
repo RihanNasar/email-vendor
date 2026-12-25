@@ -24,7 +24,7 @@ export function QuoteBoard({ rows, base }: { rows: S["QuoteRow"][]; base: string
                   const open = stage !== "won" && stage !== "lost";
                   return (
                     <li key={row.id}>
-                      <Link to={`/quotes/${row.id}`} className="block rounded border border-line bg-panel p-3 hover:border-edge">
+                      <Link to={`/quotes/${row.id}`} className="block rounded border border-line bg-panel p-3.5 hover:border-edge">
                         <span className="flex items-center justify-between gap-2"><Ref className="text-xs text-muted">{row.ref}</Ref>{open && <Deadline at={row.due_at} />}</span>
                         <span className="mt-1 block truncate font-medium">{customerOf(row)}</span>
                         <span className="flex text-sm"><RowRoute row={row} /></span>
@@ -42,7 +42,7 @@ export function QuoteBoard({ rows, base }: { rows: S["QuoteRow"][]; base: string
                 })}
               </ul>
               {cards.length === 0 && <p className="px-1 py-3 text-sm text-muted">None</p>}
-              {cards.length > SHOWN && <Link to={`/quotes?stage=${stage}`} className="mt-2 block py-2 text-center text-sm text-action hover:underline">{cards.length - SHOWN} more in the list</Link>}
+              {cards.length > SHOWN && <Link to={`/quotes?stage=${stage}`} className="mt-2 block py-2 text-center text-sm link">{cards.length - SHOWN} more in the list</Link>}
             </section>
           );
         })}

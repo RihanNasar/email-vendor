@@ -19,7 +19,7 @@ export function QuoteDocument({ quote: q }: { quote: Document }) {
         <table className="w-full border-collapse">
           <thead><tr className="border-b border-edge text-sm text-muted"><th scope="col" className="pb-1.5 text-left font-normal">Charge</th><th scope="col" className="pb-1.5 text-right font-normal">Amount</th></tr></thead>
           <tbody>{q.lines.map((l, i) => <tr key={i} className="border-b border-line"><th scope="row" className="break-words py-2.5 pr-4 text-left font-normal">{l.label}</th><td className="num whitespace-nowrap py-2.5 text-right">{fmtMoney(l.amount, q.currency, { cents: q.lines.some((x) => !Number.isInteger(x.amount)) })}</td></tr>)}</tbody>
-          <tfoot><tr><th scope="row" className="pt-3 text-left font-head text-xl font-semibold">Total</th><td className="num whitespace-nowrap pt-3 text-right font-head text-3xl font-semibold">{fmtMoney(q.total, q.currency)}</td></tr></tfoot>
+          <tfoot><tr><th scope="row" className="pt-3 text-left font-head text-xl">Total</th><td className="num whitespace-nowrap pt-3 text-right font-head text-3xl">{fmtMoney(q.total, q.currency)}</td></tr></tfoot>
         </table>
         <p className="mt-3 text-muted">
           {[q.valid_until && `Valid until ${fmtDate(q.valid_until)}.`, q.transit_days != null && `${q.kind === "supply" ? "Lead time" : "Transit time"} about ${q.transit_days} days.`].filter(Boolean).join(" ")}

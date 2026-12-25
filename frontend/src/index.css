@@ -1,8 +1,4 @@
-@import "@fontsource/barlow-condensed/500.css";
-@import "@fontsource/barlow-condensed/600.css";
-@import "@fontsource-variable/ibm-plex-sans/wght.css";
-@import "@fontsource/b612-mono/400.css";
-@import "@fontsource/b612-mono/700.css";
+@import "@fontsource-variable/archivo/wdth.css";
 
 @tailwind base;
 @tailwind components;
@@ -11,60 +7,70 @@
 @layer base {
   :root {
     color-scheme: light;
-    --ground: 236 240 238;
+    --ground: 255 255 255;
     --panel: 255 255 255;
-    --sunken: 245 248 246;
-    --ink: 19 33 31;
-    --muted: 82 98 94;
-    --line: 214 221 218;
-    --edge: 124 139 135;
-    --hull: 11 74 70;
-    --hull-deep: 7 57 54;
-    --hull-ink: 236 246 243;
-    --hull-muted: 160 199 192;
-    --action: 11 95 89;
-    --action-hover: 8 76 71;
+    --sunken: 243 246 248;
+    --ink: 13 27 42;
+    --muted: 82 97 114;
+    --line: 219 226 232;
+    --edge: 125 138 152;
+    --hull: 201 227 239;
+    --hull-deep: 171 210 227;
+    --hull-ink: 13 27 42;
+    --hull-muted: 50 79 102;
+    --action: 186 15 92;
+    --action-hover: 153 9 74;
     --action-ink: 255 255 255;
-    --action-soft: 221 237 234;
-    --flag: 242 183 5;
-    --flag-ink: 33 25 0;
-    --flag-soft: 255 244 209;
-    --flag-text: 122 80 0;
-    --over: 179 38 30;
-    --over-soft: 252 231 228;
-    --clear: 31 107 58;
-    --clear-soft: 224 241 230;
-    --transit: 29 79 140;
-    --transit-soft: 226 236 248;
-    --shadow: 10 30 28;
+    --action-soft: 226 241 248;
+    --flag: 255 209 74;
+    --flag-ink: 43 30 0;
+    --flag-soft: 255 241 200;
+    --flag-text: 116 74 0;
+    --over: 183 46 8;
+    --over-soft: 255 233 223;
+    --clear: 17 104 70;
+    --clear-soft: 218 242 230;
+    --transit: 11 91 140;
+    --transit-soft: 219 237 247;
+    --sea: 201 227 239;
+    --sea-shoal: 166 208 227;
+    --sea-text: 52 104 136;
+    --land: 247 230 178;
+    --land-coast: 138 116 62;
+    --shadow: 10 30 50;
   }
   .dark {
     color-scheme: dark;
-    --ground: 14 23 22;
-    --panel: 22 34 33;
-    --sunken: 17 28 27;
-    --ink: 227 234 231;
-    --muted: 153 172 167;
-    --line: 42 58 55;
-    --edge: 104 125 120;
-    --hull: 9 44 42;
-    --hull-deep: 6 33 31;
-    --hull-ink: 227 240 236;
-    --hull-muted: 135 172 165;
-    --action: 79 179 169;
-    --action-hover: 108 199 190;
-    --action-ink: 6 28 26;
-    --action-soft: 24 56 53;
-    --flag: 242 183 5;
-    --flag-ink: 33 25 0;
-    --flag-soft: 58 47 12;
-    --flag-text: 247 205 84;
-    --over: 255 138 122;
-    --over-soft: 66 30 27;
-    --clear: 124 203 146;
-    --clear-soft: 24 52 35;
-    --transit: 125 187 255;
-    --transit-soft: 24 43 66;
+    --ground: 12 19 28;
+    --panel: 12 19 28;
+    --sunken: 22 32 44;
+    --ink: 232 239 245;
+    --muted: 152 168 184;
+    --line: 40 53 68;
+    --edge: 106 123 141;
+    --hull: 17 45 64;
+    --hull-deep: 29 66 89;
+    --hull-ink: 232 239 245;
+    --hull-muted: 158 190 210;
+    --action: 255 128 184;
+    --action-hover: 255 160 202;
+    --action-ink: 50 2 24;
+    --action-soft: 24 52 71;
+    --flag: 255 209 74;
+    --flag-ink: 43 30 0;
+    --flag-soft: 58 47 14;
+    --flag-text: 255 217 110;
+    --over: 255 145 108;
+    --over-soft: 70 32 18;
+    --clear: 112 210 160;
+    --clear-soft: 18 54 40;
+    --transit: 122 196 240;
+    --transit-soft: 20 48 68;
+    --sea: 17 45 64;
+    --sea-shoal: 28 64 86;
+    --sea-text: 122 166 192;
+    --land: 56 52 38;
+    --land-coast: 138 122 78;
     --shadow: 0 0 0;
   }
 
@@ -72,9 +78,8 @@
   html { -webkit-text-size-adjust: 100%; }
   body {
     @apply bg-ground font-sans text-base text-ink antialiased;
-    font-feature-settings: "tnum" 0;
   }
-  h1, h2, h3 { @apply font-head font-semibold; text-wrap: balance; }
+  h1, h2, h3 { @apply font-head; text-wrap: balance; }
   button, a, input, select, textarea, [tabindex] { @apply outline-none; }
   :focus-visible { @apply ring-2 ring-action ring-offset-2 ring-offset-panel; }
   input::placeholder, textarea::placeholder { @apply text-muted; opacity: 0.8; }
@@ -86,22 +91,21 @@
 }
 
 @layer components {
-  /* The side of a shipping container. Used on the sidebar and sign-in only. */
-  .corrugated {
-    @apply bg-hull text-hull-ink;
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgb(var(--hull-deep)) 0 1px,
-      transparent 1px 11px,
-      rgb(255 255 255 / 0.035) 11px 12px,
-      transparent 12px 23px
-    );
-  }
+  /* One typeface, two widths. Titles and big figures are set wide, like lettering on a hull. */
+  .font-head { font-stretch: 114%; font-weight: 680; letter-spacing: -0.018em; }
+  .link { @apply font-medium underline decoration-edge/70 underline-offset-[3px] hover:decoration-current; }
+  .on-hull .tag { @apply bg-panel; }
+  .on-hull .link { @apply text-hull-ink; }
+  /* A list or table: a strong rule on top, nothing around it. */
+  .sheet { @apply border-t-2 border-ink bg-panel; }
   .num { font-variant-numeric: tabular-nums; }
   .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
   .data-table { @apply w-full border-collapse text-sm; }
-  .data-table th { @apply h-9 whitespace-nowrap border-b border-line px-3 text-left font-medium text-muted; }
-  .data-table td { @apply h-11 border-b border-line px-3 align-middle; }
+  .data-table th { @apply h-10 whitespace-nowrap border-b border-line px-3 text-left font-medium text-muted; }
+  .data-table td { @apply h-12 border-b border-line px-3 align-middle; }
   .data-table tbody tr:last-child td { @apply border-b-0; }
+  /* Under a strong rule the first and last columns line up with its ends. */
+  .sheet .data-table :is(th, td):first-child { @apply pl-0; }
+  .sheet .data-table :is(th, td):last-child { @apply pr-0; }
   .data-table tbody tr[data-link] { @apply cursor-pointer hover:bg-sunken; }
 }

@@ -47,10 +47,10 @@ export function TrustBox({ trust, children, className, onClick, title }: { trust
 /** A container number the way it is painted: owner, serial, and the check digit in its box. */
 export function ContainerNo({ value, className }: { value: string; className?: string }) {
   const parsed = parseContainer(value);
-  if (!parsed) return <span className={cn("font-ref text-sm", className)}>{value}</span>;
+  if (!parsed) return <span className={cn("num font-ref", className)}>{value}</span>;
   return (
     <Tooltip content={parsed.valid ? "Check digit matches" : `Check digit should be ${parsed.expected}. Probably a typo.`}>
-      <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-ref text-sm", className)}>
+      <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-ref num", className)}>
         <span>{parsed.owner} {parsed.serial}</span>
         <span className={cn("grid h-[18px] w-4 place-items-center rounded-[1px] border text-xs font-bold", parsed.valid ? "border-current" : "border-over bg-over-soft text-over")}>{parsed.digit}</span>
         {!parsed.valid && <span className="sr-only">Check digit does not match</span>}
@@ -61,8 +61,8 @@ export function ContainerNo({ value, className }: { value: string; className?: s
 
 /** Q-1042, S-2031 and the like. */
 export function Ref({ children, to, className }: { children: ReactNode; to?: string; className?: string }) {
-  const style = cn("whitespace-nowrap font-ref text-[12.5px]", className);
-  return to ? <Link to={to} className={cn(style, "text-action hover:underline")}>{children}</Link> : <span className={style}>{children}</span>;
+  const style = cn("whitespace-nowrap num font-semibold", className);
+  return to ? <Link to={to} className={cn(style, "underline decoration-edge/60 underline-offset-[3px] hover:decoration-ink")}>{children}</Link> : <span className={style}>{children}</span>;
 }
 
 const MODE_ICON = { sea: Ship, air: Plane, road: Truck, rail: TrainFront };
@@ -107,7 +107,7 @@ export function MilestoneRail({ milestones, held, labels }: { milestones: S["Mil
           {milestones.map((m, i) => (
             <span key={m.id} className={cn("flex items-center", i > 0 && "flex-1")}>
               {i > 0 && <span className={cn("h-0.5 flex-1", i <= last ? "bg-transit" : "bg-line")} />}
-              <span className={cn("size-2 rounded-[1px]", i === last ? (held ? "bg-over" : "bg-transit ring-2 ring-transit/25") : m.done_at ? "bg-transit" : "border border-edge/70 bg-panel")} />
+              <span className={cn("size-2.5 rounded-full", i === last ? (held ? "bg-over" : "bg-transit ring-2 ring-transit/25") : m.done_at ? "bg-transit" : "border-[1.5px] border-edge/70 bg-panel")} />
             </span>
           ))}
         </span>
@@ -120,7 +120,7 @@ export function MilestoneRail({ milestones, held, labels }: { milestones: S["Mil
         return (
           <li key={m.id} className="relative flex min-w-0 flex-1 gap-3 pb-5 last:pb-0 md:flex-col md:gap-2 md:pb-0">
             {i < milestones.length - 1 && <span aria-hidden className={cn("absolute left-[9px] top-5 h-full w-0.5 md:left-5 md:top-[9px] md:h-0.5 md:w-full", i < last ? "bg-transit" : "bg-line")} />}
-            <span className={cn("relative grid size-5 shrink-0 place-items-center rounded-sm border", done ? "border-transit bg-transit text-panel" : "border-edge/70 bg-panel", i === last && held && "border-over bg-over")}>
+            <span className={cn("relative grid size-5 shrink-0 place-items-center rounded-full border-[1.5px]", done ? "border-transit bg-transit text-panel" : "border-edge/70 bg-panel", i === last && held && "border-over bg-over")}>
               {done && <Check className="size-3.5" strokeWidth={3} aria-hidden />}
             </span>
             <span className="min-w-0 md:pr-3">

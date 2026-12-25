@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Kbd, Tooltip } from "./overlay";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "flag";
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
@@ -11,12 +11,11 @@ const VARIANTS: Record<Variant, string> = {
   secondary: "border border-edge/60 bg-panel text-ink hover:border-edge hover:bg-sunken",
   ghost: "text-ink hover:bg-ink/[0.07]",
   danger: "border border-over/50 bg-panel text-over hover:bg-over-soft",
-  flag: "bg-flag text-flag-ink hover:brightness-95",
 };
 const SIZES: Record<Size, string> = {
-  sm: "h-7 gap-1.5 px-2.5 text-sm",
-  md: "h-9 gap-2 px-3.5 text-base",
-  lg: "h-11 gap-2 px-5 text-md",
+  sm: "h-8 gap-1.5 px-3 text-sm",
+  md: "h-10 gap-2 px-4 text-base",
+  lg: "h-12 gap-2 px-6 text-md",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -28,7 +27,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export const buttonClass = (variant: Variant = "secondary", size: Size = "md", className?: string) =>
   cn(
-    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded font-medium transition-colors",
+    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded font-semibold transition-colors",
     "disabled:pointer-events-none disabled:opacity-45",
     VARIANTS[variant],
     SIZES[size],
@@ -61,7 +60,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   return (
     <Tooltip content={<>{label}{shortcut && <Kbd className="ml-2">{shortcut}</Kbd>}</>}>
       <Button ref={ref} aria-label={label} size={size} variant={variant} loading={loading}
-        className={cn("p-0 [&_svg]:size-[18px]", { sm: "size-7", md: "size-9", lg: "size-11" }[size], className)} {...props}>
+        className={cn("p-0 [&_svg]:size-[18px]", { sm: "size-8", md: "size-10", lg: "size-12" }[size], className)} {...props}>
         {loading ? null : children}
       </Button>
     </Tooltip>

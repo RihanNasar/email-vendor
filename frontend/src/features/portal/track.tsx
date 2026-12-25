@@ -6,6 +6,8 @@ import { call, client, form, type S } from "@/api/client";
 import { useAction } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { daysUntil, fmtAgo, fmtDate, plural } from "@/lib/format";
+import { progressOf, RouteMap } from "@/map";
+import { locate } from "@/map/places";
 import { DOC_TYPE } from "@/lib/labels";
 import { ContainerNo, MilestoneRail, Panel } from "@/ui";
 import { PortalError, PortalLoading, PortalShell } from "./portal-shell";
@@ -55,9 +57,11 @@ function Page({ token, t, stale }: { token: string; t: Tracking; stale: boolean 
     [t.mode === "air" ? "Flight" : t.mode === "road" ? "Truck" : "Vessel", t.vessel],
     ["Departure", fmtDate(t.etd)],
   ];
+  const mapped = t.status !== "cancelled" && locate(t.origin) && locate(t.destination);
   const shown = facts.filter(([, value]) => value);
   return (
     <PortalShell company={t.company} title={sentence(t)}
+      banner={mapped && <RouteMap lanes={[{ key: 1, from: t.origin, to: t.destination, mode: t.mode, progress: progressOf(t), held: t.on_hold, strong: true }]} className="h-[220px] md:h-[320px]" inset={{ left: 70, right: 100 }} label={`Map of the usual route from ${t.origin} to ${t.destination}`} />}
       meta={<><span className="font-ref text-sm text-ink">{t.ref}</span><span role="status">{stale ? "Trying to reconnect. Last" : "Last"} changed {fmtAgo(t.updated_at)}</span></>}>
       <div className="space-y-4">
         {t.on_hold && (
@@ -67,9 +71,9 @@ function Page({ token, t, stale }: { token: string; t: Tracking; stale: boolean 
           </div>
         )}
         {t.status !== "cancelled" && (
-          <section aria-label="Journey" className="rounded border border-line bg-panel">
-            <div className="flex flex-col gap-x-8 gap-y-5 px-4 pb-5 pt-5 sm:flex-row sm:items-end sm:justify-between md:px-6">
-              <p className="min-w-0 font-head text-3xl font-semibold leading-none sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:text-4xl">
+          <section aria-label="Journey" className="sheet">
+            <div className="flex flex-col gap-x-8 gap-y-5 pb-5 pt-5 sm:flex-row sm:items-end sm:justify-between">
+              <p className="min-w-0 font-head text-3xl leading-none sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:text-4xl">
                 <span className="block break-words">{t.origin ?? "Origin"}</span>
                 <ArrowDown className="my-1.5 size-6 text-transit sm:hidden" aria-label="to" />
                 <ArrowRight className="hidden size-8 shrink-0 text-transit sm:block" aria-hidden />
@@ -77,7 +81,7 @@ function Page({ token, t, stale }: { token: string; t: Tracking; stale: boolean 
               </p>
               <Arrival t={t} />
             </div>
-            <div className="border-t border-line px-4 py-5 md:px-6"><MilestoneRail milestones={t.milestones} held={t.on_hold} labels /></div>
+            <div className="border-t border-line py-5"><MilestoneRail milestones={t.milestones} held={t.on_hold} labels /></div>
           </section>
         )}
         <div className="grid items-start gap-4 lg:grid-flow-col lg:auto-cols-fr">
@@ -90,7 +94,7 @@ function Page({ token, t, stale }: { token: string; t: Tracking; stale: boolean 
             </Panel>
           )}
         </div>
-        <p className="px-1 text-sm text-muted">This page updates by itself. Keep the link to check it any time.</p>
+        <p className="px-1 text-sm text-muted">This page updates by itself.{mapped ? " The place on the map is worked out from the dates." : ""} Keep the link to check it any time.</p>
       </div>
     </PortalShell>
   );
@@ -104,7 +108,7 @@ function Arrival({ t }: { t: Tracking }) {
   return (
     <div className="shrink-0 sm:text-right">
       <p className="text-sm text-muted">{arrived ? "Arrived" : passed ? "Was expected" : "Expected arrival"}</p>
-      <p className="num font-head text-3xl font-semibold leading-tight">{fmtDate(arrived ?? t.eta)}</p>
+      <p className="num font-head text-3xl leading-tight">{fmtDate(arrived ?? t.eta)}</p>
       {!arrived && <p className={cn("text-sm", passed ? "font-medium text-over" : "text-muted")}>{passed ? "We are confirming the new date" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${plural(days, "day")}`}</p>}
     </div>
   );

@@ -27,7 +27,7 @@ export function Activity() {
         const place = PLACE[e.entity_type];
         return (
           <li key={e.id} className="text-sm">
-            <p className="break-words">{place ? <Link to={`${place}${e.entity_id}`} className="rounded-sm hover:text-action hover:underline">{e.text}</Link> : e.text}</p>
+            <p className="break-words">{place ? <Link to={`${place}${e.entity_id}`} className="rounded-sm hover:link">{e.text}</Link> : e.text}</p>
             <p className="text-xs text-muted">{e.actor_name}, <Tooltip content={fmtDateTime(e.created_at)}><time dateTime={e.created_at}>{fmtAgo(e.created_at)}</time></Tooltip></p>
           </li>
         );

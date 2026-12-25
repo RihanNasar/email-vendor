@@ -11,7 +11,7 @@ export function ScoreBox({ card, large }: { card: Card; large?: boolean }) {
   if (card.score == null) return <Tooltip content={scoreWords(card)}><span className="text-sm leading-tight text-muted">Not enough history</span></Tooltip>;
   return (
     <Tooltip content={scoreWords(card)}>
-      <span className={cn("num inline-grid shrink-0 place-items-center self-start rounded-[2px] border-ink/70 font-head font-semibold leading-none", large ? "h-14 min-w-14 border-[3px] px-2 text-3xl" : "h-7 min-w-8 border-2 px-1 text-lg")}>
+      <span className={cn("num inline-grid shrink-0 place-items-center self-start rounded border-ink/70 font-head leading-none", large ? "h-14 min-w-14 border-[3px] px-2 text-3xl" : "h-7 min-w-8 border-2 px-1 text-lg")}>
         <span className="sr-only">Score </span>{card.score}
       </span>
     </Tooltip>
@@ -32,10 +32,10 @@ export function Scorecard({ card }: { card: Card }) {
   ];
   return (
     <div>
-      <div className="flex items-center gap-4 border-b border-line p-4">
+      <div className="flex items-center gap-4 border-b border-line py-4">
         {card.score != null && <ScoreBox card={card} large />}
         <div>
-          <p className="font-head text-xl font-semibold">{card.score == null ? "Not enough history for a score" : judge(card.score)}</p>
+          <p className="font-head text-xl">{card.score == null ? "Not enough history for a score" : judge(card.score)}</p>
           <p className="text-sm text-muted">{card.score == null
             ? `It appears after 3 answered requests or 3 delivered shipments. So far ${plural(card.answered, "answer")} and ${plural(card.shipments, "shipment")}.`
             : "Out of 100. On-time delivery counts most, then answering, right bills and price."}</p>
@@ -43,7 +43,7 @@ export function Scorecard({ card }: { card: Card }) {
       </div>
       <dl className="grid sm:grid-cols-2">
         {rows.map((r) => (
-          <div key={r.ask} className="border-b border-line px-4 py-3 last:border-b-0 sm:odd:border-r sm:[&:nth-last-child(2)]:border-b-0">
+          <div key={r.ask} className="border-b border-line py-3 sm:even:pl-5 last:border-b-0 sm:odd:border-r sm:[&:nth-last-child(2)]:border-b-0">
             <dt className="text-sm text-muted">{r.ask}</dt>
             <dd><span className={cn("block font-medium", r.answer ? "text-md" : "text-muted")}>{r.answer ?? "Not known yet"}</span><span className="block text-sm text-muted">{r.basis}</span></dd>
           </div>

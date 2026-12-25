@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { Logo } from "@/app/shell";
 import { call, client, session, type S } from "@/api/client";
-import { cn } from "@/lib/cn";
+import { RouteMap, type Lane } from "@/map";
 import { Button, Field, IconButton, Input, Skeleton } from "@/ui";
 
 export function SignIn() {
@@ -133,39 +133,25 @@ const PlateSkeleton = () => (
 );
 
 /** The door end of a container. The form is the plate riveted to it. */
+/** What we help with, on the chart: a few well-travelled lanes. */
+const LANES: Lane[] = [
+  { key: 1, from: "Shanghai", to: "Rotterdam", mode: "sea", progress: 0.62 },
+  { key: 2, from: "Mumbai", to: "Jebel Ali", mode: "sea", progress: 0.4 },
+  { key: 3, from: "Frankfurt", to: "Dubai", mode: "air", progress: 0.55 },
+  { key: 4, from: "Jeddah", to: "Riyadh", mode: "road", progress: 0.5 },
+];
+
 function Container({ children }: { children: ReactNode }) {
   return (
-    <main className="corrugated relative flex min-h-dvh flex-col overflow-hidden">
-      <LockRod className="left-[7%]" /><LockRod className="left-[19%]" /><LockRod flip className="right-[19%]" /><LockRod flip className="right-[7%]" />
-      <header className="relative flex items-start justify-between gap-4 p-5 md:p-8">
-        <Logo className="text-[28px] [&>span]:h-9 [&>span]:px-1.5" />
-        <Marking />
-      </header>
-      <div className="relative flex flex-1 items-start justify-center px-4 pb-10 pt-2 sm:items-center sm:pb-24">
-        <div className="relative w-full max-w-[400px] rounded-md bg-panel p-6 text-ink shadow-pop sm:p-8">
-          {["left-2 top-2", "right-2 top-2", "bottom-2 left-2", "bottom-2 right-2"].map((at) => <span key={at} aria-hidden className={cn("absolute size-1.5 rounded-full bg-edge/50", at)} />)}
-          {children}
-        </div>
+    <main className="relative flex min-h-dvh flex-col bg-sea text-hull-ink md:flex-row">
+      <div className="relative h-[200px] shrink-0 md:order-last md:h-auto md:flex-1">
+        <RouteMap lanes={LANES} frame className="absolute inset-0" inset={{ top: 60, bottom: 70 }} label="A chart with shipping lanes between Asia, the Gulf and Europe" />
+      </div>
+      <div className="flex flex-1 flex-col bg-panel px-5 py-6 text-ink md:max-w-[480px] md:px-12 md:py-9">
+        <Logo className="text-[26px]" />
+        <div className="flex w-full max-w-[400px] flex-1 flex-col justify-start py-8 md:justify-center">{children}</div>
+        <p className="text-sm text-muted">Quotes, shipments and email for freight teams.</p>
       </div>
     </main>
-  );
-}
-
-/** The number painted on every box, with its check digit in a frame. */
-function Marking() {
-  return (
-    <div aria-hidden className="select-none text-right font-head font-semibold leading-none text-hull-ink/85">
-      <p className="flex items-center justify-end gap-2 text-[26px] md:text-[40px]">FPRU 204518<span className="grid h-[1.15em] place-items-center border-2 border-current px-[0.2em]">2</span></p>
-      <p className="mt-1.5 text-lg text-hull-muted md:text-[26px]">45G1</p>
-    </div>
-  );
-}
-
-function LockRod({ className, flip }: { className: string; flip?: boolean }) {
-  return (
-    <div aria-hidden className={cn("absolute inset-y-0 hidden w-2.5 border-x border-hull-deep bg-hull-ink/[0.09] lg:block", className)}>
-      {["top-[12%]", "top-[46%]", "bottom-[10%]"].map((at) => <span key={at} className={cn("absolute -left-2 h-7 w-[26px] rounded-sm border border-hull-deep bg-hull", at)} />)}
-      <span className={cn("absolute top-[60%] h-2.5 w-24 border border-hull-deep bg-hull-ink/15", flip ? "right-0 rounded-l-sm" : "left-0 rounded-r-sm")} />
-    </div>
   );
 }

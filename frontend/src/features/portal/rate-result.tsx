@@ -15,7 +15,7 @@ export function StatusNote({ icon, title, children, good, action }: { icon: Reac
       <div className="flex gap-3">
         <span className={cn("mt-0.5 shrink-0 [&_svg]:size-6", good ? "text-clear" : "text-muted")} aria-hidden>{icon}</span>
         <div className="min-w-0">
-          <p className="font-head text-xl font-semibold leading-tight">{title}</p>
+          <p className="font-head text-xl leading-tight">{title}</p>
           {children && <div className="mt-1">{children}</div>}
           {action && <div className="mt-3 flex flex-wrap gap-2">{action}</div>}
         </div>
@@ -43,7 +43,7 @@ export function RateResult({ request: r, justSent, onEdit }: { request: Request;
       <Panel title="What you sent" actions={onEdit && <Button size="sm" onClick={onEdit}>Change my rate</Button>}>
         <dl className="space-y-1.5">
           {offer.lines.map((l, i) => <div key={i} className="flex justify-between gap-4"><dt className="min-w-0 break-words">{l.label}</dt><dd className="num shrink-0">{fmtMoney(l.amount, offer.currency)}</dd></div>)}
-          <div className="flex items-baseline justify-between gap-4 border-t border-edge pt-2"><dt className="font-medium">Total</dt><dd className="num font-head text-2xl font-semibold">{fmtMoney(sumLines(offer.lines), offer.currency)}</dd></div>
+          <div className="flex items-baseline justify-between gap-4 border-t border-edge pt-2"><dt className="font-medium">Total</dt><dd className="num font-head text-2xl">{fmtMoney(sumLines(offer.lines), offer.currency)}</dd></div>
         </dl>
         {facts.length > 0 && <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-4 sm:grid-cols-3">{facts.map(([k, v]) => <div key={String(k)}><dt className="text-sm text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>}
         {offer.notes && <p className="mt-4 whitespace-pre-wrap border-t border-line pt-4 text-muted">{offer.notes}</p>}

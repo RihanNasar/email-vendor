@@ -18,8 +18,7 @@ export const ListRow = memo(function ListRow({ row, view, to, current, picked, p
   // Most mail has nothing to add, so most rows stay three lines high.
   const facts = row.warnings.length > 0 || row.priority === "urgent" || row.quote || row.shipment || row.label || row.has_files || row.assignee;
   return (
-    <li className={cn("group relative select-none border-b border-line", current ? "bg-action-soft" : picked ? "bg-action-soft/60" : "hover:bg-sunken")}>
-      {current && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-action" />}
+    <li className={cn("group relative select-none border-b border-line", current ? "bg-hull" : picked ? "bg-action-soft/60" : "hover:bg-sunken")}>
       {onPick && (
         // The whole gutter is the target, so a thumb can hit it.
         <span className="absolute left-0 top-0 z-10 flex h-full w-10 cursor-pointer justify-center pt-[11px]" onClick={(e) => onPick(row.id, e.shiftKey)}>
@@ -27,8 +26,8 @@ export const ListRow = memo(function ListRow({ row, view, to, current, picked, p
             className={cn("transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-60", !picked && !picking && "opacity-0")} />
         </span>
       )}
-      <Link to={to} aria-current={current || undefined} className="block py-2.5 pl-10 pr-4 focus-visible:ring-inset focus-visible:ring-offset-0">
-        {row.unread && !picked && !picking && <span aria-hidden className={cn("absolute left-4 top-4 size-2 rounded-[1px] bg-action", onPick && "group-hover:opacity-0 [@media(pointer:coarse)]:top-10")} />}
+      <Link to={to} aria-current={current || undefined} className="block py-3 pl-10 pr-4 focus-visible:ring-inset focus-visible:ring-offset-0">
+        {row.unread && !picked && !picking && <span aria-hidden className={cn("absolute left-4 top-4 size-2 rounded-full bg-action", onPick && "group-hover:opacity-0 [@media(pointer:coarse)]:top-10")} />}
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate", row.unread ? "font-semibold" : "font-medium")}>
             {row.unread && <span className="sr-only">Unread. </span>}{who}

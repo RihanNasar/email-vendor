@@ -4,7 +4,7 @@ import { Building2, Mail, Pencil } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan, useCustomers, useTeam } from "@/api/hooks";
 import { fmtDateTime } from "@/lib/format";
-import { Button, History, IconButton, Input, NoteBox, Panel, Select, Skeleton } from "@/ui";
+import { Aside, Button, History, IconButton, Input, NoteBox, Select, Skeleton } from "@/ui";
 import { type Quote, usePatchQuote, useQuoteEvents } from "./hooks";
 import { fromLocalInput, toLocalInput } from "./time";
 
@@ -12,7 +12,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="grid min-h-9 grid-cols-[76px_minmax(0,1fr)] items-center gap-2"><dt className="text-sm text-muted">{label}</dt><dd className="min-w-0">{children}</dd></div>
 );
 
-export function QuoteSide({ quote, editable }: { quote: Quote; editable: boolean }) {
+export function QuoteSide({ quote, editable, request }: { quote: Quote; editable: boolean; request?: ReactNode }) {
   const canEdit = useCan("quotes");
   const patch = usePatchQuote(quote.id);
   const team = useTeam().data?.filter((u) => u.active && ["owner", "admin", "operator", "sales"].includes(u.role)) ?? [];
@@ -30,12 +30,14 @@ export function QuoteSide({ quote, editable }: { quote: Quote; editable: boolean
   const shown = all ? events.data : events.data?.slice(0, 8);
 
   return (
-    <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
-      <Panel title="Details">
+    <Aside label="About this quote" className="w-full">
+      {request && <div className="!pb-2 !pt-1">{request}</div>}
+      <section>
+        <h2>Details</h2>
         <dl className="-my-1 space-y-1">
           <Row label="Customer"><CustomerPick quote={quote} editable={editable} onPick={(customer_id) => patch.mutate({ customer_id })} /></Row>
           <Row label="Came from">
-            {quote.thread_id ? <Link to={`/inbox/${quote.thread_id}`} className="inline-flex items-center gap-1.5 text-action hover:underline"><Mail className="size-4" aria-hidden />Open the conversation</Link> : <span className="text-muted">Entered by hand</span>}
+            {quote.thread_id ? <Link to={`/inbox/${quote.thread_id}`} className="inline-flex items-center gap-1.5 link"><Mail className="size-4" aria-hidden />Open the conversation</Link> : <span className="text-muted">Entered by hand</span>}
           </Row>
           <Row label="Owner">
             {editable ? (
@@ -52,15 +54,16 @@ export function QuoteSide({ quote, editable }: { quote: Quote; editable: boolean
           </Row>
           <Row label="Received"><span className="text-sm">{fmtDateTime(quote.created_at)}</span></Row>
         </dl>
-      </Panel>
-      <Panel title="Notes and history">
+      </section>
+      <section>
+        <h2>Notes and history</h2>
         {canEdit && <div className="mb-4 border-b border-line pb-4"><NoteBox onAdd={(text) => note.mutateAsync(text)} pending={note.isPending} /></div>}
         {events.isPending ? <div className="space-y-3"><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
-          : events.isError ? <p className="text-sm text-muted">{events.error.message} <button type="button" className="text-action underline" onClick={() => void events.refetch()}>Try again</button></p>
+          : events.isError ? <p className="text-sm text-muted">{events.error.message} <button type="button" className="link" onClick={() => void events.refetch()}>Try again</button></p>
           : <History events={shown ?? []} />}
         {(events.data?.length ?? 0) > 8 && <Button size="sm" variant="ghost" className="-ml-2 mt-3" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${events.data!.length}`}</Button>}
-      </Panel>
-    </div>
+      </section>
+    </Aside>
   );
 }
 
@@ -76,7 +79,7 @@ function CustomerPick({ quote, editable, onPick }: { quote: Quote; editable: boo
     );
   return (
     <span className="flex items-center gap-2">
-      {quote.customer ? <Link to={`/customers/${quote.customer.id}`} className="inline-flex min-w-0 items-center gap-1.5 text-action hover:underline"><Building2 className="size-4 shrink-0" aria-hidden /><span className="truncate">{quote.customer.name}</span></Link> : <span className="text-muted">Not linked</span>}
+      {quote.customer ? <Link to={`/customers/${quote.customer.id}`} className="inline-flex min-w-0 items-center gap-1.5 link"><Building2 className="size-4 shrink-0" aria-hidden /><span className="truncate">{quote.customer.name}</span></Link> : <span className="text-muted">Not linked</span>}
       {editable && <IconButton size="sm" label={quote.customer ? "Change the customer" : "Choose the customer"} className="ml-auto text-muted [&_svg]:size-3.5" onClick={() => setPicking(true)}><Pencil /></IconButton>}
     </span>
   );

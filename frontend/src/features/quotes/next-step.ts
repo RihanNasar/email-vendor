@@ -50,7 +50,7 @@ export function nextStep(quote: Known, now = Date.now()): NextStep {
   const written = (kind: S["QuoteDraft"]["kind"]) => quote.drafts.filter((d) => d.kind === kind);
   const price = written("quote")[0];
   if (price && quote.sell_total != null)
-    return { kind: "act", section: "price", text: `The quote for ${fmtMoney(quote.sell_total, quote.sell_currency)} is written. Approve it to send`, action: "Read and approve", to: `/approvals?id=${price.id}` };
+    return { kind: "act", section: "price", text: "The quote is written. Approve it to send", action: "Read and approve", to: `/approvals?id=${price.id}` };
   if (quote.sell_total != null) return { kind: "act", section: "price", text: `Priced at ${fmtMoney(quote.sell_total, quote.sell_currency)}, not sent yet`, action: "Send to customer" };
 
   const requests = written("rate_request");

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Bot, Building2, ClipboardPaste, FileText, Inbox, Loader2, MessageCircleQuestion, Receipt, Settings, Ship, Truck } from "lucide-react";
+import { BarChart3, Bot, Building2, CheckSquare, ClipboardPaste, FileText, Inbox, Loader2, MessageCircleQuestion, Receipt, Settings, Ship, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useMe } from "@/api/hooks";
 import { useDebounced } from "@/lib/use-debounced";
@@ -16,7 +16,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-50 bg-hull-deep/50 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <D.Overlay className="fixed inset-0 z-50 bg-[#0a1a2a]/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <D.Content aria-describedby={undefined} className="fixed inset-x-3 top-[8vh] z-50 mx-auto max-w-2xl overflow-hidden rounded-md border border-line bg-panel shadow-pop">
           <D.Title className="sr-only">Search or ask</D.Title>
           <Palette close={() => onOpenChange(false)} />
@@ -38,6 +38,7 @@ function Palette({ close }: { close: () => void }) {
   const matches = (label: string) => !text.trim() || label.toLowerCase().includes(text.trim().toLowerCase());
   const pages: [string, string, ReactNode][] = [
     ["New quote from a pasted message", "/quotes?new=1", <ClipboardPaste key="n" />],
+    ["Outgoing mail", "/approvals", <CheckSquare key="o" />],
     ["Reports", "/reports", <BarChart3 key="r" />],
     ["Agents", "/agents", <Bot key="a" />],
     ["Settings", "/settings", <Settings key="s" />],
@@ -79,7 +80,7 @@ function Suggested({ actions, go }: { actions: S["AskAction"][]; go: (href: stri
   });
   return (
     <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-      {actions.map((a) => <Button key={a.label} variant="flag" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left" loading={act.isPending && act.variables === a} disabled={act.isPending} onClick={() => act.mutate(a)}>{a.label}</Button>)}
+      {actions.map((a) => <Button key={a.label} variant="primary" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left" loading={act.isPending && act.variables === a} disabled={act.isPending} onClick={() => act.mutate(a)}>{a.label}</Button>)}
     </div>
   );
 }
@@ -87,7 +88,7 @@ function Suggested({ actions, go }: { actions: S["AskAction"][]; go: (href: stri
 function Answer({ question, data, go, back }: { question: string; data?: S["AskOut"]; go: (href: string) => void; back: () => void }) {
   return (
     <div className="p-5">
-      <p className="font-head text-xl font-semibold">{question}</p>
+      <p className="font-head text-xl">{question}</p>
       {!data ? <p className="mt-3 flex items-center gap-2 text-muted" role="status"><Loader2 className="size-4 animate-spin" />Looking through your quotes, shipments and mail</p> : (
         <>
           <p className="mt-3 whitespace-pre-wrap leading-relaxed">{data.answer}</p>
@@ -97,7 +98,7 @@ function Answer({ question, data, go, back }: { question: string; data?: S["AskO
             </ul>
           )}
           {data.actions && data.actions.length > 0 && <Suggested actions={data.actions} go={go} />}
-          <button type="button" onClick={back} className="mt-4 text-sm font-medium text-action hover:underline">Ask something else</button>
+          <button type="button" onClick={back} className="mt-4 text-sm link">Ask something else</button>
         </>
       )}
     </div>

@@ -10,21 +10,21 @@ import { Eta, FreeTimeNote, groupByDue, NextStep, who } from "./row-parts";
 type Row = S["ShipmentRow"];
 
 export function GroupTitle({ label, count, tone }: { label: string; count: number; tone?: string }) {
-  return <span className="flex items-baseline gap-2"><span className={cn("font-head text-lg font-semibold", tone)}>{label}</span><span className="num text-sm text-muted">{count}</span></span>;
+  return <span className="flex items-baseline gap-2"><span className={cn("font-head text-lg", tone)}>{label}</span><span className="num text-sm text-muted">{count}</span></span>;
 }
 
 /** From lg up. Below that the same rows are a list, because eight columns do not fit. */
 export function ShipmentTable({ rows, dim }: { rows: Row[]; dim?: boolean }) {
   const navigate = useNavigate();
   return (
-    <div className={cn("overflow-hidden rounded border border-line bg-panel transition-opacity", dim && "opacity-60")}>
+    <div className={cn("overflow-hidden sheet transition-opacity", dim && "opacity-60")}>
       <table className="data-table table-fixed [&_tr[data-link]>td]:py-2.5">
         <colgroup>
           <col className="w-[17%]" /><col className="w-[18%]" /><col className="w-[15%]" /><col className="w-[10%]" />
           <col className="w-[17%]" /><col className="w-[9%]" /><col className="hidden w-[13%] xl:table-column" />
         </colgroup>
         <thead>
-          <tr className="bg-sunken">
+          <tr>
             <th>Shipment</th><th>Route</th><th>Progress</th><th>Arrival</th><th>Next step</th><th>Free time</th><th className="hidden xl:table-cell">Vendor</th>
           </tr>
         </thead>
@@ -68,8 +68,8 @@ export function ShipmentCards({ rows, dim }: { rows: Row[]; dim?: boolean }) {
     <div className={cn("space-y-5 transition-opacity", dim && "opacity-60")}>
       {groupByDue(rows).map((group) => (
         <section key={group.key} aria-label={group.label}>
-          <h2 className="mb-1.5 px-1"><GroupTitle label={group.label} tone={group.tone} count={group.rows.length} /></h2>
-          <ul className="divide-y divide-line rounded border border-line bg-panel">
+          <h2 className="mb-2"><GroupTitle label={group.label} tone={group.tone} count={group.rows.length} /></h2>
+          <ul className="sheet divide-y divide-line">
             {group.rows.map((s) => <li key={s.id}><ShipmentCard shipment={s} /></li>)}
           </ul>
         </section>
@@ -81,7 +81,7 @@ export function ShipmentCards({ rows, dim }: { rows: Row[]; dim?: boolean }) {
 function ShipmentCard({ shipment: s }: { shipment: Row }) {
   const navigate = useNavigate();
   return (
-    <div className="cursor-pointer p-3.5 active:bg-sunken" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) navigate(`/shipments/${s.id}`); }}>
+    <div className="cursor-pointer py-4 active:bg-sunken" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) navigate(`/shipments/${s.id}`); }}>
       <div className="flex items-center gap-2">
         <Ref to={`/shipments/${s.id}`} className="py-1">{s.ref}</Ref>
         <span className="min-w-0 flex-1 truncate text-sm text-muted">{who(s)}</span>
@@ -109,13 +109,13 @@ const LANES: S["ShipmentBrief"]["status"][] = ["planned", "booked", "in_transit"
 export function ShipmentBoard({ rows, showDelivered }: { rows: Row[]; showDelivered: boolean }) {
   const lanes = LANES.filter((status) => status !== "delivered" || showDelivered);
   return (
-    <div className="scroll-thin -mx-4 overflow-x-auto px-4 pb-2 md:-mx-6 md:px-6" tabIndex={0} role="region" aria-label="Shipments by status">
+    <div className="scroll-thin -mx-4 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8" tabIndex={0} role="region" aria-label="Shipments by status">
       <div className="grid grid-flow-col gap-3" style={{ gridAutoColumns: "minmax(184px, 1fr)" }}>
         {lanes.map((status) => {
           const cards = rows.filter((r) => r.status === status);
           return (
-            <section key={status} className="flex flex-col rounded border border-line bg-sunken" aria-label={SHIPMENT_STATUS[status].label}>
-              <h2 className="border-b border-line px-3 py-2"><GroupTitle label={SHIPMENT_STATUS[status].label} count={cards.length} /></h2>
+            <section key={status} className="flex flex-col rounded-md bg-sunken" aria-label={SHIPMENT_STATUS[status].label}>
+              <h2 className="px-4 pb-1 pt-3"><GroupTitle label={SHIPMENT_STATUS[status].label} count={cards.length} /></h2>
               <ul className="space-y-2 p-2">
                 {cards.map((s) => <li key={s.id}><Tile shipment={s} /></li>)}
                 {!cards.length && <li className="px-1 py-6 text-center text-sm text-muted">None</li>}
@@ -131,7 +131,7 @@ export function ShipmentBoard({ rows, showDelivered }: { rows: Row[]; showDelive
 function Tile({ shipment: s }: { shipment: Row }) {
   const navigate = useNavigate();
   return (
-    <div className="cursor-pointer rounded border border-line bg-panel p-2.5 hover:border-edge" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) navigate(`/shipments/${s.id}`); }}>
+    <div className="cursor-pointer rounded border border-line bg-panel p-3.5 hover:border-edge" onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) navigate(`/shipments/${s.id}`); }}>
       <div className="flex items-center gap-2"><Ref to={`/shipments/${s.id}`}>{s.ref}</Ref><ModeIcon mode={s.mode} className="ml-auto" /></div>
       <Route from={s.origin} to={s.destination} className="mt-0.5 font-medium" />
       <p className="truncate text-xs text-muted">{who(s)}</p>

@@ -61,8 +61,8 @@ export function ConversationHeader({ thread, pop, setPop, onPatch, onBack, onPan
           </Menu>
         )}
       </div>
-      <div className="px-4 pb-2 pt-3">
-        <h2 className="line-clamp-2 break-words text-xl" title={thread.subject}>{thread.subject || "(no subject)"}</h2>
+      <div className="mx-auto max-w-[860px] px-4 pb-3 pt-4 md:px-6">
+        <h2 className="line-clamp-2 break-words text-2xl" title={thread.subject}>{thread.subject || "(no subject)"}</h2>
         <div className="-ml-1.5 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
           {thread.state === "open" && thread.needs_reply && thread.reply_due_at && <span className="flex items-center gap-1.5 px-1.5 text-sm">Reply due <Deadline at={thread.reply_due_at} /></span>}
           {thread.state === "snoozed" && thread.snoozed_until && <Tag className="ml-1.5">Snoozed until {fmtSnooze(new Date(thread.snoozed_until))}</Tag>}

@@ -86,7 +86,7 @@ export function FieldCell({ label, type = "text", text, raw, meta, missing, disa
   return (
     <div ref={box} className={cn("relative min-w-0", className)}
       onBlur={editing ? (e) => { if (!e.currentTarget.contains(e.relatedTarget)) save(value, false); } : undefined}>
-      <span className="mb-1 block truncate text-xs text-muted">{label}</span>
+      <span className="block truncate text-sm text-muted">{label}</span>
       {editing ? (
         <>
           {control}
@@ -99,16 +99,16 @@ export function FieldCell({ label, type = "text", text, raw, meta, missing, disa
           )}
         </>
       ) : saving != null ? (
-        <span className="flex h-9 items-center gap-2 rounded-sm border border-line px-2 text-muted"><span className="truncate">{saving || "Clearing"}</span><Loader2 className="ml-auto size-3.5 shrink-0 animate-spin" aria-label="Saving" /></span>
+        <span className="flex h-8 items-center gap-2 px-0 text-muted"><span className="truncate">{saving || "Clearing"}</span><Loader2 className="ml-auto size-3.5 shrink-0 animate-spin" aria-label="Saving" /></span>
       ) : missing ? (
         <button type="button" disabled={disabled} onClick={open} aria-label={`${label}: missing${disabled ? "" : ", add it"}`}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-sm border border-flag bg-flag-soft px-2 text-left font-medium text-flag-text enabled:hover:brightness-95">
+          className="flex h-8 w-full items-center justify-between gap-2 rounded-sm border border-flag bg-flag-soft px-2 text-left font-medium text-flag-text enabled:hover:brightness-95">
           Missing{!disabled && <span className="text-sm font-normal underline underline-offset-2">Add</span>}
         </button>
       ) : text ? (
-        <TrustBox trust={trust} title={hint} onClick={disabled ? undefined : open} className={cn("w-full", type === "long" ? "min-h-9 py-1.5 [&>span]:whitespace-pre-wrap" : "h-9")}>{text}</TrustBox>
+        <TrustBox trust={trust} title={hint} onClick={disabled ? undefined : open} className={cn("text-md font-medium", trust === "verified" && "-mx-2 border-transparent", trust === "verified" && !disabled && "hover:border-transparent hover:bg-ink/[0.06]", type === "long" ? "min-h-8 py-1 [&>span]:whitespace-pre-wrap" : "h-8")}>{text}</TrustBox>
       ) : (
-        <button type="button" disabled={disabled} onClick={open} aria-label={`${label}: empty${disabled ? "" : ", add it"}`} className="flex h-9 w-full items-center rounded-sm border border-line px-2 text-left text-muted enabled:hover:border-edge">
+        <button type="button" disabled={disabled} onClick={open} aria-label={`${label}: empty${disabled ? "" : ", add it"}`} className="-mx-2 flex h-8 items-center rounded-sm px-2 text-left text-md text-muted enabled:underline enabled:decoration-edge/50 enabled:decoration-dotted enabled:underline-offset-4 enabled:hover:bg-ink/[0.06]">
           {disabled ? "Not given" : "Add"}
         </button>
       )}

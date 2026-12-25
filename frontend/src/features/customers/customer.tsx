@@ -6,7 +6,7 @@ import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useCan, useCompany } from "@/api/hooks";
 import { fmtAgo, fmtDate, fmtMoney, fmtPct, plural } from "@/lib/format";
 import { QUOTE_STAGE, SHIPMENT_STATUS } from "@/lib/labels";
-import { Button, buttonClass, Empty, ErrorState, PageBody, PageHeader, Panel, Ref, Route, Skeleton, SkeletonRows, Tag } from "@/ui";
+import { Aside, Button, buttonClass, Empty, ErrorState, PageBody, PageHeader, Panel, Ref, Route, Skeleton, SkeletonRows, Tag } from "@/ui";
 import { CustomerForm } from "./customer-form";
 
 type Customer = S["CustomerOut"];
@@ -19,12 +19,12 @@ export function CustomerPage() {
   const query = useQuery({ queryKey: [...keys.customers, id], queryFn: () => call(client.GET("/api/v1/customers/{customer_id}", { params: { path: { customer_id: id } } })), enabled: Number.isInteger(id) });
 
   if (!Number.isInteger(id) || (query.error instanceof ApiError && query.error.status === 404))
-    return <Empty title="No such customer" action={<Link to="/customers" className="font-medium text-action hover:underline">All customers</Link>}>Check the link, or find them in the list.</Empty>;
+    return <Empty title="No such customer" action={<Link to="/customers" className="link">All customers</Link>}>Check the link, or find them in the list.</Empty>;
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   if (!query.data) return (
     <div role="status" aria-label="Loading">
       <div className="space-y-2 border-b border-line bg-panel px-4 pb-4 pt-5 md:px-6"><Skeleton className="h-6 w-64" /><Skeleton className="h-3.5 w-40" /></div>
-      <PageBody><div className="rounded border border-line bg-panel"><SkeletonRows /></div></PageBody>
+      <PageBody><div className="sheet"><SkeletonRows /></div></PageBody>
     </div>
   );
   const c = query.data;
@@ -43,10 +43,10 @@ export function CustomerPage() {
         <div className="min-w-0 space-y-4 lg:space-y-6">
           <p className="max-w-prose text-lg"><Business customer={c} base={base} /></p>
           <Panel title="Recent quotes" flush>
-            {c.recent_quotes.length ? <ul className="divide-y divide-line">{c.recent_quotes.map((q) => <QuoteItem key={q.id} quote={q} />)}</ul> : <p className="p-4 text-sm text-muted">No quotes for them yet.</p>}
+            {c.recent_quotes.length ? <ul className="divide-y divide-line">{c.recent_quotes.map((q) => <QuoteItem key={q.id} quote={q} />)}</ul> : <p className="py-4 text-sm text-muted">No quotes for them yet.</p>}
           </Panel>
           <Panel title="Recent shipments" flush>
-            {c.recent_shipments.length ? <ul className="divide-y divide-line">{c.recent_shipments.map((s) => <ShipmentItem key={s.id} shipment={s} />)}</ul> : <p className="p-4 text-sm text-muted">No shipments yet. A quote they accept becomes one.</p>}
+            {c.recent_shipments.length ? <ul className="divide-y divide-line">{c.recent_shipments.map((s) => <ShipmentItem key={s.id} shipment={s} />)}</ul> : <p className="py-4 text-sm text-muted">No shipments yet. A quote they accept becomes one.</p>}
           </Panel>
         </div>
         <Details customer={c} standard={company?.default_markup_pct} />
@@ -70,7 +70,7 @@ function Business({ customer: c, base }: { customer: Customer; base: string }) {
   );
 }
 
-const itemClass = "flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0 sm:flex-nowrap";
+const itemClass = "flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0 sm:flex-nowrap";
 
 function QuoteItem({ quote: q }: { quote: S["QuoteRow"] }) {
   const stage = QUOTE_STAGE[q.stage];
@@ -108,13 +108,13 @@ function ShipmentItem({ shipment: s }: { shipment: S["ShipmentRow"] }) {
 
 function Details({ customer: c, standard }: { customer: Customer; standard?: number }) {
   return (
-    <aside className="min-w-0 divide-y divide-line self-start rounded border border-line bg-panel [&>section]:p-4 [&_h2]:mb-2 [&_h2]:text-lg">
+    <Aside>
       <section>
         <h2>Contact</h2>
         <ul className="space-y-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
           {c.contact_name && <li className="flex gap-2.5"><UserRound aria-hidden />{c.contact_name}</li>}
-          {c.email && <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${c.email}`} className="min-w-0 break-all text-action hover:underline">{c.email}</a></li>}
-          {c.phone && <li className="flex gap-2.5"><Phone aria-hidden /><a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="num text-action hover:underline">{c.phone}</a></li>}
+          {c.email && <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${c.email}`} className="min-w-0 break-all link">{c.email}</a></li>}
+          {c.phone && <li className="flex gap-2.5"><Phone aria-hidden /><a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="num link">{c.phone}</a></li>}
           {!c.contact_name && !c.email && !c.phone && <li className="text-sm text-muted">No contact details yet.</li>}
         </ul>
         {c.domain && <p className="mt-3 text-sm text-muted">Mail from anyone at <span className="text-ink">{c.domain}</span> is filed here.</p>}
@@ -127,6 +127,6 @@ function Details({ customer: c, standard }: { customer: Customer; standard?: num
         <h2>Notes</h2>
         {c.notes ? <p className="whitespace-pre-line">{c.notes}</p> : <p className="text-sm text-muted">No notes. Use Edit to add what your team should know.</p>}
       </section>
-    </aside>
+    </Aside>
   );
 }

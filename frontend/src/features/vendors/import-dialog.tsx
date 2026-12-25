@@ -40,7 +40,7 @@ function Importer({ close }: { close: () => void }) {
     const { created, updated, errors } = run.data;
     return (
       <div role="status">
-        <p className="flex items-center gap-2 font-head text-xl font-semibold"><Check className="size-5 text-clear" aria-hidden />{plural(created, "vendor")} added, {updated} updated</p>
+        <p className="flex items-center gap-2 font-head text-xl"><Check className="size-5 text-clear" aria-hidden />{plural(created, "vendor")} added, {updated} updated</p>
         {errors.length > 0 && (
           <div className="mt-4">
             <p className="font-medium">{plural(errors.length, "row")} skipped. Fix these in your file and import it again; the rest will not be doubled.</p>

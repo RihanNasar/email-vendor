@@ -56,7 +56,7 @@ export function DocumentsPanel({ shipment, actions, canEdit, onAsk, asking }: { 
           ))}
         </ul>
         {editable && (
-          <div className={cn("m-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded border border-edge/50 px-4 py-3 text-center text-sm text-muted transition-colors", over === "any" && "border-action bg-action-soft text-ink")}>
+          <div className={cn("mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded border border-edge/50 px-4 py-3 text-center text-sm text-muted transition-colors", over === "any" && "border-action bg-action-soft text-ink")}>
             <span>{actions.upload.isPending ? "Reading the document" : over ? "Drop it here to have it recognised, or on a row to file it there" : "Drop files anywhere here. Each one is recognised and filed on its row."}</span>
             <Button size="sm" loading={actions.upload.isPending} icon={<Upload className="size-3.5" />} onClick={() => pick()}>Choose files</Button>
           </div>
@@ -91,7 +91,7 @@ function SlotRow({ slot, actions, editable, notYet, dropping, onOver, onLeave, o
   const missing = slot.status === "missing";
   const status = missing ? (notYet ? { label: "After delivery", tone: "neutral" as const } : slot.required ? DOC_STATUS.missing : { label: "Optional", tone: "neutral" as const }) : DOC_STATUS[slot.status];
   return (
-    <li className={cn("px-4 py-2.5 transition-colors", dropping && "bg-action-soft")} onDragEnter={onOver} onDragOver={onOver} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }} onDrop={onDrop}>
+    <li className={cn("py-2.5 transition-colors", dropping && "bg-action-soft")} onDragEnter={onOver} onDragOver={onOver} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }} onDrop={onDrop}>
       <div className="flex items-start gap-3">
         <StatusBox slot={slot} notYet={notYet} />
         <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">

@@ -26,8 +26,8 @@ export const VIEW_ONLY = "Your role can see this but not change it. Ask an owner
 export function Group({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
     <section className="border-b border-line last:border-b-0">
-      <div className="px-4 pb-1 pt-4"><h3 className="text-lg">{title}</h3>{intro && <p className="text-sm text-muted">{intro}</p>}</div>
-      <div className="px-4 pb-4">{children}</div>
+      <div className="pb-1 pt-4"><h3 className="text-lg">{title}</h3>{intro && <p className="text-sm text-muted">{intro}</p>}</div>
+      <div className="pb-4">{children}</div>
     </section>
   );
 }

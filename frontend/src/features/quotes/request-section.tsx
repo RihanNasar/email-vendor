@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCheck, MailQuestion, Plus } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction } from "@/api/hooks";
+import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { QUOTE_KIND } from "@/lib/labels";
 import { Button, Menu, MenuItem, Panel, Select, TrustBox, trustOf } from "@/ui";
@@ -12,7 +13,8 @@ import { type Quote, usePatchQuote, useQuoteAction } from "./hooks";
 import { cleanItems, emptyItem, ItemsEditor } from "./items-editor";
 import { fieldWord, listWords, uncheckedFields } from "./next-step";
 
-export function RequestSection({ quote, editable }: { quote: Quote; editable: boolean }) {
+/** `aside` is the short form that stands beside the offers once the request itself is settled. */
+export function RequestSection({ quote, editable, aside }: { quote: Quote; editable: boolean; aside?: boolean }) {
   const [added, setAdded] = useState<CargoName | null>(null);
   const [draft, setDraft] = useState<S["OutboxOut"] | null>(null);
   const patch = usePatchQuote(quote.id);
@@ -28,11 +30,11 @@ export function RequestSection({ quote, editable }: { quote: Quote; editable: bo
   const contact = (field: "contact_name" | "contact_email") => (text: string) => patch.mutateAsync({ [field]: text.trim() || null });
 
   return (
-    <Panel title="Request" actions={
+    <Panel title="Request" className={aside ? "!border-t-0 !bg-transparent" : undefined} actions={
       <>
         {editable && unchecked.length > 0 && <Button size="sm" icon={<CheckCheck className="size-4" />} loading={confirm.isPending && !confirm.variables?.length} onClick={() => confirm.mutate([])}>Confirm all {unchecked.length}</Button>}
         {editable
-          ? <Select aria-label="Kind of request" value={quote.kind} onChange={(e) => patch.mutate({ kind: e.target.value as Quote["kind"] })} className="w-28 [&>select]:h-7 [&>select]:text-sm">
+          ? <Select aria-label="Kind of request" value={quote.kind} onChange={(e) => patch.mutate({ kind: e.target.value as Quote["kind"] })} className="w-28 [&>select]:h-8 [&>select]:text-sm">
               {Object.entries(QUOTE_KIND).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
           : <span className="text-sm text-muted">{QUOTE_KIND[quote.kind]}</span>}
@@ -48,7 +50,7 @@ export function RequestSection({ quote, editable }: { quote: Quote; editable: bo
         </div>
       )}
       {quote.kind === "supply" && <Items quote={quote} editable={editable} onConfirm={() => confirm.mutate(["items"])} />}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 md:grid-cols-4">
+      <div className={cn("grid grid-cols-2 gap-x-5 gap-y-3", !aside && "@xl:grid-cols-3 @4xl:grid-cols-4")}>
         {shown.map((name) => {
           const long = fieldType(name) === "long";
           return (
@@ -68,7 +70,7 @@ export function RequestSection({ quote, editable }: { quote: Quote; editable: bo
           </Menu>
         </div>
       )}
-      <div className="mt-3 grid grid-cols-1 gap-3 border-t border-line pt-3 sm:grid-cols-2">
+      <div className={cn("mt-3 grid gap-x-5 gap-y-3 border-t border-line pt-3", !aside && "sm:grid-cols-2")}>
         <FieldCell key={`name:${quote.contact_name}`} label="Contact" text={quote.contact_name ?? ""} raw={quote.contact_name ?? ""} meta={quote.field_meta.contact_name} disabled={!editable} missing={missing.has("contact_name")} onSave={contact("contact_name")} onConfirm={() => confirm.mutateAsync(["contact_name"])} />
         <FieldCell key={`email:${quote.contact_email}`} label="Contact email" type="email" text={quote.contact_email ?? ""} raw={quote.contact_email ?? ""} meta={quote.field_meta.contact_email} disabled={!editable} missing={missing.has("contact_email")} onSave={contact("contact_email")} onConfirm={() => confirm.mutateAsync(["contact_email"])} />
       </div>

@@ -12,7 +12,7 @@ function Place({ city, country, before }: { city?: string | null; country?: stri
   const name = city || country;
   return (
     <span className="min-w-0">
-      <span className="block font-head text-2xl font-semibold leading-tight">{before}{name}</span>
+      <span className="block font-head text-2xl leading-tight">{before}{name}</span>
       {city && country && !city.toLowerCase().includes(country.toLowerCase()) && <span className="block text-sm text-muted">{country}</span>}
     </span>
   );

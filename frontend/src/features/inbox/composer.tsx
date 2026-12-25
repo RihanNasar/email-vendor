@@ -102,7 +102,7 @@ export const Composer = forwardRef<ComposerHandle, { thread: Thread }>(function 
           </div>
           {showCc && <><Recipients label="Cc" value={unsent.cc} onChange={(cc) => setUnsent({ cc })} className="border-t border-line" /><Recipients label="Bcc" value={unsent.bcc} onChange={(bcc) => setUnsent({ bcc })} className="border-t border-line" /></>}
           {others.length > 0 && (
-            <button type="button" onClick={() => { setUnsent({ cc: [...unsent.cc, ...others] }); setShowCc(true); }} title={others.join(", ")} className="mb-1.5 flex items-center gap-1.5 rounded-sm text-sm font-medium text-action hover:underline">
+            <button type="button" onClick={() => { setUnsent({ cc: [...unsent.cc, ...others] }); setShowCc(true); }} title={others.join(", ")} className="mb-1.5 flex items-center gap-1.5 rounded-sm text-sm link">
               <Users className="size-4" aria-hidden />Reply to everyone, {plural(others.length, "more person", "more people")}
             </button>
           )}

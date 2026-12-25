@@ -21,7 +21,7 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} aria-expanded={false}
-        className={cn("flex h-11 w-full items-center gap-3 rounded border border-line px-4 text-left hover:border-edge/70", out ? "bg-sunken" : "bg-panel")}>
+        className={cn("flex h-11 w-full items-center gap-3 rounded-md px-4 text-left", out ? "bg-hull/45 hover:bg-hull/70" : "bg-ink/[0.04] hover:bg-ink/[0.07]")}>
         <span className="max-w-[38%] shrink-0 truncate text-sm font-medium">{name}</span>
         <span className="min-w-0 flex-1 truncate text-sm text-muted">{message.body_text.replace(/\s+/g, " ").slice(0, 200)}</span>
         {attached.length > 0 && <Paperclip className="size-3.5 shrink-0 text-muted" aria-label="Has attachments" />}
@@ -30,11 +30,11 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
     );
 
   return (
-    <article className={cn("rounded border border-line", out ? "bg-sunken" : "bg-panel")} aria-label={`${out ? "Sent by" : "From"} ${name}, ${fmtDateTime(message.sent_at)}`}>
-      <header className="relative flex items-start gap-3 px-4 pt-3">
+    <article className={cn(out ? "rounded-md bg-hull/45" : "border-b border-line last:border-b-0")} aria-label={`${out ? "Sent by" : "From"} ${name}, ${fmtDateTime(message.sent_at)}`}>
+      <header className={cn("relative flex items-start gap-3 pt-3", out && "px-4")}>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-semibold">{name}</span>
+            <span className="text-md font-semibold">{name}</span>
             {/* Always the real address: the display name is whatever the sender typed. */}
             {message.from_name && <span className="min-w-0 break-all text-sm text-muted">{message.from_email}</span>}
           </p>
@@ -46,7 +46,7 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
           <Tooltip content={`${fmtDateTime(message.sent_at)}. Click to fold.`}><time dateTime={message.sent_at}>{fmtAgo(message.sent_at)}</time></Tooltip>
         </button>
       </header>
-      <div className="px-4 pb-4 pt-3">
+      <div className={cn("pb-5 pt-3", out && "px-4")}>
         {message.body_html
           ? <HtmlBody html={message.body_html} files={message.files} title={`Message from ${name}`} evidence={evidence} />
           : <TextBody text={message.body_text} evidence={evidence} />}

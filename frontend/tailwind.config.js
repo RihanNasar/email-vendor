@@ -1,8 +1,9 @@
+import containerQueries from "@tailwindcss/container-queries";
 import animate from "tailwindcss-animate";
 
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
-/** Colours are named for their job. `flag` (placard yellow) means one thing only: a person has to act. */
+/** Colours are named for their job and come from nautical charts. `flag` (land buff) means one thing only: a person has to act. */
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
@@ -22,28 +23,31 @@ export default {
         flag: { DEFAULT: token("flag"), ink: token("flag-ink"), soft: token("flag-soft"), text: token("flag-text") },
         over: { DEFAULT: token("over"), soft: token("over-soft") },
         clear: { DEFAULT: token("clear"), soft: token("clear-soft") },
+        sea: { DEFAULT: token("sea"), shoal: token("sea-shoal"), text: token("sea-text") },
+        land: { DEFAULT: token("land"), coast: token("land-coast") },
         transit: { DEFAULT: token("transit"), soft: token("transit-soft") },
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans Variable"', "system-ui", "sans-serif"],
-        head: ['"Barlow Condensed"', '"IBM Plex Sans Variable"', "sans-serif"],
-        ref: ['"B612 Mono"', "ui-monospace", "monospace"],
+        sans: ['"Archivo Variable"', "system-ui", "sans-serif"],
+        /* The same face, set wide: see .font-head in index.css. */
+        head: ['"Archivo Variable"', "system-ui", "sans-serif"],
+        ref: ['"Archivo Variable"', "system-ui", "sans-serif"],
       },
       fontSize: {
         xs: ["12px", "16px"],
-        sm: ["13px", "18px"],
-        base: ["14px", "20px"],
-        md: ["15px", "22px"],
+        sm: ["13px", "19px"],
+        base: ["14px", "21px"],
+        md: ["15px", "23px"],
         lg: ["17px", "24px"],
         xl: ["20px", "26px"],
-        "2xl": ["26px", "30px"],
-        "3xl": ["34px", "38px"],
-        "4xl": ["44px", "46px"],
+        "2xl": ["26px", "31px"],
+        "3xl": ["36px", "40px"],
+        "4xl": ["50px", "52px"],
       },
-      borderRadius: { none: "0", sm: "2px", DEFAULT: "3px", md: "4px", lg: "6px", full: "9999px" },
-      boxShadow: { pop: "0 8px 28px -6px rgb(var(--shadow) / 0.28), 0 1px 3px rgb(var(--shadow) / 0.12)" },
+      borderRadius: { none: "0", sm: "5px", DEFAULT: "8px", md: "12px", lg: "16px", full: "9999px" },
+      boxShadow: { pop: "0 18px 50px -12px rgb(var(--shadow) / 0.35), 0 2px 6px rgb(var(--shadow) / 0.10)" },
       transitionDuration: { DEFAULT: "120ms" },
     },
   },
-  plugins: [animate],
+  plugins: [animate, containerQueries],
 };

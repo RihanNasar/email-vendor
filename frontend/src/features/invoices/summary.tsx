@@ -12,7 +12,7 @@ export function Summary({ data }: { data?: Overcharges }) {
   return (
     <div className="max-w-2xl p-6 lg:p-8">
       <p className="text-muted">Billed over the agreed rates</p>
-      <p className="num font-head text-4xl font-semibold text-over">{fmtMoney(Math.round(data.total), data.currency)}</p>
+      <p className="num font-head text-4xl text-over">{fmtMoney(Math.round(data.total), data.currency)}</p>
       <p className="mt-1 text-muted">
         Found on {plural(data.count, "invoice")}.{data.unknown > 0 && ` ${plural(data.unknown, "more invoice")} could not be added up, because there is no exchange rate for the currency.`}
       </p>

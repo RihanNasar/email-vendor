@@ -62,9 +62,9 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
             </div>
           </section>
         )}
-        <div className="space-y-3 p-3 md:p-4">
+        <div className="mx-auto max-w-[860px] space-y-3 p-4 md:px-6 md:py-5">
           {thread.summary && (
-            <p className="flex gap-2.5 rounded-sm border border-dashed border-edge/70 px-3 py-2 text-sm">
+            <p className="flex gap-2.5 rounded-md bg-sunken px-4 py-3">
               <Bot className="mt-px size-4 shrink-0 text-action" aria-hidden />
               <span className="min-w-0"><span className="sr-only">AI summary: </span>{thread.summary}
                 {thread.ai_reason && <Tooltip content={thread.ai_reason}><button type="button" className="ml-1.5 text-muted underline decoration-dotted underline-offset-2">why sorted this way</button></Tooltip>}
@@ -74,7 +74,7 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
           {entries.map((entry, i) => {
             if (hidden(entry, i))
               return i === fold!.from ? (
-                <button key="fold" type="button" onClick={() => setAll(true)} className="flex h-9 w-full items-center justify-center gap-2 border-y border-dashed border-edge/60 text-sm font-medium text-muted hover:text-ink">
+                <button key="fold" type="button" onClick={() => setAll(true)} className="flex h-9 w-full items-center justify-center gap-2 rounded bg-ink/[0.05] text-sm font-medium text-muted hover:text-ink">
                   <ChevronsUpDown className="size-4" aria-hidden />{plural(fold!.to - fold!.from, "earlier message")}
                 </button>
               ) : null;

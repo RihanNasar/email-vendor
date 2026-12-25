@@ -23,7 +23,7 @@ export function OffersSection({ quote, editable, chosen, onChoose }: { quote: Qu
         </Empty>
       ) : (
         <>
-          <div className="space-y-1 border-b border-line px-4 py-2.5 text-sm text-muted">
+          <div className="space-y-1 pb-3 pt-3 text-muted">
             {best?.tag_reason && <p><strong className="font-semibold text-ink">{best.partner.company} looks best.</strong> {best.tag_reason}{unchecked > 0 && ` Not counting ${plural(unchecked, "offer")} nobody has checked yet.`}</p>}
             <p><LaneSummary lane={quote.lane} base={quote.base_currency} /></p>
           </div>

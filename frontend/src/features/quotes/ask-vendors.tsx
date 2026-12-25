@@ -47,27 +47,27 @@ export function AskVendors({ quote, onDone, onCancel }: { quote: Quote; onDone: 
   if (suggestions.isPending) return <SkeletonRows rows={4} />;
   if (suggestions.isError) return <ErrorState error={suggestions.error} retry={() => void suggestions.refetch()} />;
   if (!suggestions.data.length && !search)
-    return <Empty title="No vendors to ask yet" className="py-8" action={<Link to="/vendors" className="font-medium text-action underline underline-offset-2">Add your vendors</Link>}>Add the carriers, truckers and brokers you work with, and the best fits for each request show up here.</Empty>;
+    return <Empty title="No vendors to ask yet" className="py-8" action={<Link to="/vendors" className="font-medium link">Add your vendors</Link>}>Add the carriers, truckers and brokers you work with, and the best fits for each request show up here.</Empty>;
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3">
+      <div className="flex flex-wrap items-center gap-2 pb-2 pt-3">
         <SearchBox value={q} onChange={setQ} placeholder="Find any vendor" className="w-full sm:w-64" />
         {!search && best.length > 1 && picked.size === 0 && <Button size="sm" variant="ghost" onClick={() => setPicked(new Map(best.map((s) => [s.partner.id, s.partner.company])))}>Pick the best {best.length}</Button>}
       </div>
-      {shown.length === 0 ? <p className="px-4 pb-4 pt-2 text-sm text-muted">{search ? (found.isFetching ? "Searching" : `No vendor matches "${search}"`) : "Every vendor has been asked."}</p> : (
+      {shown.length === 0 ? <p className="pb-4 pt-2 text-sm text-muted">{search ? (found.isFetching ? "Searching" : `No vendor matches "${search}"`) : "Every vendor has been asked."}</p> : (
         <ul className="divide-y divide-line border-t border-line">
           {shown.map((s) => {
             const stopped = Boolean(s.blocked_reason) || s.already_asked;
             const on = picked.has(s.partner.id);
             return (
-              <li key={s.partner.id} className={cn("relative flex min-h-[52px] items-center gap-3 px-4 py-2", on && "bg-action-soft", !stopped && "hover:bg-sunken", on && "hover:bg-action-soft")}>
+              <li key={s.partner.id} className={cn("relative flex min-h-[52px] items-center gap-3 py-2", on && "bg-action-soft", !stopped && "hover:bg-sunken", on && "hover:bg-action-soft")}>
                 {s.blocked_reason ? <Ban className="size-[18px] shrink-0 text-over" aria-label="Cannot be asked" /> : <Checkbox checked={on || s.already_asked} disabled={stopped} onCheckedChange={() => toggle(s)} aria-label={`Ask ${s.partner.company}`} className="after:absolute after:inset-0" />}
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate font-medium", stopped && "text-muted")}>{s.partner.company} <span className="font-normal text-muted">{PARTNER_KIND[s.partner.kind]}</span></span>
                   <span className={cn("block text-sm", s.blocked_reason ? "text-over" : "text-muted")}>{s.blocked_reason ?? (s.already_asked ? "Already asked" : s.reasons.join(". ") || "No history yet")}</span>
                 </span>
-                {s.blocked_reason && <Link to={`/vendors/${s.partner.id}`} className="relative shrink-0 text-sm text-action underline underline-offset-2">Update</Link>}
+                {s.blocked_reason && <Link to={`/vendors/${s.partner.id}`} className="relative shrink-0 text-sm link">Update</Link>}
               </li>
             );
           })}
@@ -75,7 +75,7 @@ export function AskVendors({ quote, onDone, onCancel }: { quote: Quote; onDone: 
       )}
       {!search && rows.length > SHOWN && <button type="button" onClick={() => setAll(!all)} className="h-10 w-full border-t border-line text-sm font-medium text-action hover:bg-sunken">{all ? "Show fewer" : `Show ${rows.length - SHOWN} more`}</button>}
 
-      <div className="grid gap-x-4 gap-y-3 border-t border-line p-4 sm:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid gap-x-4 gap-y-3 border-t border-line py-4 sm:grid-cols-[220px_minmax(0,1fr)]">
         <Field label="Answer by" error={past ? "This is in the past" : undefined}><Input type="datetime-local" value={by} onChange={(e) => setBy(e.target.value)} /></Field>
         <Field label="Note to vendors" optional hint="We take out the customer's name before vendors see it."><Textarea rows={2} value={note} placeholder="Anything they should know, e.g. direct service preferred" onChange={(e) => setNote(e.target.value)} /></Field>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">

@@ -41,19 +41,19 @@ export function QuotePortal() {
       {q.status === "expired" && <StatusNote icon={<Clock />} title={`This price ended on ${fmtDate(q.valid_until)}`} action={mail && <a href={`${mail}&body=${encodeURIComponent(`Could you send us an updated price for ${q.ref}?`)}`} className={buttonClass("primary")}>Ask for a new price</a>}>Rates move, so it can no longer be accepted here.</StatusNote>}
 
       <div className={cn("grid items-start gap-4 lg:gap-6 print:block", open && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
-        <article className="min-w-0 rounded border border-line bg-panel p-4 md:p-7 print:border-0 print:p-0"><QuoteDocument quote={q} /></article>
+        <article className="sheet min-w-0 py-4 md:py-6 print:border-0 print:p-0"><QuoteDocument quote={q} /></article>
         {open && (
           // One panel: beside the quote on a wide screen, under the thumb on a phone.
-          <aside aria-label="Your answer" className="sticky bottom-0 -mx-4 border-t border-line bg-panel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:rounded md:border md:p-5 lg:bottom-auto lg:top-6 print:hidden">
+          <aside aria-label="Your answer" className="sticky bottom-0 -mx-4 border-t border-line bg-panel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:rounded-md md:border-0 md:bg-sunken md:p-5 lg:bottom-auto lg:top-6 print:hidden">
             <div className="flex items-baseline justify-between gap-3 lg:block">
-              <p className="num font-head text-2xl font-semibold leading-tight lg:text-3xl">{total}</p>
+              <p className="num font-head text-2xl leading-tight lg:text-3xl">{total}</p>
               {left != null && <p className={cn("text-sm", left <= 2 ? "font-medium text-flag-text" : "text-muted")}>{left === 0 ? "Last day to accept" : `Valid for ${plural(left, "more day")}`}</p>}
             </div>
             <div className="mt-3 flex gap-2 lg:mt-4 lg:flex-col">
               <Button variant="primary" size="lg" className="flex-1 lg:w-full lg:flex-none" onClick={() => setAsking("accept")}>Accept quote</Button>
               <Button size="lg" variant="ghost" className="lg:w-full" onClick={() => setAsking("decline")}>Decline</Button>
             </div>
-            {mail && <p className="mt-3 hidden text-sm text-muted lg:block">Questions first? <a href={mail} className="text-action underline underline-offset-2">Write to us</a>{q.company.phone && ` or call ${q.company.phone}`}.</p>}
+            {mail && <p className="mt-3 hidden text-sm text-muted lg:block">Questions first? <a href={mail} className="link">Write to us</a>{q.company.phone && ` or call ${q.company.phone}`}.</p>}
           </aside>
         )}
       </div>

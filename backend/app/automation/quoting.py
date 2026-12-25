@@ -90,7 +90,7 @@ def rate_buyer(db: Session) -> None:
             record(db, "quote", quote.id, "vendors_picked", f"Could not ask vendors: {exc.detail}", BUYER)
             continue
         names = ", ".join(r.partner.company for r in asked)
-        record(db, "quote", quote.id, "vendors_picked", f"Picked {names}. The emails wait in Approvals.", BUYER)
+        record(db, "quote", quote.id, "vendors_picked", f"Picked {names}. The emails wait on Today.", BUYER)
 
 
 def _best(db: Session, quote: Quote) -> Optional[tuple[Offer, str]]:

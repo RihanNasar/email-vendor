@@ -7,14 +7,15 @@ import { isClosed, type Offer, type Quote, useQuote } from "./hooks";
 import type { Section } from "./next-step";
 import { OffersSection } from "./offers-section";
 import { OutcomeSection } from "./outcome-section";
+import { QuoteHeader, QuoteSteps } from "./quote-header";
 import { PriceSection } from "./price-section";
 import { RequestSection } from "./request-section";
 import { QuoteSide } from "./side";
-import { SummaryBar } from "./summary-bar";
 import { VendorsSection } from "./vendors-section";
 
-export function QuotePage() {
-  const id = Number(useParams().id);
+export function QuotePage({ id: given }: { id?: number }) {
+  const param = Number(useParams().id);
+  const id = given ?? param;
   const quote = useQuote(id);
   if (quote.isPending) return <Loading />;
   if (quote.isError) {
@@ -25,7 +26,7 @@ export function QuotePage() {
   return <Workspace key={id} quote={quote.data} />;
 }
 
-/** Everything about one request, top to bottom in the order the work happens. */
+/** The question of the moment comes first: what do they want, which offer, what price, what did they say. The rest stands beside it. */
 function Workspace({ quote }: { quote: Quote }) {
   const canEdit = useCan("quotes");
   const editable = canEdit && !isClosed(quote);
@@ -52,30 +53,38 @@ function Workspace({ quote }: { quote: Quote }) {
     requestAnimationFrame(() => go("price"));
   };
   const part = (name: Section, children: ReactNode) => (
-    <div ref={(el) => { refs.current[name] = el; }} tabIndex={-1} className="scroll-mt-[128px] rounded focus-visible:ring-offset-ground md:scroll-mt-[176px]">{children}</div>
+    <div ref={(el) => { refs.current[name] = el; }} tabIndex={-1} className="scroll-mt-[84px] rounded focus-visible:ring-offset-ground @3xl:scroll-mt-[132px] @6xl:scroll-mt-[84px]">{children}</div>
   );
 
+  const using = building ? chosen : quote.selected_offer_id;
+  const priced = quote.sell_total != null;
+  const settled = priced || quote.offers.length > 0 || isClosed(quote);
+  const request = part("request", <RequestSection quote={quote} editable={editable} aside={settled} />);
+  const vendors = part("vendors", <VendorsSection quote={quote} editable={editable} />);
+  const offers = part("offers", <OffersSection quote={quote} editable={editable} chosen={using} onChoose={choose} />);
+  const price = part("price", <PriceSection quote={quote} editable={editable} chosen={using} building={building} setBuilding={(on) => { setChosen(quote.selected_offer_id); setBuilding(on); }} />);
+  const outcome = part("outcome", <OutcomeSection quote={quote} editable={editable} />);
   return (
-    <>
-      <SummaryBar quote={quote} editable={editable} go={go} />
-      <PageBody className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-4">
-          {part("request", <RequestSection quote={quote} editable={editable} />)}
-          {part("vendors", <VendorsSection quote={quote} editable={editable} />)}
-          {part("offers", <OffersSection quote={quote} editable={editable} chosen={building ? chosen : quote.selected_offer_id} onChoose={choose} />)}
-          {part("price", <PriceSection quote={quote} editable={editable} chosen={building ? chosen : quote.selected_offer_id} building={building} setBuilding={(on) => { setChosen(quote.selected_offer_id); setBuilding(on); }} />)}
-          {part("outcome", <OutcomeSection quote={quote} editable={editable} />)}
+    <div className="@container">
+      <QuoteHeader quote={quote} />
+      <QuoteSteps quote={quote} editable={editable} go={go} />
+      <PageBody className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,1fr)_330px] @7xl:grid-cols-[minmax(0,1fr)_380px] @7xl:gap-10">
+        <div className="min-w-0 space-y-10 @container">
+          {isClosed(quote) ? <>{outcome}{price}{offers}{vendors}</>
+            : priced ? <>{price}{outcome}{offers}{vendors}</>
+            : settled ? <>{offers}{price}{vendors}{outcome}</>
+            : <>{request}{vendors}{offers}{price}{outcome}</>}
         </div>
-        <QuoteSide quote={quote} editable={editable} />
+        <QuoteSide quote={quote} editable={editable} request={settled && request} />
       </PageBody>
-    </>
+    </div>
   );
 }
 
 function Loading() {
   return (
     <div role="status" aria-label="Loading">
-      <div className="space-y-3 border-b border-line bg-panel px-4 py-5 md:px-6"><Skeleton className="h-7 w-72" /><Skeleton className="h-4 w-52" /><Skeleton className="h-8 w-full" /></div>
+      <div className="h-[250px] space-y-3 bg-hull px-4 py-12 md:px-8"><Skeleton className="h-9 w-80 max-w-full" /><Skeleton className="h-4 w-52" /></div>
       <PageBody className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4"><Skeleton className="h-56" /><Skeleton className="h-40" /><Skeleton className="h-72" /></div>
         <Skeleton className="h-72" />

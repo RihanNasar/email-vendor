@@ -82,7 +82,7 @@ const Contact = ({ email, phone }: { email?: string | null; phone?: string | nul
   <div className="mb-3 space-y-1 text-sm">
     {email && <p className="flex items-center gap-2"><Mail className="size-3.5 shrink-0 text-muted" aria-hidden /><span className="min-w-0 truncate">{email}</span></p>}
     {/* The number on file, not one from the mail: the one to call when something looks wrong. */}
-    {phone && <p className="flex items-center gap-2"><Phone className="size-3.5 shrink-0 text-muted" aria-hidden /><a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="num text-action hover:underline">{phone}</a></p>}
+    {phone && <p className="flex items-center gap-2"><Phone className="size-3.5 shrink-0 text-muted" aria-hidden /><a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="num link">{phone}</a></p>}
   </div>
 );
 
@@ -92,7 +92,7 @@ function CustomerSection({ id }: { id: number }) {
   if (isError) return <Section title="Customer"><p className="text-sm text-muted">The customer did not load.</p></Section>;
   if (!c) return <Section title="Customer"><SectionSkeleton /></Section>;
   return (
-    <Section title={c.name} aside={<Link to={`/customers/${c.id}`} className="shrink-0 text-sm font-medium text-action hover:underline">Customer</Link>}>
+    <Section title={c.name} aside={<Link to={`/customers/${c.id}`} className="shrink-0 text-sm link">Customer</Link>}>
       <Contact email={c.email} phone={c.phone} />
       <Facts rows={[["Quotes won", `${c.won} of ${c.quotes}`], ["Active shipments", c.active_shipments || ""], ["Business so far", c.revenue_base > 0 ? fmtMoney(Math.round(c.revenue_base), currency) : ""]]} />
       {c.notes && <p className="mt-2.5 whitespace-pre-wrap border-l-2 border-line pl-2.5 text-sm text-muted">{c.notes}</p>}
@@ -113,7 +113,7 @@ function VendorSection({ id }: { id: number }) {
   if (!p) return <Section title="Vendor"><SectionSkeleton /></Section>;
   const card = p.scorecard;
   return (
-    <Section title={p.company} aside={<Link to={`/vendors/${p.id}`} className="shrink-0 text-sm font-medium text-action hover:underline">{PARTNER_KIND[p.kind]}</Link>}>
+    <Section title={p.company} aside={<Link to={`/vendors/${p.id}`} className="shrink-0 text-sm link">{PARTNER_KIND[p.kind]}</Link>}>
       <Contact email={p.email} phone={p.phone} />
       <Facts rows={[
         ["Score", card.score != null && `${card.score} of 100`],

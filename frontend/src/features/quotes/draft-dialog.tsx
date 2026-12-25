@@ -5,7 +5,7 @@ import { Button, Dialog, Field, Input, Textarea } from "@/ui";
 
 const splitEmails = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
 
-/** A drafted mail to read, change and send. Closing keeps it waiting in Approvals. */
+/** A drafted mail to read, change and send. Closing keeps it waiting on Today. */
 export function DraftDialog({ draft, onClose, title = "Ask the customer" }: { draft: S["OutboxOut"]; onClose: () => void; title?: string }) {
   const [to, setTo] = useState(draft.to_emails.join(", "));
   const [subject, setSubject] = useState(draft.subject);
@@ -20,12 +20,12 @@ export function DraftDialog({ draft, onClose, title = "Ask the customer" }: { dr
     run: async () => { await saveDraft(); return call(client.POST("/api/v1/outbox/{item_id}/approve", { params: { path } })); },
     refresh, onDone: (item) => { sendToast(item); onClose(); },
   });
-  const keep = useAction<void, S["OutboxOut"]>({ run: saveDraft, refresh, success: "Kept as a draft in Approvals", onDone: onClose });
+  const keep = useAction<void, S["OutboxOut"]>({ run: saveDraft, refresh, success: "Kept as a draft. It waits on Today.", onDone: onClose });
   const discard = useAction<void, S["OutboxOut"]>({ run: () => call(client.POST("/api/v1/outbox/{item_id}/dismiss", { params: { path } })), refresh, success: "Draft discarded", onDone: onClose });
   const busy = send.isPending || keep.isPending || discard.isPending;
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) { if (changed) keep.mutate(); else onClose(); } }} size="lg" title={title} description="Nothing is sent until you press send. Close this and it waits in Approvals."
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) { if (changed) keep.mutate(); else onClose(); } }} size="lg" title={title} description="Nothing is sent until you press send. Close this and it waits on Today."
       footer={
         <>
           <Button variant="ghost" className="mr-auto" loading={discard.isPending} disabled={busy} onClick={() => discard.mutate()}>Discard</Button>

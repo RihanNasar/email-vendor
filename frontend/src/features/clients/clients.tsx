@@ -23,7 +23,7 @@ export function Clients() {
       <PageHeader title="Clients" meta={<span>{list.data ? `${plural(active, "active company", "active companies")}. ` : ""}Each one has its own data, team, mailbox and agents.</span>}
         actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add client</Button>} />
       <PageBody>
-        <div className="rounded border border-line bg-panel">
+        <div className="sheet">
           {list.isPending ? <SkeletonRows rows={4} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !list.data.length ? <Empty icon={<Building2 />} title="No clients yet" />
@@ -48,7 +48,7 @@ function ClientRow({ item: c, here }: { item: Client; here: boolean }) {
   const over = c.ai_budget_usd != null && c.ai_cost_month_usd >= c.ai_budget_usd;
   const mailbox = c.mailbox_error ? { tone: "over" as const, text: "Mailbox problem" } : c.mailbox_synced_at ? null : { tone: "neutral" as const, text: "No mailbox yet" };
   return (
-    <li className="px-4 py-4 md:px-5">
+    <li className="py-4 ">
       <div className="flex items-start gap-3">
         <div className={cn("min-w-0 flex-1", !c.active && "opacity-70")}>
           <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl leading-6">{c.name}</h2>{!c.active && <Tag tone="over">Paused</Tag>}{here && <Tag>You are here</Tag>}{c.active && mailbox && <Tag tone={mailbox.tone}>{mailbox.text}</Tag>}</div>

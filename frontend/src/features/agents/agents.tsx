@@ -30,7 +30,7 @@ export function Agents() {
       <PageBody className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           <p className="mb-4 flex items-start gap-2.5 text-ink"><Hand className="mt-0.5 size-4 shrink-0 text-flag-text" aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
-          <div className="rounded border border-line bg-panel">
+          <div className="sheet">
             {agents.isPending ? <SkeletonRows rows={8} /> : agents.isError ? <ErrorState error={agents.error} retry={() => void agents.refetch()} /> : (
               <ul className="divide-y divide-line">
                 {agents.data.map((a) => (
@@ -47,7 +47,7 @@ export function Agents() {
       <Confirm open={promoting != null} onOpenChange={(open) => { if (!open) setPromoting(null); }} danger={false} title={`Let ${promoting?.name ?? "it"} send on its own?`} action="Let it send"
         onConfirm={() => { if (promoting) update.mutate({ agent: promoting, patch: { mode: "auto" } }); setPromoting(null); }}>
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Its emails leave without waiting for you. You can still stop each one for a few seconds in Approvals, under Sending.</li>
+          <li>Its emails leave without waiting for you. You can still stop each one for a few seconds in Outgoing mail, under Sending.</li>
           <li>It still asks first when the address is new or the conversation has a fraud warning.</li>
           <li>You can change this back at any time.</li>
         </ul>

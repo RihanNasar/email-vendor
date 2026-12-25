@@ -73,7 +73,7 @@ function Clock({ shipment, clock, from, actions, canEdit }: { shipment: Shipment
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <p className={cn("num font-head text-3xl font-semibold", over ? "text-over" : stopped ? "text-clear" : left <= 3 && "text-flag-text")}>{headline}</p>
+          <p className={cn("num font-head text-3xl", over ? "text-over" : stopped ? "text-clear" : left <= 3 && "text-flag-text")}>{headline}</p>
           <p className="text-sm text-muted">
             {stopped ? `Moved on ${fmtDate(end)}. The last free day was ${fmtDate(last)}.` : `Last free day ${over ? "was" : "is"} ${fmtDate(last)}. Free time started on ${fmtDate(from)}.`}
           </p>
@@ -81,7 +81,7 @@ function Clock({ shipment, clock, from, actions, canEdit }: { shipment: Shipment
         {over && (
           <div className="sm:text-right">
             {exposure != null
-              ? <p className="num font-head text-3xl font-semibold text-over">{fmtMoney(exposure, currency)}</p>
+              ? <p className="num font-head text-3xl text-over">{fmtMoney(exposure, currency)}</p>
               : <p className="font-medium text-over">Cost not known</p>}
             <p className="num text-sm text-muted">
               {rate ? (stopped ? `at ${fmtMoney(rate, currency)} a day` : `so far, and ${fmtMoney(rate, currency)} more every day`) : "Add the daily rate to see what this costs"}
@@ -139,7 +139,7 @@ function MovedButton({ actions, from, urgent }: { actions: ShipmentActions; from
   const today = todayIso();
   const [day, setDay] = useState(today);
   return (
-    <Popover open={open} onOpenChange={setOpen} className="p-4" trigger={<Button variant={urgent ? "flag" : "secondary"} icon={<PackageCheck className="size-4" />}>Box moved</Button>}>
+    <Popover open={open} onOpenChange={setOpen} className="py-4" trigger={<Button variant={urgent ? "primary" : "secondary"} icon={<PackageCheck className="size-4" />}>Box moved</Button>}>
       <div className="space-y-3">
         <Field label="Left the terminal on" hint="This stops the clock."><Input type="date" min={from} max={today} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
         <Button variant="primary" className="w-full" disabled={!day} loading={actions.patch.isPending} onClick={() => actions.patch.mutate({ free_time_stopped_on: day }, { onSuccess: () => setOpen(false) })}>Stop the clock</Button>
@@ -151,7 +151,7 @@ function MovedButton({ actions, from, urgent }: { actions: ShipmentActions; from
 function EditTerms({ shipment, actions }: { shipment: Shipment; actions: ShipmentActions }) {
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen} align="end" className="p-4" trigger={<Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />}>{shipment.free_days == null ? "Set free days" : "Change terms"}</Button>}>
+    <Popover open={open} onOpenChange={setOpen} align="end" className="py-4" trigger={<Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />}>{shipment.free_days == null ? "Set free days" : "Change terms"}</Button>}>
       <TermsForm shipment={shipment} actions={actions} onDone={() => setOpen(false)} />
     </Popover>
   );

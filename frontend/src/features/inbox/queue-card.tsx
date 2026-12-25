@@ -19,7 +19,7 @@ function OnItsWay({ item }: { item: Item }) {
   const { undo } = useOutboxActions();
   const left = useCountdown(item.status === "scheduled" ? item.send_at : null);
   return (
-    <section aria-label="Mail on its way" className="rounded border border-line bg-sunken">
+    <section aria-label="Mail on its way" className="overflow-hidden rounded-md bg-sunken">
       <div className="flex min-h-11 items-center gap-3 border-b border-line px-4 py-1.5">
         <Send className="size-4 shrink-0 text-transit" aria-hidden />
         <p className="num min-w-0 flex-1 text-sm">
@@ -40,7 +40,7 @@ function Draft({ item }: { item: Item }) {
   const failed = item.status === "failed";
   const mine = item.author === "user";
   return (
-    <section aria-label={mine ? "Unsent draft" : `Draft by ${author(item.author)}`} className={cn("rounded border border-dashed bg-panel", failed ? "border-over" : "border-edge")}>
+    <section aria-label={mine ? "Unsent draft" : `Draft by ${author(item.author)}`} className={cn("rounded-md border-2 bg-panel", failed ? "border-over" : "border-ink")}>
       <header className="flex flex-wrap items-start gap-x-3 gap-y-1 px-4 pt-3">
         {failed ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-over" aria-hidden /> : mine ? <PenLine className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /> : <Bot className="mt-0.5 size-4 shrink-0 text-action" aria-hidden />}
         <div className="min-w-0 flex-1 text-sm">
@@ -60,7 +60,7 @@ function Draft({ item }: { item: Item }) {
             {item.files.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{item.files.map((f) => <FileChip key={f.id} file={f} />)}</div>}
             {canEdit && (
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button variant="flag" loading={approve.isPending} disabled={busy} icon={<Send className="size-4" />} onClick={() => approve.mutate(item)}>{failed ? "Try again" : mine ? "Send" : "Approve and send"}</Button>
+                <Button variant="primary" loading={approve.isPending} disabled={busy} icon={<Send className="size-4" />} onClick={() => approve.mutate(item)}>{failed ? "Try again" : mine ? "Send" : "Approve and send"}</Button>
                 <Button disabled={busy} icon={<PenLine className="size-4" />} onClick={() => setEditing(true)}>Edit</Button>
                 <Button variant="ghost" disabled={busy} icon={<X className="size-4" />} onClick={() => dismiss.mutate(item)}>Dismiss</Button>
               </div>

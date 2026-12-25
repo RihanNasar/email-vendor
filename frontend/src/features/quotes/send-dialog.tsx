@@ -46,12 +46,12 @@ export function SendQuoteDialog({ quote, onClose }: { quote: Quote; onClose: () 
         <section aria-label="What the customer sees" className="self-start">
           <h3 className="mb-1.5 font-sans text-sm font-medium">On their page</h3>
           <div className="border-t-4 border-hull bg-sunken p-4">
-            <p className="font-head text-lg font-semibold leading-tight">{company?.company_name}</p>
+            <p className="font-head text-lg leading-tight">{company?.company_name}</p>
             <p className="mt-2 text-sm text-muted">Quote {quote.ref}{quote.valid_until ? `, valid until ${fmtDate(quote.valid_until)}` : ""}</p>
             {(quote.origin || quote.destination) && <p className="mt-1 flex font-medium"><Route from={quote.origin} to={quote.destination} mode={quote.mode} /></p>}
             <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
               {quote.sell_lines.map((l, i) => <div key={i} className="flex justify-between gap-3"><dt className="min-w-0 break-words">{l.label}</dt><dd className="num shrink-0">{fmtMoney(l.amount, quote.sell_currency)}</dd></div>)}
-              <div className="flex items-baseline justify-between gap-3 border-t border-edge pt-2"><dt className="font-medium">Total</dt><dd className="num font-head text-xl font-semibold">{fmtMoney(quote.sell_total, quote.sell_currency)}</dd></div>
+              <div className="flex items-baseline justify-between gap-3 border-t border-edge pt-2"><dt className="font-medium">Total</dt><dd className="num font-head text-xl">{fmtMoney(quote.sell_total, quote.sell_currency)}</dd></div>
             </dl>
             {quote.terms && <p className="mt-3 line-clamp-6 whitespace-pre-wrap text-sm text-muted">{quote.terms}</p>}
           </div>

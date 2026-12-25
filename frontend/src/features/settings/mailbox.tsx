@@ -16,7 +16,7 @@ const PRESET = {
   gmail: { imap_server: "imap.gmail.com", imap_port: "993", smtp_server: "smtp.gmail.com", smtp_port: "587" },
   outlook: { imap_server: "outlook.office365.com", imap_port: "993", smtp_server: "smtp.office365.com", smtp_port: "587" },
 };
-const link = "text-action underline underline-offset-2 hover:no-underline";
+const link = "link hover:no-underline";
 const HELP: Record<Provider, ReactNode> = {
   gmail: (
     <ol className="list-decimal space-y-1 pl-5">
@@ -128,9 +128,9 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
               <Row label="Sending server (SMTP)" error={show("smtp_server")}><Input autoCapitalize="none" spellCheck={false} placeholder="smtp.company.com" {...bind("smtp_server")} /></Row>
               <Row label="Sending port" error={show("smtp_port")}><Input inputMode="numeric" className="num w-24" {...bind("smtp_port")} /></Row>
             </Group>
-          ) : <p className="last:border-b-0 border-b border-line px-4 py-3 text-sm text-muted">Receives from {form.imap_server} on port {form.imap_port}, sends through {form.smtp_server} on port {form.smtp_port}.</p>}
+          ) : <p className="last:border-b-0 border-b border-line py-3 text-sm text-muted">Receives from {form.imap_server} on port {form.imap_port}, sends through {form.smtp_server} on port {form.smtp_port}.</p>}
           {owner && (
-            <div className="px-4 py-4">
+            <div className="py-4">
               {failed && <p role="alert" className="mb-3 flex gap-2.5 rounded bg-over-soft px-3 py-2.5 text-over"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />{failed}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" variant="primary" loading={test.isPending || save.isPending}>{test.isPending ? "Testing the connection" : dirty || !saved.connected ? "Test and save" : "Test the connection"}</Button>

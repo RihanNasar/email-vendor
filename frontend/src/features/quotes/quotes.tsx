@@ -104,10 +104,10 @@ export function Quotes() {
       </PageHeader>
 
       <PageBody>
-        {quotes.isPending ? <div className="rounded border border-line bg-panel"><SkeletonRows rows={8} /></div>
+        {quotes.isPending ? <div className="sheet"><SkeletonRows rows={8} /></div>
           : quotes.isError ? <ErrorState error={quotes.error} retry={() => void quotes.refetch()} />
           : shown.length === 0 ? (
-            <div className="rounded border border-line bg-panel">
+            <div className="sheet">
               {filtered && (quotes.data.items.length > 0 || q || customerId)
                 ? <Empty icon={<FileText />} title="No quotes match" action={<Button onClick={clear}>Clear the filters</Button>}>Try another word, or look at all stages.</Empty>
                 : <Empty icon={<FileText />} title={quotes.data.total ? "Nothing active right now" : "No quotes yet"}

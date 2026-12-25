@@ -50,7 +50,7 @@ export function CompareTable({ invoice }: { invoice: S["InvoiceOut"] }) {
 
 function Table({ head, cols, children }: { head: string[]; cols: string; children: ReactNode }) {
   return (
-    <div role="table" aria-label="Charges" className={cn("grid overflow-hidden rounded border border-line bg-panel", cols)}>
+    <div role="table" aria-label="Charges" className={cn("grid sheet overflow-hidden", cols)}>
       <div role="row" className={ROW + " border-b border-line bg-sunken text-xs font-medium text-muted"}>
         {head.map((h, i) => <span key={h} role="columnheader" className={cn(i > 0 && "text-right", i === 3 && "max-sm:hidden")}>{h}</span>)}
       </div>
@@ -59,7 +59,7 @@ function Table({ head, cols, children }: { head: string[]; cols: string; childre
   );
 }
 
-const ROW = "col-span-full grid grid-cols-subgrid items-baseline gap-x-3 px-3 py-2";
+const ROW = "col-span-full grid grid-cols-subgrid items-baseline gap-x-3 py-2";
 const Row = ({ children, className, total }: { children: ReactNode; className?: string; total?: boolean }) => (
   <div role="row" className={cn(ROW, "border-b border-line last:border-b-0", total && "bg-sunken font-semibold", className)}>{children}</div>
 );

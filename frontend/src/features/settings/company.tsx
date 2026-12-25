@@ -41,7 +41,7 @@ function numberError(key: NumberKey, text: string): string | undefined {
 export function CompanySettings() {
   const query = useQuery({ queryKey: ["settings", "company"], queryFn: () => call(client.GET("/api/v1/settings/company")), refetchOnWindowFocus: false });
   return (
-    <Section title="Company" intro="Used in the emails you send, the prices you quote and what the desk counts as late.">
+    <Section title="Company" intro="Used in the emails you send, the prices you quote and what counts as late.">
       {query.isPending ? <Panel flush><SkeletonRows rows={7} /></Panel> : query.isError ? <Panel><ErrorState error={query.error} retry={() => void query.refetch()} /></Panel> : <CompanyForm saved={query.data as Company} />}
     </Section>
   );

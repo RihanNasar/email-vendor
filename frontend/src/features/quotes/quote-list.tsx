@@ -15,7 +15,7 @@ export const customerOf = (row: Pick<Row, "customer" | "contact_name" | "contact
 export function StepText({ step, className }: { step: NextStep; className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-sm", step.kind === "act" ? "font-medium" : "text-muted", className)}>
-      {step.kind === "act" && <span className="size-2 shrink-0 rounded-[1px] bg-flag ring-1 ring-inset ring-ink/20" role="img" aria-label="Needs us" />}
+      {step.kind === "act" && <span className="size-2.5 shrink-0 rounded-full bg-flag ring-1 ring-inset ring-ink/25" role="img" aria-label="Needs us" />}
       <span className="truncate">{step.text}</span>
     </span>
   );
@@ -53,7 +53,7 @@ const isActive = (row: Row) => row.stage !== "won" && row.stage !== "lost";
 export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
   const navigate = useNavigate();
   return (
-    <div className="rounded border border-line bg-panel">
+    <div className="sheet">
       <table className="data-table hidden table-fixed md:table">
         <colgroup>
           <col className="w-[18%]" /><col className="w-[21%]" /><col className="w-[24%]" /><col className="w-[14%]" /><col className="w-[11%]" /><col className="w-[12%]" />
@@ -63,10 +63,10 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) navigate(`/quotes/${row.id}`); }} className={cn("[&>td]:!h-[60px]", !isActive(row) && "text-muted")}>
+            <tr key={row.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) navigate(`/quotes/${row.id}`); }} className={cn("[&>td]:!h-[68px]", !isActive(row) && "text-muted")}>
               <td>
-                <Link to={`/quotes/${row.id}`} className="block truncate text-base font-medium text-ink hover:text-action">{customerOf(row)}</Link>
-                <span className="flex items-center gap-1.5 text-muted"><Ref className="text-xs">{row.ref}</Ref>{row.kind !== "freight" && <span>{QUOTE_KIND[row.kind]}</span>}</span>
+                <Link to={`/quotes/${row.id}`} className="block truncate text-base font-semibold text-ink hover:underline">{customerOf(row)}</Link>
+                <span className="flex items-center gap-1.5 text-muted"><Ref className="text-sm font-medium">{row.ref}</Ref>{row.kind !== "freight" && <span>{QUOTE_KIND[row.kind]}</span>}</span>
               </td>
               <td>
                 <span className="flex"><RowRoute row={row} /></span>
@@ -74,7 +74,7 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
               </td>
               <td>
                 {isActive(row) && <StepText step={nextStep(row)} className="mb-1" />}
-                <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-[18px]">{QUOTE_STAGE[row.stage].label}</Tag>
+                <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-5">{QUOTE_STAGE[row.stage].label}</Tag>
               </td>
               <td>
                 <span className="num block truncate">{answered(row)}</span>
@@ -97,7 +97,7 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
       <ul className="divide-y divide-line md:hidden">
         {rows.map((row) => (
           <li key={row.id}>
-            <Link to={`/quotes/${row.id}`} className="block px-4 py-3 active:bg-sunken">
+            <Link to={`/quotes/${row.id}`} className="block py-3.5 active:bg-sunken">
               <span className="flex items-center justify-between gap-3">
                 <span className="truncate text-md font-medium">{customerOf(row)}</span>
                 {isActive(row) && <Deadline at={row.due_at} />}
@@ -105,7 +105,7 @@ export function QuoteList({ rows, base }: { rows: Row[]; base: string }) {
               <span className="mt-0.5 flex text-sm"><RowRoute row={row} /></span>
               {isActive(row) && <StepText step={nextStep(row)} className="mt-1.5" />}
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                <Ref className="text-xs">{row.ref}</Ref>
+                <Ref className="text-sm font-medium">{row.ref}</Ref>
                 <Tag tone={QUOTE_STAGE[row.stage].tone} className="h-5">{QUOTE_STAGE[row.stage].label}</Tag>
                 {row.sell_total != null ? <span className="num text-ink">{fmtMoney(row.sell_total, row.sell_currency)}</span> : <BestOffer row={row} base={base} />}
                 <MarginText sell={row.sell_total} cost={row.cost_total} />

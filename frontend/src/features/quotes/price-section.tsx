@@ -87,7 +87,7 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
         <div>
           <dl className="divide-y divide-line">
             {quote.sell_lines.map((l, i) => <div key={i} className="flex justify-between gap-4 py-2"><dt className="min-w-0 break-words">{l.label}</dt><dd className="num shrink-0">{fmtMoney(l.amount, quote.sell_currency)}</dd></div>)}
-            <div className="flex items-baseline justify-between gap-4 border-t !border-edge pt-2.5"><dt className="font-medium">Total</dt><dd className="num font-head text-2xl font-semibold">{fmtMoney(quote.sell_total, quote.sell_currency)}</dd></div>
+            <div className="flex items-baseline justify-between gap-4 border-t !border-edge pt-2.5"><dt className="font-medium">Total</dt><dd className="num font-head text-2xl">{fmtMoney(quote.sell_total, quote.sell_currency)}</dd></div>
           </dl>
           <p className="mt-3 text-sm text-muted">
             {selected ? `Built on ${selected.partner.company}. ` : ""}
@@ -99,7 +99,7 @@ export function PriceSection({ quote, editable, chosen, building, setBuilding }:
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
         {editable && (quote.sent_at ? <Button icon={<Send className="size-4" />} onClick={() => setSending(quote)}>Send again</Button>
-          : <Button variant="primary" icon={<Send className="size-4" />} onClick={() => setSending(quote)}>Send to customer</Button>)}
+          : <Button variant={quote.drafts.some((d) => d.kind === "quote") ? "secondary" : "primary"} icon={<Send className="size-4" />} onClick={() => setSending(quote)}>Send to customer</Button>)}
         {quote.sent_at ? (
           <>
             <CopyButton text={quote.customer_url}>Copy customer link</CopyButton>

@@ -29,7 +29,7 @@ export function OfferStack({ quote, editable, chosen, onChoose, onOpen }: Offers
                 <p className={cn("text-sm", o.needs_review ? "text-flag-text" : "text-muted")}>{sourceText(o)}</p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="num font-head text-2xl font-semibold leading-tight">{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</p>
+                <p className="num font-head text-2xl leading-tight">{fmtMoney(o.total_base ?? o.total, o.total_base == null ? o.currency : base)}</p>
                 <BaseTotal offer={o} base={base} />
               </div>
             </div>

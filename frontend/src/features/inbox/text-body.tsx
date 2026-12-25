@@ -5,7 +5,7 @@ import type { Evidence } from "./html-body";
 
 function Linked({ text }: { text: string }) {
   return linkify(text).map((piece, i) =>
-    piece.href ? <a key={i} href={piece.href} target="_blank" rel="noopener noreferrer" className="text-action underline underline-offset-2">{piece.text}</a> : piece.text);
+    piece.href ? <a key={i} href={piece.href} target="_blank" rel="noopener noreferrer" className="link">{piece.text}</a> : piece.text);
 }
 
 function Marked({ text, evidence }: { text: string; evidence: Evidence | null }): ReactNode {

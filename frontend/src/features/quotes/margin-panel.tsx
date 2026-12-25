@@ -11,7 +11,7 @@ export function MarginPanel({ sell, cost, currency, unknown }: { sell: number | 
   return (
     <div role="status" className={cn("rounded-sm p-3", { ok: "bg-sunken", thin: "bg-flag-soft", loss: "bg-over-soft" }[m.level])}>
       <p className="flex items-baseline justify-between gap-3 text-sm text-muted">Vendor cost<span className="num text-ink">{fmtMoney(cost, currency)}</span></p>
-      <p className="mt-1 flex items-baseline justify-between gap-3 text-sm text-muted">{m.amount < 0 ? "You lose" : "You keep"}<span className={cn("num font-head text-2xl font-semibold leading-none", m.level === "loss" ? "text-over" : "text-ink")}>{fmtMoney(Math.abs(m.amount), currency)}</span></p>
+      <p className="mt-1 flex items-baseline justify-between gap-3 text-sm text-muted">{m.amount < 0 ? "You lose" : "You keep"}<span className={cn("num font-head text-2xl leading-none", m.level === "loss" ? "text-over" : "text-ink")}>{fmtMoney(Math.abs(m.amount), currency)}</span></p>
       <p className="mt-2 grid grid-cols-2 gap-2 border-t border-ink/10 pt-2 text-sm text-muted">
         <span>Margin <span className="num block text-md font-medium text-ink">{fmtRate(m.marginPct) || "None"}</span><span className="text-xs">of your price</span></span>
         <span>Markup <span className="num block text-md font-medium text-ink">{fmtRate(m.markupPct) || "None"}</span><span className="text-xs">on top of cost</span></span>

@@ -50,8 +50,8 @@ export function Customers() {
           </Select>
         </div>
       </PageHeader>
-      <PageBody className="p-0 md:p-6">
-        <div className={cn("overflow-hidden border-line bg-panel md:rounded md:border", list.isPlaceholderData && "opacity-60 transition-opacity")}>
+      <PageBody>
+        <div className={cn("sheet overflow-hidden", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (q
@@ -74,7 +74,7 @@ function CustomerRows({ rows, sort, onSort }: { rows: Row[]; sort: Sort; onSort:
       <table className="data-table hidden md:table">
         <thead>
           <tr>
-            <SortHeader id="name" {...head} className="!pl-4">Customer</SortHeader>
+            <SortHeader id="name" {...head} className="">Customer</SortHeader>
             <SortHeader id="quotes" descFirst right {...head}>Quotes</SortHeader>
             <SortHeader id="won" descFirst right {...head}>Won</SortHeader>
             <SortHeader id="rate" descFirst right {...head}>Win rate</SortHeader>
@@ -86,7 +86,7 @@ function CustomerRows({ rows, sort, onSort }: { rows: Row[]; sort: Sort; onSort:
         <tbody>
           {rows.map((c) => (
             <tr key={c.id} data-link onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) navigate(`/customers/${c.id}`); }}>
-              <td className="!h-[54px] max-w-[320px] !pl-4 leading-tight">
+              <td className="!h-[54px] max-w-[320px] leading-tight">
                 <Link to={`/customers/${c.id}`} className="block truncate text-base font-medium hover:underline">{c.name}</Link>
                 <span className="block truncate text-muted">{[c.contact_name, c.email].filter(Boolean).join(", ") || "No contact yet"}</span>
               </td>
@@ -103,7 +103,7 @@ function CustomerRows({ rows, sort, onSort }: { rows: Row[]; sort: Sort; onSort:
       <ul className="divide-y divide-line md:hidden">
         {rows.map((c) => (
           <li key={c.id}>
-            <Link to={`/customers/${c.id}`} className="flex items-start gap-3 px-4 py-3 active:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0">
+            <Link to={`/customers/${c.id}`} className="flex items-start gap-3 py-3.5 active:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-md font-medium">{c.name}</span>
                 <span className="block truncate text-sm text-muted">{c.quotes ? `${c.won} won of ${plural(c.quotes, "quote")}` : "No quotes yet"}{c.active_shipments > 0 && `, ${plural(c.active_shipments, "active shipment")}`}</span>

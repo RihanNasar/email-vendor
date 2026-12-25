@@ -40,9 +40,9 @@ export function VendorsSection({ quote, editable }: { quote: Quote; editable: bo
             const offer = quote.offers.find((o) => o.partner.id === r.partner.id);
             const waiting = WAITING.includes(r.status);
             return (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5">
+              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-3">
                 <div className="min-w-0 flex-1">
-                  <Link to={`/vendors/${r.partner.id}`} className="block truncate font-medium hover:text-action hover:underline">{r.partner.company}</Link>
+                  <Link to={`/vendors/${r.partner.id}`} className="block truncate font-medium hover:link">{r.partner.company}</Link>
                   <p className="truncate text-sm text-muted">{PARTNER_KIND[r.partner.kind]}{r.partner.contact_name ? `, ${r.partner.contact_name}` : ""}</p>
                 </div>
                 <div className="order-last min-w-0 basis-full sm:order-none sm:basis-60">
@@ -65,7 +65,7 @@ export function VendorsSection({ quote, editable }: { quote: Quote; editable: bo
       )}
       {picking
         ? <div className={requests.length ? "border-t border-line" : undefined}><AskVendors quote={quote} onDone={() => setAsking(false)} onCancel={requests.length ? () => setAsking(false) : undefined} /></div>
-        : !requests.length && <p className="flex items-center gap-2 p-4 text-sm text-muted"><Send className="size-4" aria-hidden />No vendors were asked for this one.</p>}
+        : !requests.length && <p className="flex items-center gap-2 py-4 text-sm text-muted"><Send className="size-4" aria-hidden />No vendors were asked for this one.</p>}
       {requests.length > 1 && picking && <p className="sr-only">{plural(requests.length, "vendor")} asked already</p>}
     </Panel>
   );

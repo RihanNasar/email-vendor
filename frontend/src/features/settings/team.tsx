@@ -51,7 +51,7 @@ function Member({ user: u, owner: manage }: { user: User; owner: boolean }) {
   });
   const self = me?.id === u.id;
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <span className={cn("flex min-w-0 flex-1 basis-52 items-center gap-3", !u.active && "opacity-60")}>
         <Avatar name={u.name} size={32} />
         <span className="min-w-0">

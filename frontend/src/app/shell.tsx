@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  BarChart3, Bot, Building2, CheckSquare, FileText, Inbox, LayoutList, LogOut, Menu as MenuIcon, Monitor, Moon, Receipt, Search,
-  Settings, Ship, Sun, Truck, Users, type LucideIcon,
+  BarChart3, Bot, Building2, CheckSquare, ChevronDown, FileText, Inbox, LogOut, Menu as MenuIcon, Monitor, Moon, Receipt, Search,
+  Settings, Ship, Sun, Sunrise, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { call, client, session } from "@/api/client";
@@ -11,58 +11,68 @@ import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { setTheme, useTheme } from "@/lib/theme";
 import { Avatar, Drawer, Kbd, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
+import { countJobs } from "@/features/desk/queue";
 import { CommandPalette } from "./command-palette";
 import { ShortcutSheet } from "./shortcut-sheet";
 
-interface Item { to: string; label: string; icon: LucideIcon; badge?: "approvals" | "inbox"; key?: string }
+interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
 
+/** The work, in the order it happens: hear, price, move, pay. */
 const MAIN: Item[] = [
-  { to: "/", label: "Desk", icon: LayoutList, key: "1" },
+  { to: "/", label: "Today", icon: Sunrise, badge: "today", key: "1" },
   { to: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", key: "2" },
-  { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: "approvals", key: "3" },
-  { to: "/quotes", label: "Quotes", icon: FileText, key: "4" },
-  { to: "/shipments", label: "Shipments", icon: Ship, key: "5" },
-  { to: "/invoices", label: "Invoices", icon: Receipt, key: "6" },
+  { to: "/quotes", label: "Quotes", icon: FileText, key: "3" },
+  { to: "/shipments", label: "Shipments", icon: Ship, key: "4" },
+  { to: "/invoices", label: "Invoices", icon: Receipt, key: "5" },
 ];
 const RECORDS: Item[] = [
-  { to: "/vendors", label: "Vendors", icon: Truck, key: "7" },
-  { to: "/customers", label: "Customers", icon: Building2, key: "8" },
+  { to: "/vendors", label: "Vendors", icon: Truck, key: "6" },
+  { to: "/customers", label: "Customers", icon: Building2, key: "7" },
+  { to: "/reports", label: "Reports", icon: BarChart3, key: "8" },
 ];
-const FOOT: Item[] = [
-  { to: "/agents", label: "Agents", icon: Bot },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
-  { to: "/settings", label: "Settings", icon: Settings },
-];
-
+const APPROVALS: Item = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare };
+const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
+const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
 
+/** Our mark is the magenta flare that stands for a light on a nautical chart. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 font-head text-[22px] font-semibold leading-none", className)}>
-      Fortune<span className="grid h-7 place-items-center rounded-[2px] border-2 border-flag px-1 text-flag">Pro</span>
+    <span className={cn("inline-flex items-center gap-2 font-head text-[21px] leading-none", className)}>
+      <svg viewBox="0 0 24 24" className="size-[1.15em] shrink-0" aria-hidden>
+        <path d="M8.2 15.8C11 8.2 16.5 3 21.6 2.4C21 7.5 15.8 13 8.2 15.8Z" className="fill-action" />
+        <circle cx="5.6" cy="18.4" r="3.1" fill="none" stroke="currentColor" strokeWidth="2.4" />
+      </svg>
+      FortunePro
     </span>
   );
 }
 
 function useBadges() {
-  const me = useMe().data;
   const counts = useQuery({ queryKey: [...keys.threads, "counts"], queryFn: () => call(client.GET("/api/v1/threads/counts")), refetchInterval: 30_000 }).data;
-  return { approvals: me?.pending_approvals ?? 0, inbox: counts?.needs_reply ?? 0 };
+  const desk = useQuery({ queryKey: keys.desk, queryFn: () => call(client.GET("/api/v1/desk")), refetchInterval: 60_000 }).data;
+  return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0 };
 }
 
-function NavItem({ item, count, compact, onClick }: { item: Item; count?: number; compact?: boolean; onClick?: () => void }) {
+const ring = "focus-visible:ring-hull-ink focus-visible:ring-offset-hull";
+
+function TopLink({ item, count, className }: { item: Item; count?: number; className?: string }) {
   return (
-    <NavLink to={item.to} end={item.to === "/"} onClick={onClick} title={compact ? item.label : undefined}
-      className={({ isActive }) => cn(
-        "group relative flex h-9 items-center gap-3 rounded px-2.5 text-base font-medium transition-colors focus-visible:ring-hull-ink focus-visible:ring-offset-hull",
-        isActive ? "bg-hull-deep text-hull-ink" : "text-hull-muted hover:bg-hull-deep/60 hover:text-hull-ink", compact && "lg:justify-center xl:justify-start")}>
-      <item.icon className="size-[18px] shrink-0" aria-hidden />
-      <span className={cn("flex-1", compact && "lg:sr-only xl:not-sr-only")}>{item.label}</span>
-      {!!count && (
-        <span className={cn("num grid h-5 min-w-5 place-items-center rounded-sm px-1 text-xs font-semibold", item.badge === "approvals" ? "bg-flag text-flag-ink" : "bg-hull-ink/15 text-hull-ink", compact && "lg:absolute lg:right-0.5 lg:top-0.5 lg:h-4 lg:min-w-4 lg:text-[10px] xl:static xl:h-5 xl:min-w-5 xl:text-xs")}>
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
+    <NavLink to={item.to} end={item.to === "/"} className={({ isActive }) => cn("flex h-10 items-center gap-2 rounded px-3 text-md font-semibold transition-colors", ring, isActive ? "bg-hull-ink text-hull" : "text-hull-ink/80 hover:bg-hull-deep hover:text-hull-ink", className)}>
+      {({ isActive }) => <>{item.label}{!!count && <Count n={count} today={item.badge === "today"} active={isActive} />}</>}
+    </NavLink>
+  );
+}
+
+/** Yellow means people are waiting for you. The inbox number is only information. */
+const Count = ({ n, today, active, className }: { n: number; today?: boolean; active?: boolean; className?: string }) => (
+  <span className={cn("num grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold", today ? "bg-flag text-flag-ink" : active ? "bg-hull/25 text-hull" : "bg-hull-ink/10 text-hull-ink", className)}>{n > 99 ? "99+" : n}</span>
+);
+
+function DrawerLink({ item, onClick }: { item: Item; onClick: () => void }) {
+  return (
+    <NavLink to={item.to} onClick={onClick} className={({ isActive }) => cn("flex h-12 items-center gap-3.5 rounded px-3 text-md font-medium", isActive ? "bg-hull text-hull-ink" : "hover:bg-sunken")}>
+      <item.icon className="size-5 text-muted" aria-hidden />{item.label}
     </NavLink>
   );
 }
@@ -72,26 +82,36 @@ export function signOut() {
   window.dispatchEvent(new Event("fp-signed-out"));
 }
 
-function AccountMenu({ compact }: { compact?: boolean }) {
+function AccountMenu({ wide }: { wide?: boolean }) {
   const me = useMe().data;
   const theme = useTheme();
   const navigate = useNavigate();
   const change = useAction({ run: (workspace_id: number) => call(client.POST("/api/v1/auth/switch", { body: { workspace_id } })), onDone: (r) => session.enter(r.token) });
   if (!me) return null;
+  const admin = me.platform_admin && !me.support;
   return (
-    <Menu align="start" trigger={
-      <button type="button" className="flex h-11 w-full items-center gap-2.5 rounded px-1.5 text-left hover:bg-hull-deep/60 focus-visible:ring-hull-ink focus-visible:ring-offset-hull">
-        <Avatar name={me.user.name} size={28} className="bg-hull-ink text-hull" />
-        <span className={cn("min-w-0 flex-1", compact && "lg:sr-only xl:not-sr-only")}>
-          <span className="block truncate text-sm font-medium">{me.user.name}</span>
-          <span className="block truncate text-xs text-hull-muted">{me.workspace.name}</span>
+    <Menu align={wide ? "start" : "end"} trigger={
+      <button type="button" aria-label={`${me.user.name}, ${me.workspace.name}. Account`} className={cn("flex h-10 items-center gap-2 rounded pl-1.5 pr-2 text-left", wide ? "h-12 w-full hover:bg-sunken" : cn("hover:bg-hull-deep", ring))}>
+        <Avatar name={me.user.name} size={28} className={wide ? undefined : "bg-hull-ink text-hull"} />
+        <span className={cn("min-w-0", wide ? "flex-1" : "hidden max-w-36 min-[1440px]:block")}>
+          <span className="block truncate text-sm font-semibold leading-tight">{me.user.name}</span>
+          <span className={cn("block truncate text-xs", wide ? "text-muted" : "text-hull-muted")}>{me.workspace.name}</span>
         </span>
+        <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden />
       </button>
     }>
       {!me.support && me.workspaces.length > 1 && (
         <>
           <MenuLabel>Work for</MenuLabel>
           {me.workspaces.map((w) => <MenuItem key={w.id} icon={<Building2 />} checked={w.id === me.workspace.id} onSelect={() => { if (w.id !== me.workspace.id) change.mutate(w.id); }}>{w.name}</MenuItem>)}
+          <MenuSeparator />
+        </>
+      )}
+      {!wide && (
+        <>
+          <MenuItem icon={<CheckSquare />} onSelect={() => navigate("/approvals")}>Outgoing mail</MenuItem>
+          <MenuItem icon={<Settings />} onSelect={() => navigate("/settings")}>Settings</MenuItem>
+          {admin && <MenuItem icon={<Users />} onSelect={() => navigate("/clients")}>Clients</MenuItem>}
           <MenuSeparator />
         </>
       )}
@@ -102,6 +122,20 @@ function AccountMenu({ compact }: { compact?: boolean }) {
       <MenuSeparator />
       <MenuItem icon={<Settings />} onSelect={() => navigate("/settings/account")}>My account</MenuItem>
       <MenuItem icon={<LogOut />} onSelect={signOut}>Sign out</MenuItem>
+    </Menu>
+  );
+}
+
+/** Records that do not fit beside the daily work on a smaller laptop. */
+function MoreMenu() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const here = RECORDS.find((r) => pathname.startsWith(r.to));
+  return (
+    <Menu align="start" trigger={
+      <button type="button" className={cn("flex h-10 items-center gap-1 rounded px-3 text-md font-semibold xl:hidden", ring, here ? "bg-hull-ink text-hull" : "text-hull-ink/80 hover:bg-hull-deep")}>{here?.label ?? "More"}<ChevronDown className="size-4" aria-hidden /></button>
+    }>
+      {RECORDS.map((r) => <MenuItem key={r.to} icon={<r.icon />} onSelect={() => navigate(r.to)}>{r.label}</MenuItem>)}
     </Menu>
   );
 }
@@ -131,63 +165,57 @@ export function Shell({ children }: { children: ReactNode }) {
     if (me?.user.must_change_password && location.pathname !== "/settings/account") navigate("/settings/account", { replace: true });
   }, [me, location.pathname, navigate]);
 
-  // An open conversation on a phone needs the whole screen.
-  const immersive = /^\/inbox\/\d+/.test(location.pathname);
-  const foot = me?.platform_admin && !me.support ? [CLIENTS, ...FOOT] : FOOT;
-  const tabs = [MAIN[0], MAIN[1], MAIN[2], MAIN[3]];
+  // Something opened on a phone needs the whole screen.
+  const immersive = /^\/inbox\/\d+/.test(location.pathname) || (location.pathname === "/" && new URLSearchParams(location.search).has("do"));
+  const admin = me?.platform_admin && !me.support;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
-      <aside className="corrugated hidden w-[60px] shrink-0 flex-col p-2.5 lg:flex xl:w-[216px]">
-        <NavLink to="/" className="mb-4 mt-1 flex h-9 items-center px-1.5 focus-visible:ring-hull-ink focus-visible:ring-offset-hull" aria-label="FortunePro, go to desk">
-          <Logo className="hidden xl:inline-flex" />
-          <span className="grid size-7 place-items-center rounded-[2px] border-2 border-flag font-head text-lg font-semibold text-flag xl:hidden">F</span>
+      {me?.support && (
+        <div role="status" className="flex min-h-10 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-flag px-4 py-1.5 text-sm font-medium text-flag-ink">
+          <span>You are looking into {me.workspace.name}. View only, and they can see that you did.</span>
+          <button type="button" className="rounded-sm underline underline-offset-2 hover:no-underline" onClick={() => session.leave()}>Leave</button>
+        </div>
+      )}
+      {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
+        <NavLink to="/settings/mailbox" className="flex min-h-9 items-center justify-center gap-2 bg-hull-ink px-4 py-1.5 text-center text-sm text-ground hover:underline">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-flag" /><span>No mailbox is connected, so mail is not coming in or going out. <span className="font-semibold underline underline-offset-2">Connect one</span></span>
         </NavLink>
-        <button type="button" onClick={() => setPalette(true)} className="mb-3 flex h-9 items-center gap-3 rounded border border-hull-ink/20 bg-hull-deep/50 px-2.5 text-hull-muted hover:text-hull-ink focus-visible:ring-hull-ink focus-visible:ring-offset-hull lg:justify-center xl:justify-start" aria-label="Search or ask">
-          <Search className="size-4 shrink-0" aria-hidden />
-          <span className="hidden flex-1 text-left xl:block">Search or ask</span>
-          <Kbd className="hidden xl:inline-flex">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K</Kbd>
-        </button>
-        <nav aria-label="Main" className="scroll-thin flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="space-y-0.5">{MAIN.map((i) => <NavItem key={i.to} item={i} compact count={i.badge && badges[i.badge]} />)}</div>
-          <div className="mt-4 space-y-0.5 border-t border-hull-ink/15 pt-4">{RECORDS.map((i) => <NavItem key={i.to} item={i} compact />)}</div>
-          <div className="mt-auto space-y-0.5 pt-4">{foot.map((i) => <NavItem key={i.to} item={i} compact />)}</div>
+      )}
+      <header className="hidden h-[68px] shrink-0 items-center gap-1 border-b border-hull-deep bg-hull px-5 text-hull-ink lg:flex xl:px-8">
+        <NavLink to="/" className={cn("mr-3 rounded xl:mr-6", ring)} aria-label="FortunePro, go to today"><Logo /></NavLink>
+        <nav aria-label="Main" className="flex items-center gap-0.5">
+          {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
+          {RECORDS.map((i) => <TopLink key={i.to} item={i} className="hidden xl:flex" />)}
+          <MoreMenu />
         </nav>
-        <div className="mt-2 border-t border-hull-ink/15 pt-2"><AccountMenu compact /></div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {me?.support && (
-          <div role="status" className="flex min-h-10 flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-flag px-4 py-1.5 text-sm font-medium text-flag-ink">
-            <span>You are looking into {me.workspace.name}. View only, and they can see that you did.</span>
-            <button type="button" className="rounded-sm underline underline-offset-2 hover:no-underline" onClick={() => session.leave()}>Leave</button>
-          </div>
-        )}
-        {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-          <NavLink to="/settings/mailbox" className="flex min-h-9 items-center justify-center gap-2 bg-flag px-4 py-1.5 text-center text-sm font-medium text-flag-ink hover:brightness-95">
-            No mailbox is connected, so mail is not coming in or going out. Connect one
-          </NavLink>
-        )}
-        <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
-        {!immersive && (
-          <nav aria-label="Main" className="corrugated grid grid-cols-5 pb-[env(safe-area-inset-bottom)] lg:hidden">
-            {tabs.map((i) => (
-              <NavLink key={i.to} to={i.to} end={i.to === "/"} className={({ isActive }) => cn("relative flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium", isActive ? "bg-hull-deep text-hull-ink" : "text-hull-muted")}>
-                <i.icon className="size-5" aria-hidden />{i.label}
-                {!!(i.badge && badges[i.badge]) && <span className={cn("num absolute left-1/2 top-1 ml-1.5 grid h-4 min-w-4 place-items-center rounded-sm px-1 text-[10px] font-semibold", i.badge === "approvals" ? "bg-flag text-flag-ink" : "bg-hull-ink text-hull")}>{badges[i.badge!] > 99 ? "99+" : badges[i.badge!]}</span>}
-              </NavLink>
-            ))}
-            <button type="button" onClick={() => setMore(true)} className="flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-hull-muted"><MenuIcon className="size-5" aria-hidden />More</button>
-          </nav>
-        )}
-      </div>
+        <span className="flex-1" />
+        <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask" className={cn("flex h-10 items-center gap-2 rounded px-2.5 text-hull-ink/80 hover:bg-hull-deep hover:text-hull-ink min-[1440px]:bg-hull-deep/60", ring)}>
+          <Search className="size-[18px]" aria-hidden /><span className="hidden whitespace-nowrap min-[1440px]:inline">Search or ask</span><Kbd className="hidden whitespace-nowrap border-hull-ink/25 min-[1440px]:inline-flex">{mac ? "⌘" : "Ctrl"} K</Kbd>
+        </button>
+        <TopLink item={AGENTS} className="font-medium" />
+        <AccountMenu />
+      </header>
+      <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
+      {!immersive && (
+        <nav aria-label="Main" className="grid shrink-0 grid-cols-5 border-t border-hull-deep bg-hull pb-[env(safe-area-inset-bottom)] text-hull-ink lg:hidden">
+          {MAIN.slice(0, 4).map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"} className="group relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold focus-visible:ring-inset focus-visible:ring-hull-ink focus-visible:ring-offset-0">
+              <span className="grid h-7 w-12 place-items-center rounded-full group-aria-[current=page]:bg-hull-ink group-aria-[current=page]:text-hull"><i.icon className="size-5" aria-hidden /></span>{i.label}
+              {!!(i.badge && badges[i.badge]) && <Count n={badges[i.badge]} today={i.badge === "today"} className={cn("absolute left-1/2 top-1 ml-2 h-[18px] min-w-[18px] px-1 text-[11px]", i.badge === "inbox" && "bg-hull-ink text-hull ring-2 ring-hull")} />}
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => setMore(true)} className="flex h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-semibold"><span className="grid h-7 place-items-center"><MenuIcon className="size-5" aria-hidden /></span>More</button>
+        </nav>
+      )}
 
       <Drawer open={more} onOpenChange={setMore} title="More">
-        <div className="corrugated -m-5 flex min-h-full flex-col gap-1 p-4 [&_a]:h-12 [&_a]:text-md">
-          <button type="button" onClick={() => { setMore(false); setPalette(true); }} className="mb-2 flex h-12 items-center gap-3 rounded border border-hull-ink/20 px-3 text-hull-ink"><Search className="size-5" aria-hidden />Search or ask</button>
-          {[MAIN[4], MAIN[5], ...RECORDS, ...foot].map((i) => <NavItem key={i.to} item={i} onClick={() => setMore(false)} />)}
-          <div className="mt-auto pt-6"><AccountMenu /></div>
+        <div className="-mx-2 flex min-h-full flex-col gap-0.5">
+          <button type="button" onClick={() => { setMore(false); setPalette(true); }} className="mb-3 flex h-12 items-center gap-3.5 rounded bg-sunken px-3 text-md font-medium"><Search className="size-5 text-muted" aria-hidden />Search or ask</button>
+          {[MAIN[4], ...RECORDS, APPROVALS, AGENTS, SETTINGS, ...(admin ? [CLIENTS] : [])].map((i) => <DrawerLink key={i.to} item={i} onClick={() => setMore(false)} />)}
+          <div className="mt-auto pt-6"><AccountMenu wide /></div>
         </div>
       </Drawer>
       <CommandPalette open={palette} onOpenChange={setPalette} />

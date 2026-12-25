@@ -34,11 +34,11 @@ export function Reports() {
       <PageHeader title="Reports" actions={r && r.weekly.length > 0 && <Button icon={<Download className="size-4" />} onClick={() => downloadCsv(r.weekly, r.days)}>Download weekly CSV</Button>}>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Segmented label="Period" value={days} onChange={(v) => set({ days: v === "90" ? null : v })} options={[...PERIODS]} />
-          {r && r.weekly.length > 0 && -daysUntil(r.weekly[0].week) < r.days - 14 && <p className="text-sm text-muted">Your records start in the week of {fmtDate(r.weekly[0].week)}</p>}
+          {r && r.weekly.length > 0 && -daysUntil(r.weekly[0].week) < r.days - 14 && <p className="text-hull-muted">Your records start in the week of {fmtDate(r.weekly[0].week)}</p>}
         </div>
       </PageHeader>
-      <PageBody className="p-0 md:p-6">
-        <div className={cn("border-line bg-panel md:rounded md:border", report.isPlaceholderData && "opacity-60 transition-opacity")}>{content}</div>
+      <PageBody>
+        <div className={cn(report.isPlaceholderData && "opacity-60 transition-opacity")}>{content}</div>
       </PageBody>
     </>
   );
@@ -46,6 +46,6 @@ export function Reports() {
 
 const Loading = () => (
   <div role="status" aria-label="Loading" className="divide-y divide-line">
-    {[0, 1, 2].map((i) => <div key={i} className="grid gap-8 px-4 py-7 md:px-6 lg:grid-cols-[2fr_3fr]"><div className="space-y-3"><Skeleton className="h-4 w-40" /><Skeleton className="h-10 w-56" /><Skeleton className="h-4 w-full" /></div><Skeleton className="h-52" /></div>)}
+    {[0, 1, 2].map((i) => <div key={i} className="grid gap-8 py-7 lg:grid-cols-[2fr_3fr]"><div className="space-y-3"><Skeleton className="h-4 w-40" /><Skeleton className="h-10 w-56" /><Skeleton className="h-4 w-full" /></div><Skeleton className="h-52" /></div>)}
   </div>
 );

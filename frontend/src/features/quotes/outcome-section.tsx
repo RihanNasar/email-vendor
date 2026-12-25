@@ -18,7 +18,7 @@ export function OutcomeSection({ quote, editable }: { quote: Quote; editable: bo
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {won ? <CheckCircle2 className="size-8 shrink-0 text-clear" strokeWidth={1.5} aria-hidden /> : <XCircle className="size-8 shrink-0 text-muted" strokeWidth={1.5} aria-hidden />}
           <div className="min-w-0 flex-1 basis-60">
-            <p className="font-head text-xl font-semibold leading-tight">{won ? `Won at ${fmtMoney(quote.sell_total, quote.sell_currency) || "no price"}` : "Lost"}</p>
+            <p className="font-head text-xl leading-tight">{won ? `Won at ${fmtMoney(quote.sell_total, quote.sell_currency) || "no price"}` : "Lost"}</p>
             <p className="text-sm text-muted">{!won && (quote.lost_reason ? `${quote.lost_reason}. ` : "No reason was recorded. ")}{quote.decided_at && `Decided ${fmtDateTime(quote.decided_at)}.`} This quote is now read only.</p>
           </div>
           {won && quote.shipment_id && <Link to={`/shipments/${quote.shipment_id}`} className={buttonClass("primary")}><Ship className="size-4" aria-hidden />Open the shipment</Link>}

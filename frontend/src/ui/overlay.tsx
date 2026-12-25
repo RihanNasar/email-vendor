@@ -48,7 +48,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className={cn("fixed inset-0 z-50 bg-hull-deep/50", POP)} />
+        <D.Overlay className={cn("fixed inset-0 z-50 bg-[#0a1a2a]/45", POP)} />
         <D.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
@@ -79,7 +79,7 @@ export function Drawer({ open, onOpenChange, title, children, footer }: Omit<Dia
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className={cn("fixed inset-0 z-50 bg-hull-deep/50", POP)} />
+        <D.Overlay className={cn("fixed inset-0 z-50 bg-[#0a1a2a]/45", POP)} />
         <D.Content aria-describedby={undefined} className={cn("fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-panel shadow-pop duration-150 data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right")}>
           <header className="flex items-center gap-4 border-b border-line px-5 py-3">
             <D.Title className="min-w-0 flex-1 truncate text-xl">{title}</D.Title>

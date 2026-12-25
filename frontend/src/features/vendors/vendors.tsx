@@ -66,8 +66,8 @@ export function Vendors() {
           <Segmented label="Active or inactive" value={show} onChange={(v) => set({ show: v === "active" ? null : v })} options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
         </div>
       </PageHeader>
-      <PageBody className="p-0 md:p-6">
-        <div className={cn("overflow-hidden border-line bg-panel md:rounded md:border", list.isPlaceholderData && "opacity-60 transition-opacity")}>
+      <PageBody>
+        <div className={cn("sheet overflow-hidden", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (
@@ -165,7 +165,7 @@ function VendorItem({ vendor: v }: { vendor: Row }) {
   const facts = [card.response_rate_pct != null && `answers ${fmtPct(card.response_rate_pct)}`, card.on_time_pct != null && `on time ${fmtPct(card.on_time_pct)}`, card.price_index != null && priceWords(card.price_index)!.toLowerCase()].filter(Boolean).join(", ");
   return (
     <li>
-      <Link to={`/vendors/${v.id}`} className="flex gap-3 px-4 py-3 active:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0">
+      <Link to={`/vendors/${v.id}`} className="flex gap-3 py-3.5 active:bg-sunken focus-visible:ring-inset focus-visible:ring-offset-0">
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5"><span className="truncate text-md font-medium">{v.company}</span>{v.preferred && <Star className="size-4 shrink-0 fill-action text-action" aria-label="Preferred" />}</span>
           <span className="block truncate text-sm text-muted">{PARTNER_KIND[v.kind]}{v.modes.length > 0 && `, ${v.modes.map((m) => MODE[m].toLowerCase()).join(", ")}`}{v.lanes.length > 0 && `, ${laneWords(v.lanes[0])}`}</span>

@@ -27,7 +27,7 @@ export function BulkReview({ items, author, onClose, onDone }: { items: Item[]; 
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }} size="lg" title="Approve several" description="These go out as written. Open a line to read the full text."
       footer={<>
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button variant="flag" disabled={!on.size} loading={send.isPending} icon={<Send className="size-4" />} onClick={() => send.mutate()}>Send {plural(on.size, "email")}</Button>
+        <Button variant="primary" disabled={!on.size} loading={send.isPending} icon={<Send className="size-4" />} onClick={() => send.mutate()}>Send {plural(on.size, "email")}</Button>
       </>}>
       <div className="flex min-h-9 items-center border-b border-line pb-2">
         <Checkbox checked={on.size === items.length ? true : on.size ? "indeterminate" : false} onCheckedChange={() => setOn(on.size === items.length ? new Set() : new Set(items.map((i) => i.id)))} label={<span className="text-sm font-medium">Select all {items.length}</span>} />

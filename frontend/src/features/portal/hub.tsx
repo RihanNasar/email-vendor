@@ -54,9 +54,9 @@ function Page({ token, hub }: { token: string; hub: Hub }) {
         <div className="min-w-0 space-y-7">
           {open.length > 0 && (
             <Section title="Requests to answer" count={open.length}>
-              <ul className="divide-y divide-line rounded border border-line bg-panel">
+              <ul className="divide-y divide-line sheet">
                 {open.map((r, i) => (
-                  <li key={r.url} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+                  <li key={r.url} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                     <div className="min-w-0 flex-1 basis-52">
                       <h3 className="text-xl leading-tight">{r.origin || r.destination ? `${r.origin ?? "?"} to ${r.destination ?? "?"}` : (r.commodity ?? r.ref)}</h3>
                       <p className="text-sm text-muted">{[r.commodity, r.ref].filter(Boolean).join(", ")}</p>
@@ -102,7 +102,7 @@ const Section = ({ title, count, children }: { title: string; count?: number; ch
     {children}
   </section>
 );
-const Quiet = ({ children }: { children: ReactNode }) => <p className="rounded border border-line bg-panel px-4 py-5 text-muted">{children}</p>;
+const Quiet = ({ children }: { children: ReactNode }) => <p className="sheet py-5 text-muted">{children}</p>;
 
 /** Expired papers stop a vendor from getting new requests, so they hear about it before that happens. */
 function Expiry({ hub }: { hub: Hub }) {
@@ -133,10 +133,10 @@ function Invoices({ items }: { items: S["PublicHubInvoice"][] }) {
   const sorted = [...items].sort((a, b) => order[a.status] - order[b.status]);
   const shown = all ? sorted : sorted.slice(0, 5);
   return (
-    <div className="rounded border border-line bg-panel">
+    <div className="sheet">
       <ul className="divide-y divide-line">
         {shown.map((i, at) => (
-          <li key={`${i.number}-${at}`} className="px-4 py-3">
+          <li key={`${i.number}-${at}`} className="py-3">
             <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate font-medium">{i.number}</span><span className="num shrink-0 font-medium">{fmtMoney(i.total, i.currency)}</span></div>
             <div className="mt-1 flex items-center justify-between gap-3 text-sm text-muted">
               <span className="num">{i.paid_at ? `Paid on ${fmtDate(i.paid_at)}` : i.due_on ? `Due ${fmtDate(i.due_on)}` : (i.shipment_ref ?? "")}</span>
@@ -165,10 +165,10 @@ function Score({ card }: { card: S["Scorecard"] }) {
   ];
   if (!lines.length) return <Quiet>After your first few prices and jobs, you will see here how you compare.</Quiet>;
   return (
-    <dl className="divide-y divide-line rounded border border-line bg-panel">
+    <dl className="divide-y divide-line sheet">
       {lines.map((l) => (
-        <div key={l.text} className="grid grid-cols-[84px_minmax(0,1fr)] items-baseline gap-3 px-4 py-2.5">
-          <dt className="num font-head text-xl font-semibold">{l.value}</dt><dd>{l.text}</dd>
+        <div key={l.text} className="grid grid-cols-[84px_minmax(0,1fr)] items-baseline gap-3 py-2.5">
+          <dt className="num font-head text-xl">{l.value}</dt><dd>{l.text}</dd>
         </div>
       ))}
     </dl>
@@ -182,10 +182,10 @@ function requestResult(r: S["PublicHubRequest"]): { label: string; tone: Tone } 
 }
 
 const RequestList = ({ items, bare }: { items: S["PublicHubRequest"][]; bare?: boolean }) => (
-  <ul className={cn("divide-y divide-line", !bare && "rounded border border-line bg-panel")}>
+  <ul className={cn("divide-y divide-line", !bare && "sheet")}>
     {items.map((r) => (
       <li key={r.url}>
-        <Link to={localPath(r.url)} className="flex min-h-12 items-center gap-3 px-4 py-2 hover:bg-sunken">
+        <Link to={localPath(r.url)} className="flex min-h-12 items-center gap-3 py-2 hover:bg-sunken">
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.origin || r.destination ? `${r.origin ?? "?"} to ${r.destination ?? "?"}` : (r.commodity ?? r.ref)}</span><span className="block font-ref text-xs text-muted">{r.ref}</span></span>
           <Tag tone={requestResult(r).tone}>{requestResult(r).label}</Tag>
         </Link>
@@ -204,7 +204,7 @@ function Past({ jobs, requests }: { jobs: S["PublicHubJob"][]; requests: S["Publ
             {jobs.map((j) => {
               const done = j.milestones.find((m) => m.code === "delivered")?.done_at;
               return (
-                <li key={j.shipment_id} className="flex min-h-12 items-center gap-3 px-4 py-2">
+                <li key={j.shipment_id} className="flex min-h-12 items-center gap-3 py-2">
                   <span className="min-w-0 flex-1"><span className="block truncate font-medium">{j.origin ?? "?"} to {j.destination ?? "?"}</span><span className="block font-ref text-xs text-muted">{j.ref}</span></span>
                   <span className="shrink-0 text-sm text-muted">{done ? fmtDate(done) : "Cancelled"}</span>
                 </li>
@@ -219,8 +219,8 @@ function Past({ jobs, requests }: { jobs: S["PublicHubJob"][]; requests: S["Publ
 }
 
 const Fold = ({ title, count, children }: { title: string; count: number; children: ReactNode }) => (
-  <details className="group rounded border border-line bg-panel">
-    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded px-4 font-medium [&::-webkit-details-marker]:hidden">
+  <details className="group sheet">
+    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded font-medium [&::-webkit-details-marker]:hidden">
       <span className="flex-1">{title} <span className="num font-normal text-muted">{count}</span></span>
       <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
     </summary>

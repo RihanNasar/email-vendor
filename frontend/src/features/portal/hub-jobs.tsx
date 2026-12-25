@@ -30,8 +30,8 @@ export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
   });
 
   return (
-    <article className="rounded border border-line bg-panel" aria-label={`Job ${job.ref}`}>
-      <div className="space-y-3 p-4">
+    <article className="sheet" aria-label={`Job ${job.ref}`}>
+      <div className="space-y-3 py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-ref text-sm text-muted">{job.ref}</p>
@@ -48,7 +48,7 @@ export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-line p-3">
+      <div className="flex flex-wrap gap-2 border-t border-line py-3">
         {report && <Button size="lg" variant={lead ? "primary" : "secondary"} className="max-sm:basis-full" icon={<Check className="size-4" />} onClick={() => setStep(report)}>Mark {report.label.toLowerCase()}</Button>}
         {delivering
           ? <UploadButton icon={<Camera className="size-4" aria-hidden />} busy={upload.isPending} onFile={(file) => upload.mutate({ file, doc_type: "proof_of_delivery" })}>{proof ? "Send another proof" : "Proof of delivery"}</UploadButton>

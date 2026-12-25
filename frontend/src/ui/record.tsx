@@ -107,7 +107,7 @@ export function LinesEditor({ lines, onChange, currency, suggestions = [], disab
       </div>
       <p className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
         <span className="text-sm text-muted">Total</span>
-        <span className="num font-head text-2xl font-semibold">{fmtMoney(total, currency)}</span>
+        <span className="num font-head text-2xl">{fmtMoney(total, currency)}</span>
       </p>
     </div>
   );

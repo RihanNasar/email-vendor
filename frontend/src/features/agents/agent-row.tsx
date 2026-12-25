@@ -14,7 +14,7 @@ export function AgentRow({ agent, owner, saving, onMode, onOptions }: { agent: A
   const record = trackRecord(agent);
   const off = agent.mode === "off";
   return (
-    <li className="px-4 py-4 md:px-5" aria-label={agent.name}>
+    <li className="py-4 " aria-label={agent.name}>
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-6">
         <div className={cn("min-w-0 flex-1", off && "opacity-70")}>
           <h2 className="text-xl leading-6">{agent.name}</h2>

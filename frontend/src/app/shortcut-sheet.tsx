@@ -1,9 +1,9 @@
 import { Dialog, Kbd } from "@/ui";
 
 const GROUPS: { title: string; keys: [string[], string][] }[] = [
-  { title: "Anywhere", keys: [[["Ctrl", "K"], "Search or ask"], [["/"], "Search or ask"], [["1"], "Desk"], [["2"], "Inbox"], [["3"], "Approvals"], [["4"], "Quotes"], [["5"], "Shipments"], [["6"], "Invoices"], [["7"], "Vendors"], [["8"], "Customers"], [["?"], "This list"]] },
+  { title: "Anywhere", keys: [[["Ctrl", "K"], "Search or ask"], [["/"], "Search or ask"], [["1"], "Today"], [["2"], "Inbox"], [["3"], "Quotes"], [["4"], "Shipments"], [["5"], "Invoices"], [["6"], "Vendors"], [["7"], "Customers"], [["8"], "Reports"], [["?"], "This list"]] },
   { title: "Inbox", keys: [[["J"], "Next conversation"], [["K"], "Previous conversation"], [["R"], "Reply"], [["C"], "Internal note"], [["E"], "Mark done"], [["H"], "Snooze"], [["A"], "Assign"], [["Q"], "Start or open the quote"], [["X"], "Select"]] },
-  { title: "Approvals", keys: [[["J"], "Next draft"], [["K"], "Previous draft"], [["Y"], "Approve and send"], [["E"], "Edit"], [["N"], "Dismiss"]] },
+  { title: "Today and outgoing mail", keys: [[["J"], "Next"], [["K"], "Previous"], [["Y"], "Approve and send"], [["E"], "Edit the draft"], [["N"], "Dismiss the draft"]] },
 ];
 
 export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
