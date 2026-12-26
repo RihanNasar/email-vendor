@@ -134,6 +134,39 @@
 }
 
 @layer components {
+  /* The menu on a phone: one sentence, as large as the screen lets it be. See website/sentence.tsx. */
+  .sentence { @apply max-w-[17em] select-none font-head text-ink/50; font-size: clamp(24px, min(9.7vw, 4.5dvh), 60px); line-height: 1.24; letter-spacing: -0.02em; touch-action: none; -webkit-touch-callout: none; }
+  @media (max-height: 600px) { .sentence { touch-action: pan-y; } }
+  .sentence-name { @apply inline-block text-ink; transform-origin: 0 60%; }
+  .word { @apply inline-block; opacity: 0; }
+  .sentence.is-open .sentence-name { animation: grow 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .sentence.is-open .word { animation: said 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--n) * 17ms + 0.12s) both; }
+  @keyframes grow { from { transform: translateY(-1.2em) scale(0.5); } }
+  @keyframes said { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: none; } }
+  .say { @apply rounded-sm text-ink transition-[color,opacity] duration-200; }
+  .say[aria-current] .word { background: linear-gradient(currentColor, currentColor) 0 94% / 100% 1.5px no-repeat; }
+  .sentence.is-read { @apply text-ink/15; }
+  .say.is-off { opacity: 0.22; }
+  /* Small working things, as high as a capital. */
+  .bit { @apply relative inline-block overflow-hidden rounded-full border border-edge/40 bg-panel align-[-0.1em]; height: 0.86em; box-shadow: 0 0.12em 0.3em -0.12em rgb(var(--shadow) / 0.35); }
+  .bit i { @apply absolute; }
+  .bit-price > span { @apply flex h-full items-center px-[0.6em] leading-none; font-size: 0.56em; letter-spacing: 0; }
+  .bit-port { @apply size-full max-w-none object-cover; object-position: 46% 62%; scale: 2.1; animation: drift 14s ease-in-out infinite alternate; }
+  .bit-route { @apply inset-x-[14%] top-1/2 h-px bg-edge; }
+  .bit-ship { @apply left-[12%] top-1/2 size-[0.24em] -translate-y-1/2 rounded-full bg-ink; animation: carry 3.6s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+  .bit-box { @apply inset-x-[24%] bottom-[24%] top-[26%] rounded-[1px] bg-ink; background-image: repeating-linear-gradient(90deg, transparent 0 0.05em, rgb(var(--ground) / 0.35) 0.05em 0.08em); animation: lift 3.2s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+  .bit-line { @apply inset-x-[26%] h-[0.055em] rounded-full; } .bit-line:not(.bg-over) { @apply bg-edge; }
+  .bit-lever { @apply left-[0.09em] top-1/2 size-[0.62em] -translate-y-1/2 rounded-full bg-ink; animation: decide 4s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+  .bit-ring { @apply top-1/2 size-[0.46em] -translate-y-1/2 rounded-full border-ink; border-width: 0.06em; animation: join 3.8s ease-in-out infinite; } .bit-ring-b { animation-name: join-b; }
+  @keyframes drift { from { translate: -12% 0; } to { translate: 12% 0; } }
+  @keyframes carry { 0%, 12% { left: 12%; } 78%, 100% { left: 76%; } }
+  @keyframes lift { 0%, 100% { translate: 0 0; } 45%, 60% { translate: 0 -0.12em; rotate: -4deg; } }
+  @keyframes decide { 0%, 35% { left: 0.09em; } 50%, 88% { left: calc(100% - 0.71em); } 100% { left: 0.09em; } }
+  @keyframes join { 0%, 100% { translate: -0.06em 0; } 50% { translate: 0.09em 0; } }
+  @keyframes join-b { 0%, 100% { translate: 0.06em 0; } 50% { translate: -0.09em 0; } }
+  .sentence:not(.is-open) :is(.bit i, .bit-port) { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .sentence.is-open .word { animation-delay: 0s; } .bit i, .bit-port { animation: none; } }
+
   /* Questions on luggage tags, answers on printed slips. See website/faq.tsx. */
   .tag-ask { @apply relative flex min-h-[60px] items-center bg-panel py-3 pl-12 pr-5 text-left font-head text-[17px] leading-tight md:text-lg; clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 70%, 0 30%); transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s, color 0.2s; }
   .tag-ask:hover { transform: rotate(calc(var(--tilt) * -1.6)) translateY(-3px); }

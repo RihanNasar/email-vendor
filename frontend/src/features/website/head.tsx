@@ -1,10 +1,12 @@
-/** The website's head is one plain sentence, and its dark words are the menu. No box, no line, nothing that moves. */
+/** The website's head is one plain sentence, and its dark words are the menu. No box, no line, nothing that moves. On a phone the
+    sentence opens to the whole screen (sentence.tsx). */
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
 import { Popover } from "@/ui";
 import { PROBLEMS, sendFor } from "./quay";
+import { Sentence } from "./sentence";
 
 export interface Place { id: string; label: string; short: string; /** Has a word in the sentence. */ main?: boolean }
 
@@ -25,7 +27,7 @@ function useHere(ids: string) {
 
 export const WORD = "rounded-sm text-ink decoration-1 underline-offset-[6px] hover:underline data-[state=open]:underline";
 
-export function Head({ places, call, phone, door, talk, start }: { places: Place[]; call?: string; phone?: string | null; door: boolean; talk: ReactNode; start: ReactNode }) {
+export function Head({ places, call, phone, door, price, talk, start }: { places: Place[]; call?: string; phone?: string | null; door: boolean; /** The lowest, by the month */ price?: string; talk: ReactNode; start: ReactNode }) {
   const here = useHere(places.map((p) => p.id).join(" "));
   const [open, setOpen] = useState(false), [helps, setHelps] = useState(false);
   const has = (id: string) => places.some((p) => p.id === id), more = places.filter((p) => !p.main);
@@ -42,7 +44,7 @@ export function Head({ places, call, phone, door, talk, start }: { places: Place
     <header className="sticky top-0 z-40 bg-ground">
       <div className="mx-auto flex h-16 w-full max-w-[1320px] items-center gap-6 px-5 text-md md:h-20 lg:text-lg md:px-10">
         <nav aria-label="Page" className="mr-auto flex items-baseline gap-[0.3em] whitespace-nowrap text-muted">
-          <a href="#top" className="rounded-sm font-medium text-ink max-lg:text-lg" aria-label={`${NAME}, to the top`}>{NAME}</a>
+          <a href="#top" className={cn("rounded-sm font-medium text-ink transition-opacity max-lg:text-lg", open && "opacity-0")} aria-label={`${NAME}, to the top`}>{NAME}</a>
           <span className="hidden lg:inline">
             <Popover open={helps} onOpenChange={setHelps} className="mt-4 w-[720px] p-4" trigger={<button type="button" aria-label="How it helps" className={word(more.some((p) => p.id === here))}>helps</button>}>
               <div className="grid grid-cols-[1fr_200px] gap-4">
@@ -63,11 +65,9 @@ export function Head({ places, call, phone, door, talk, start }: { places: Place
         </div>
         <button id="menu-button" type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)} className="-mr-3 h-11 rounded-sm px-3 lg:hidden">{open ? "Close" : "Menu"}</button>
       </div>
-      <div id="menu" inert={!open} className={cn("absolute inset-x-0 top-full h-[calc(100dvh-64px)] overflow-y-auto bg-ground px-5 pb-8 md:h-[calc(100dvh-80px)] md:px-10 lg:hidden", open ? "visible" : "invisible")}>
-        <nav aria-label="Menu"><ul className="divide-y divide-line">
-          {places.map((p) => <li key={p.id}><a href={`#${p.id}`} onClick={() => setOpen(false)} className="flex min-h-14 items-center justify-between gap-4"><span className="font-head text-xl">{p.label}</span><span className="text-sm text-muted">{p.short}</span></a></li>)}
-        </ul></nav>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3" onClick={() => setOpen(false)}>
+      <div id="menu" inert={!open} className={cn("absolute inset-x-0 top-0 -z-10 flex h-dvh flex-col overflow-y-auto overflow-x-hidden bg-ground px-5 pb-6 pt-16 transition-[opacity,visibility] md:px-10 md:pt-20 lg:hidden", open ? "visible opacity-100" : "invisible opacity-0 duration-200")}>
+        <Sentence places={places} here={here} open={open} price={price} onGo={() => setOpen(false)} />
+        <div className={cn("flex flex-wrap items-center gap-x-6 gap-y-3 transition-opacity duration-500", open ? "opacity-100 delay-500" : "opacity-0")} onClick={() => setOpen(false)}>
           {start}{door && <Link to="/sign-in" className="link">Sign in</Link>}{call && <a href={call} className="num link">{phone}</a>}
         </div>
       </div>

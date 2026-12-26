@@ -31,7 +31,8 @@ always white, whatever is chosen in the app. It lets people do things instead of
 `desk.tsx`), the clock (`day.tsx`), the tags and the printer (`faq.tsx`), one job from hello to paid (`voyage.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
 (`connects.tsx`). Everything else is behind ten doors (`everything.tsx`). All of it is what the app does today: change it with the
 app. Everything works with the keyboard, and without the 3D. Its head (`head.tsx`) is one plain
-sentence whose dark words are the menu: no box, no line, no button, nothing that moves.
+sentence whose dark words are the menu: no box, no line, no button, nothing that moves. On a phone the sentence opens to the
+whole screen (`sentence.tsx`), with small working things between its words. Slide over it, and let go on a place.
 The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
 
 **Trust.** Values AI read and nobody confirmed sit in a **dashed box**. Checked values stand plain, or in a solid box

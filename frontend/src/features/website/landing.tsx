@@ -6,7 +6,7 @@ import type { S } from "@/api/client";
 import { Logo } from "@/app/shell";
 import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
-import { plural } from "@/lib/format";
+import { fmtMoney, plural } from "@/lib/format";
 import { setSite } from "@/lib/theme";
 import { buttonClass } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
@@ -56,7 +56,7 @@ export function Landing() {
   return (
     <div id="top" className="min-h-dvh overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
-      <Head places={places} call={call} phone={p.contact_phone} door={door} start={start()} talk={p.signup_open ? <Link to={`/sign-up?plan=team&pay=${interval}`} className={WORD}>Try it free</Link> : (call || mail) && <a href={call ? "#talk" : mail} className={WORD}>{call ? "Talk to us" : "Write to us"}</a>} />
+      <Head places={places} call={call} phone={p.contact_phone} door={door} price={p.plans.length ? fmtMoney(Math.min(...p.plans.map((x) => x.month)), p.currency, { cents: false }) : undefined} start={start()} talk={p.signup_open ? <Link to={`/sign-up?plan=team&pay=${interval}`} className={WORD}>Try it free</Link> : (call || mail) && <a href={call ? "#talk" : mail} className={WORD}>{call ? "Talk to us" : "Write to us"}</a>} />
 
       <main id="main">
         <section className="overflow-x-clip">
