@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import type { S } from "@/api/client";
 import { Logo } from "@/app/shell";
 import { NAME } from "@/lib/brand";
 import { plural } from "@/lib/format";
@@ -21,18 +22,23 @@ const NEVER: [string, string][] = [
   ["Hide what it is unsure of", "What software read and nobody confirmed is marked, with the words it came from."],
 ];
 
+const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, plans: [] };
+
 export function Landing() {
   const plans = usePlans();
   const [interval, setInterval] = useState<Interval>("month");
   useEffect(() => { document.title = `${NAME}, for freight forwarders`; return () => { document.title = NAME; }; }, []);
   // On a private install there is nothing to sell: go to the door.
-  if (plans.isError || (plans.data && !plans.data.signup_open && !plans.data.contact_email)) return <Navigate to="/sign-in" replace />;
-  if (!plans.data) return <div className="min-h-dvh" />;
-  const p = plans.data;
+  const open = plans.data && (plans.data.signup_open || plans.data.contact_email);
+  if (!__PREVIEW__ && !open && (plans.isError || plans.data)) return <Navigate to="/sign-in" replace />;
+  if (!__PREVIEW__ && !plans.data) return <div className="min-h-dvh" />;
+  // The preview of a branch often has no backend that knows the plans. It shows the page all the same, without prices.
+  const p = open ? plans.data! : NOTHING_FOR_SALE;
   const mail = p.contact_email ? `mailto:${p.contact_email}` : undefined;
   const start = ({ size = "lg", className, plan = "team" }: { size?: "md" | "lg"; className?: string; plan?: string } = {}) => p.signup_open
     ? <Link to={`/sign-up?plan=${plan}&pay=${interval}`} className={buttonClass("primary", size, className)}>Try it free{size === "lg" && <ArrowRight className="size-4" aria-hidden />}</Link>
-    : <a href={mail} className={buttonClass("primary", size, className)}>Write to us</a>;
+    : mail ? <a href={mail} className={buttonClass("primary", size, className)}>Write to us</a>
+    : <Link to="/sign-in" className={buttonClass("primary", size, className)}>Sign in</Link>;
   const wrap = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
   const months = Math.min(...p.plans.map(freeMonths));
   return (
@@ -41,9 +47,9 @@ export function Landing() {
       <header className="sticky top-0 z-40 bg-ground/95">
         <div className={`${wrap} flex h-[72px] items-center gap-2 md:gap-6`}>
           <Logo className="mr-auto" />
-          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#how" className="rounded-sm hover:text-ink">How it works</a><a href="#connects" className="rounded-sm hover:text-ink">Connections</a><a href="#everything" className="rounded-sm hover:text-ink">Features</a><a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a></nav>
-          <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>
-          {start({ size: "md", className: "max-sm:hidden" })}
+          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#how" className="rounded-sm hover:text-ink">How it works</a><a href="#connects" className="rounded-sm hover:text-ink">Connections</a><a href="#everything" className="rounded-sm hover:text-ink">Features</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
+          {(p.signup_open || mail) && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
+          {start({ size: "md", className: p.signup_open || mail ? "max-sm:hidden" : undefined })}
         </div>
       </header>
 
@@ -105,7 +111,7 @@ export function Landing() {
           <Everything />
         </section>
 
-        <section id="pricing" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}>
+        {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
             <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">One price for the company</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Not per person. Colleagues who only look are free.</p></div>
             <div className="flex items-center gap-3"><IntervalPick value={interval} onChange={setInterval} />{months > 0 && <span className="text-sm text-muted">{plural(months, "month")} free by the year</span>}</div>
@@ -114,7 +120,7 @@ export function Landing() {
             {p.plans.map((x) => <PlanCard key={x.key} plan={x} interval={interval} currency={p.currency} lifted={x.key === "team"}>{start({ plan: x.key, className: "w-full" })}</PlanCard>)}
           </div>
           <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.at(-1)?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{mail && <> More people, or your own server? <a href={mail} className="link text-ink">Write to us</a>.</>}</p>
-        </section>
+        </section>}
 
         <section className={`${wrap} pb-24 md:pb-36`} aria-label="Questions">
           <h2 className="mb-6 text-[28px] md:text-[34px]">Before you ask</h2>
