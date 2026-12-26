@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Camera, Check, FileUp } from "lucide-react";
+import { Camera, Check, FileUp, TriangleAlert } from "lucide-react";
 import { call, client, form, type S } from "@/api/client";
 import { useAction } from "@/api/hooks";
 import { momentOn, todayIso } from "@/features/shipments/dates";
 import { daysUntil, fmtDate, fmtMoney } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import { Button, Dialog, Field, Input, MilestoneRail, Select, Tag, Textarea } from "@/ui";
+import { HubProblemDialog } from "./hub-problem";
 import { UploadButton } from "./upload-button";
 
 type Job = S["PublicHubJob"];
@@ -18,6 +19,8 @@ export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
   const [step, setStep] = useState<Step | null>(null);
   const [sending, setSending] = useState(false);
   const [proof, setProof] = useState(false);
+  const [trouble, setTrouble] = useState(false);
+  const running = job.status !== "delivered" && job.status !== "cancelled";
   const last = job.milestones.reduce((max, m, i) => (m.done_at ? i : max), -1);
   const next = job.milestones[last + 1];
   // Only a customs broker may confirm clearance. For others the step after it is the next one they can report.
@@ -41,6 +44,7 @@ export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
           <Tag tone={SHIPMENT_STATUS[job.status].tone} className="mt-0.5">{SHIPMENT_STATUS[job.status].label}</Tag>
         </div>
         <MilestoneRail milestones={job.milestones} />
+        {job.problem && <p className="break-words rounded-sm bg-over-soft px-3 py-2 text-sm text-over">You reported: {job.problem}</p>}
         {next && (
           <p className="text-sm">
             <span className="text-muted">Next: </span><span className="font-medium">{next.label}</span>
@@ -54,7 +58,9 @@ export function JobCard({ token, job, onHub, onInvoice, lead, broker }: Props) {
           ? <UploadButton icon={<Camera className="size-4" aria-hidden />} busy={upload.isPending} onFile={(file) => upload.mutate({ file, doc_type: "proof_of_delivery" })}>{proof ? "Send another proof" : "Proof of delivery"}</UploadButton>
           : <Button size="lg" variant="ghost" className="max-sm:flex-1 max-sm:px-2" icon={<FileUp className="size-4" />} onClick={() => setSending(true)}>Send a document</Button>}
         <Button size="lg" variant="ghost" className="max-sm:flex-1 max-sm:px-2" onClick={onInvoice}>Invoice this job</Button>
+        {running && !job.problem && <Button size="lg" variant="ghost" className="max-sm:basis-full" icon={<TriangleAlert className="size-4" />} onClick={() => setTrouble(true)}>Something went wrong</Button>}
       </div>
+      {trouble && <HubProblemDialog token={token} job={job} next={next?.label} onHub={onHub} onClose={() => setTrouble(false)} />}
       {step && <StepDialog token={token} job={job} step={step} onHub={onHub} onClose={() => setStep(null)} />}
       <Dialog open={sending} onOpenChange={setSending} size="sm" title={`Send a document for ${job.ref}`}>
         <DocumentForm busy={upload.isPending} onSend={(file, doc_type) => upload.mutate({ file, doc_type })} />

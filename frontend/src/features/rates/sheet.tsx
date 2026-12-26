@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { fmtDate, fmtMoney, plural } from "@/lib/format";
 import { MODE } from "@/lib/labels";
 import { Button, buttonClass, Empty, ErrorState, Field, FileChip, Fold, Input, PageBody, PageHeader, SearchBox, Skeleton } from "@/ui";
+import { rowText } from "./link";
 import { SheetState } from "./vendor-sheets";
 
 type Sheet = S["RateSheetOut"];
@@ -36,7 +37,7 @@ function Loaded({ sheet }: { sheet: Sheet }) {
         <div className="mt-10 border-t border-line">
           {sheet.skipped.length > 0 && (
             <Fold title="Not understood, so not used" note={sheet.skipped.length}>
-              <ul className="space-y-2">{sheet.skipped.map((x, i) => <li key={i} className="flex gap-4"><span className="num w-40 shrink-0 truncate text-muted">{x.tab}, row {x.row}</span><span className="min-w-0 break-words">{x.why}</span></li>)}</ul>
+              <ul className="space-y-2">{sheet.skipped.map((x, i) => <li key={i} className="flex gap-4"><span className="num w-40 shrink-0 truncate text-muted">{rowText(x.tab, x.row)}</span><span className="min-w-0 break-words">{x.why}</span></li>)}</ul>
             </Fold>
           )}
           {sheet.general.length > 0 && (
@@ -67,7 +68,7 @@ function Decide({ sheet }: { sheet: Sheet }) {
   return (
     <section className="relief mb-10 px-5 py-6 md:px-8" aria-label="Use these rates">
       <h2 className="text-xl">{draft ? "Compare a few rows with the file, then use them" : active ? "Used for new quotes and to check their bills" : "Kept, but not used"}</h2>
-      <p className="mt-1.5 max-w-prose text-muted">{draft ? "The file was read by rules, not by AI. Every price below shows the row it came from." : active ? "A bill is checked against the sheet that held on the day the cargo left." : "Bills are no longer checked against it."}</p>
+      <p className="mt-1.5 max-w-prose text-muted">{draft ? "The file was read by rules, not by AI. Every price below shows where it stands in the file." : active ? "A bill is checked against the sheet that held on the day the cargo left." : "Bills are no longer checked against it."}</p>
       <div className="mt-6 flex flex-wrap items-end gap-4">
         <Field label="Valid from" className="w-40"><Input type="date" value={from} disabled={!canEdit} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="Until" className="w-40"><Input type="date" value={until} disabled={!canEdit} onChange={(e) => setUntil(e.target.value)} /></Field>
@@ -97,9 +98,9 @@ function Lanes({ sheet }: { sheet: Sheet }) {
   const all = () => setParams((now) => { const p = new URLSearchParams(now); p.delete("row"); p.delete("tab"); return p; }, { replace: true });
   return (
     <section aria-label="Rates">
-      {extra && <div className="mb-6 rounded-md bg-panel px-5 py-4" role="status"><p className="text-sm text-muted">{extra.tab}, row {extra.row}</p>{extra.charges.map((c) => <p key={c.cell} className="text-md">{c.label}: <span className="num font-medium">{fmtMoney(c.amount, extra.currency ?? "")}</span> {PER[c.per]}</p>)}</div>}
+      {extra && <div className="mb-6 rounded-md bg-panel px-5 py-4" role="status"><p className="text-sm text-muted">{rowText(extra.tab, extra.row)}</p>{extra.charges.map((c) => <p key={c.cell} className="text-md">{c.label}: <span className="num font-medium">{fmtMoney(c.amount, extra.currency ?? "")}</span> {PER[c.per]}</p>)}</div>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        {pointed ? <p>{tab}, row {row}. <button type="button" className="link" onClick={all}>Show every rate</button></p> : <SearchBox value={q} onChange={setQ} placeholder="Search by port or container" className="w-full sm:w-72" />}
+        {pointed ? <p>{rowText(tab ?? "", row)}. <button type="button" className="link" onClick={all}>Show every rate</button></p> : <SearchBox value={q} onChange={setQ} placeholder="Search by port or container" className="w-full sm:w-72" />}
       </div>
       <ul className="divide-y divide-line border-t border-line">
         {shown.slice(0, MOST).map((r) => <LaneRow key={`${r.tab}${r.row}${r.origin}${r.destination}${r.equipment}${r.charges[0]?.cell ?? ""}`} lane={r} open={pointed} />)}
@@ -124,7 +125,7 @@ function LaneRow({ lane: r, open }: { lane: Lane; open: boolean }) {
         {extras.length > 0 && <p className="text-sm text-muted">Plus {extras.map((c) => `${c.label} ${money(c.amount)}${c.per === r.unit ? "" : ` ${PER[c.per]}`}`).join(", ")}</p>}
         {r.remarks && <p className="text-sm text-flag-text">{r.remarks}</p>}
       </div>
-      <p className="num text-sm text-muted md:text-right">{r.tab}, row {r.row}</p>
+      <p className="num text-sm text-muted md:text-right">{rowText(r.tab, r.row)}</p>
     </li>
   );
 }

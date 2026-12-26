@@ -92,8 +92,25 @@ export const OUTBOX_KIND: Record<S["OutboxOut"]["kind"], string> = {
   status_update: "Status update",
   document_request: "Document request",
   cutoff_reminder: "Cut-off reminder",
+  vendor_request: "Question to the vendor",
+  replacement_request: "Request to take over",
   invoice_dispute: "Invoice query",
   outcome_notice: "Outcome note",
+};
+
+export const PROBLEM_KIND: Record<NonNullable<S["ShipmentRow"]["exception_kind"]>, string> = {
+  driver: "No driver",
+  vehicle: "Vehicle trouble",
+  road: "Road closed or blocked",
+  weather: "Bad weather",
+  port: "Trouble at the port",
+  missed_pickup: "Pickup missed",
+  missed_departure: "Missed the departure",
+  customs: "Held at customs",
+  late_addition: "Customer wants to add cargo",
+  damage: "Damage",
+  documents: "Papers are not in order",
+  other: "Something else",
 };
 
 /** Cargo fields in the order people read them. */

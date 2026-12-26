@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, Bell, MoreHorizontal, Plus, Server, Ship, type LucideIcon } from "lucide-react";
+import { call, client, type S } from "@/api/client";
+import { useAction, useCan } from "@/api/hooks";
+import { fmtAgo, plural } from "@/lib/format";
+import { Button, Confirm, ErrorState, IconButton, Menu, MenuItem, MenuSeparator, Panel, SkeletonRows, Tag } from "@/ui";
+import { ApiKeys } from "./api-keys";
+import { ConnectionDialog, LINE, SecretDialog, type Kind } from "./connection-form";
+import { Locked, OWNER_ONLY, Section } from "./parts";
+
+type Connection = S["ConnectionOut"];
+export const CONNECTIONS = ["settings", "connections"];
+
+const GROUPS: { title: string; intro: string; icon: LucideIcon; kinds: Kind[]; add: { kind: Kind; label: string }[] }[] = [
+  { title: "Shipping lines", intro: "They tell us when cargo leaves and arrives, so nobody has to look it up. You need a key from the line's developer site.", icon: Ship, kinds: ["carrier"], add: [{ kind: "carrier", label: "Add a line" }] },
+  { title: "Alerts", intro: "Only what needs a person: a problem, a delay, free time running out, a bill that is wrong.", icon: Bell, kinds: ["slack", "whatsapp"], add: [{ kind: "slack", label: "Slack" }, { kind: "whatsapp", label: "WhatsApp" }] },
+  { title: "Your TMS or ERP", intro: "Every change goes to an address in your own system, signed and in order. It is tried again for two days when your system is down.", icon: Server, kinds: ["webhook"], add: [{ kind: "webhook", label: "Add a system" }] },
+];
+
+export function ConnectionSettings() {
+  const canEdit = useCan("manage");
+  if (!canEdit) return <Section title="Connections" intro="Shipping lines, alerts, and your other systems."><Locked>{OWNER_ONLY.split(".")[0]}.</Locked></Section>;
+  return <Loaded />;
+}
+
+function Loaded() {
+  const list = useQuery({ queryKey: CONNECTIONS, queryFn: () => call(client.GET("/api/v1/connections")), refetchInterval: 30_000 });
+  const [form, setForm] = useState<{ kind: Kind; saved?: Connection } | null>(null);
+  const [secret, setSecret] = useState<string | null>(null);
+  return (
+    <Section title="Connections" intro="Shipping lines, alerts, and your other systems. Keys are stored encrypted and never shown again.">
+      {list.isPending ? <Panel flush><SkeletonRows rows={5} /></Panel> : list.isError ? <Panel><ErrorState error={list.error} retry={() => void list.refetch()} /></Panel> : (
+        <div className="space-y-12">
+          {GROUPS.map((g) => {
+            const rows = list.data.filter((c) => g.kinds.includes(c.kind));
+            return (
+              <section key={g.title} aria-label={g.title}>
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                  <div className="min-w-0 flex-1 basis-72"><h3 className="flex items-center gap-2 text-lg"><g.icon className="size-[18px] text-muted" aria-hidden />{g.title}</h3><p className="mt-1 max-w-prose text-sm text-muted">{g.intro}</p></div>
+                  <div className="flex gap-2">{g.add.map((a) => <Button key={a.kind} size="sm" icon={<Plus className="size-3.5" />} onClick={() => setForm({ kind: a.kind })}>{a.label}</Button>)}</div>
+                </div>
+                {rows.length > 0 && <ul className="mt-3 divide-y divide-line border-t border-line">{rows.map((c) => <ConnectionRow key={c.id} connection={c} onEdit={() => setForm({ kind: c.kind, saved: c })} onSecret={setSecret} />)}</ul>}
+              </section>
+            );
+          })}
+          <ApiKeys />
+        </div>
+      )}
+      {form && <ConnectionDialog kind={form.kind} saved={form.saved} onClose={() => setForm(null)} onSecret={setSecret} />}
+      {secret && <SecretDialog title="Signing secret" value={secret} onClose={() => setSecret(null)}>Your system uses it to check that a message really comes from here. The header Purser-Signature holds a time and an HMAC-SHA256 of that time, a dot and the body.</SecretDialog>}
+    </Section>
+  );
+}
+
+function about(c: Connection): string {
+  if (c.kind === "carrier") return c.carrier || (c.provider ? LINE[c.provider].label : "");
+  if (c.kind === "whatsapp") return `WhatsApp to ${c.to_numbers?.join(", ") ?? "nobody"}`;
+  return c.kind === "slack" ? "Slack" : (c.host ?? "");
+}
+
+function ConnectionRow({ connection: c, onEdit, onSecret }: { connection: Connection; onEdit: () => void; onSecret: (value: string) => void }) {
+  const [removing, setRemoving] = useState(false);
+  const path = { connection_id: c.id };
+  const refresh = [CONNECTIONS];
+  const change = useAction({ run: (body: S["ConnectionPatch"]) => call(client.PATCH("/api/v1/connections/{connection_id}", { params: { path }, body })), refresh, success: (_, body) => (body.active ? "Switched on" : "Switched off") });
+  const test = useAction({ run: () => call(client.POST("/api/v1/connections/{connection_id}/test", { params: { path } })), refresh });
+  const renew = useAction({ run: () => call(client.POST("/api/v1/connections/{connection_id}/signing-secret", { params: { path } })), onDone: (r) => onSecret(r.signing_secret) });
+  const remove = useAction({ run: () => call(client.DELETE("/api/v1/connections/{connection_id}", { params: { path } })), refresh, success: "Removed", onDone: () => setRemoving(false) });
+  const facts = [about(c), c.last_ok_at ? `last worked ${fmtAgo(c.last_ok_at)}` : c.active && "not used yet", c.waiting > 0 && `${plural(c.waiting, "message")} waiting`, c.failed > 0 && `${c.failed} refused`].filter(Boolean).join(", ");
+  return (
+    <li className="py-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2"><span className="break-words font-medium">{c.name}</span>{!c.active ? <Tag>Off</Tag> : c.last_error ? <Tag tone="over" icon={<AlertCircle />}>Not working</Tag> : null}</p>
+          <p className="break-words text-sm text-muted">{facts}</p>
+          {c.active && c.last_error && <p role="alert" className="mt-1 break-words text-sm text-over">{c.last_error}</p>}
+          {test.data?.ok && !test.isPending && <p role="status" className="mt-1 text-sm text-clear">{test.data.message}</p>}
+        </div>
+        <Button size="sm" loading={test.isPending} onClick={() => test.mutate()}>Test</Button>
+        <Menu trigger={<IconButton size="sm" label={`More for ${c.name}`}><MoreHorizontal /></IconButton>}>
+          <MenuItem onSelect={onEdit}>Change</MenuItem>
+          <MenuItem onSelect={() => change.mutate({ active: !c.active })}>{c.active ? "Switch off" : "Switch on"}</MenuItem>
+          {c.kind === "webhook" && <MenuItem onSelect={() => renew.mutate()}>New signing secret</MenuItem>}
+          <MenuSeparator />
+          <MenuItem danger onSelect={() => setRemoving(true)}>Remove</MenuItem>
+        </Menu>
+      </div>
+      <Confirm open={removing} onOpenChange={setRemoving} title={`Remove ${c.name}?`} action="Remove" pending={remove.isPending} onConfirm={() => remove.mutate()}>
+        Its key is deleted, and messages still waiting are not sent. To pause it, switch it off instead.
+      </Confirm>
+    </li>
+  );
+}

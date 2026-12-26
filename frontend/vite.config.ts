@@ -17,7 +17,9 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
         secure: false,
-      }
+      },
+      // The description of the API, linked from Settings, Connections
+      '^/(docs|openapi.json)$': { target: 'http://localhost:8000', changeOrigin: true },
     }
   }
 });

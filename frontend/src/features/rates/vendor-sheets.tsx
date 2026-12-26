@@ -24,10 +24,10 @@ export function RateSheets({ vendorId }: { vendorId: number }) {
   });
   return (
     <Panel flush title="Rate sheets" actions={canEdit && <Button size="sm" loading={upload.isPending} icon={<Upload className="size-3.5" />} onClick={() => input.current?.click()}>Add a sheet</Button>}>
-      <input ref={input} type="file" accept=".xlsx,.xlsm,.csv" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload.mutate(file); }} />
+      <input ref={input} type="file" accept=".xlsx,.xlsm,.csv,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload.mutate(file); }} />
       {list.isPending ? <SkeletonRows rows={1} />
         : list.isError ? <p className="pb-4 text-sm text-over">{list.error.message}</p>
-        : !list.data.length ? <p className="pb-5 text-muted">Add the Excel or CSV file with your contract rates. New requests are priced from it, and their bills are checked against it.</p>
+        : !list.data.length ? <p className="pb-5 text-muted">Add the Excel, CSV or PDF file with your contract rates. New requests are priced from it, and their bills are checked against it.</p>
         : (
           <ul className="divide-y divide-line">
             {list.data.map((s) => (

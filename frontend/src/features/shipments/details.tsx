@@ -12,7 +12,7 @@ import { InlineField } from "./inline-field";
 
 type Shipment = S["ShipmentOut"];
 type Patch = S["ShipmentPatch"];
-type TextKey = "shipper" | "consignee" | "carrier" | "vessel" | "bl_no" | "booking_no" | "customer_ref" | "contact_name" | "contact_email"
+type TextKey = "shipper" | "consignee" | "carrier" | "vessel" | "bl_no" | "booking_no" | "customer_ref" | "external_ref" | "contact_name" | "contact_email"
   | "commodity" | "packages" | "equipment" | "hs_code" | "incoterm" | "origin" | "destination" | "origin_country" | "destination_country" | "pickup_address" | "delivery_address" | "special_instructions";
 
 export function Details({ shipment: s, actions, canEdit }: { shipment: Shipment; actions: ShipmentActions; canEdit: boolean }) {
@@ -63,6 +63,7 @@ export function Details({ shipment: s, actions, canEdit }: { shipment: Shipment;
           {text("contact_name", "Contact")}
           {text("contact_email", "Email", { type: "email" })}
           {text("customer_ref", "Their reference", { mono: true })}
+          {text("external_ref", "In your TMS", { mono: true })}
           {pick("partner_id", "Vendor", s.partner && { id: s.partner.id, name: s.partner.company }, vendors?.map((v) => ({ id: v.id, name: v.company })), "No vendor", "/vendors")}
           {pick("owner_id", "Handled by", s.owner, team?.filter((u) => u.active), "Nobody yet")}
         </Group>

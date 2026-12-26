@@ -149,7 +149,14 @@ def replacements(db: Session, shipment: Shipment) -> list[s.PartnerSuggestion]:
     )
     job = _job(shipment)
     ranked = partners.rank(db, job, asked)
-    fits = [x for points, x in ranked if x.partner.id != shipment.partner_id and points > 20]
+    modes = dict(db.execute(select(Partner.id, Partner.modes)).all())
+    fits = [
+        x
+        for points, x in ranked
+        if points > 20
+        and x.partner.id != shipment.partner_id
+        and (not job.mode or not modes[x.partner.id] or job.mode in modes[x.partner.id])
+    ]
     return fits[:12]
 
 
