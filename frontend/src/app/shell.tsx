@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  BarChart3, Bot, Building2, CheckSquare, ChevronDown, FileText, Inbox, LogOut, Menu as MenuIcon, Monitor, Moon, Plus, Receipt, Search,
-  Settings, Ship, Sun, Sunrise, Truck, Users, type LucideIcon,
+  Building2, CheckSquare, CreditCard, FileText, LogOut, MailX, Monitor, Moon, Plus, Receipt, Search, Settings, Ship, Sun, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { NAME } from "@/lib/brand";
@@ -11,32 +10,17 @@ import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { setTheme, useTheme } from "@/lib/theme";
-import { Avatar, Drawer, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
+import { Avatar, Drawer, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
 import { countJobs } from "@/features/desk/queue";
+import { AGENTS, MAIN, RECORDS, type Badges, type Place } from "./places";
+import { BottomNav, TopNav } from "./top-nav";
 import { CommandPalette } from "./command-palette";
 import { ShortcutSheet } from "./shortcut-sheet";
 
-interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
+const APPROVALS: Place = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare };
+const SETTINGS: Place = { to: "/settings", label: "Settings", icon: Settings };
+const CLIENTS: Place = { to: "/clients", label: "Clients", icon: Users };
 
-/** Four places cover a normal day. The rest stands behind them, or under More where there is no room. */
-const MAIN: Item[] = [
-  { to: "/", label: "Today", icon: Sunrise, badge: "today", key: "1" },
-  { to: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", key: "2" },
-  { to: "/quotes", label: "Quotes", icon: FileText, key: "3" },
-  { to: "/shipments", label: "Shipments", icon: Ship, key: "4" },
-];
-const RECORDS: Item[] = [
-  { to: "/invoices", label: "Invoices", icon: Receipt, key: "5" },
-  { to: "/vendors", label: "Vendors", icon: Truck, key: "6" },
-  { to: "/customers", label: "Customers", icon: Building2, key: "7" },
-  { to: "/reports", label: "Reports", icon: BarChart3, key: "8" },
-];
-const APPROVALS: Item = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare };
-const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
-const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
-const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
-
-const ALSO = [...RECORDS, AGENTS];
 /** What people start by hand, from any page. */
 const START: [string, string, LucideIcon, "quotes" | "shipments" | "invoices" | "contacts"][] = [
   ["Quote from a message", "/quotes?new=1", FileText, "quotes"], ["Shipment", "/shipments?new=1", Ship, "shipments"], ["Invoice", "/invoices?new=1", Receipt, "invoices"],
@@ -56,26 +40,13 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-function useBadges() {
+function useBadges(): Badges {
   const counts = useQuery({ queryKey: [...keys.threads, "counts"], queryFn: () => call(client.GET("/api/v1/threads/counts")), refetchInterval: 30_000 }).data;
   const desk = useQuery({ queryKey: keys.desk, queryFn: () => call(client.GET("/api/v1/desk")), refetchInterval: 60_000 }).data;
   return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0 };
 }
 
-/** Only words. The one you are on is ink with a line under it. */
-const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-base transition-colors after:absolute after:inset-x-2.5 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
-
-function TopLink({ item, count }: { item: Item; count?: number }) {
-  return (
-    <NavLink to={item.to} end={item.to === "/"} className={({ isActive }) => topLink(isActive)}>
-      {item.label}{!!count && <Count n={count} />}
-    </NavLink>
-  );
-}
-
-const Count = ({ n, className }: { n: number; className?: string }) => <span className={cn("num text-xs text-muted", className)}>{n > 99 ? "99+" : n}</span>;
-
-function DrawerLink({ item, onClick }: { item: Item; onClick: () => void }) {
+function DrawerLink({ item, onClick }: { item: Place; onClick: () => void }) {
   return (
     <NavLink to={item.to} onClick={onClick} className={({ isActive }) => cn("flex h-12 items-center gap-3.5 rounded px-3 text-md font-medium", isActive ? "bg-sunken" : "hover:bg-sunken")}>
       <item.icon className="size-5 text-muted" aria-hidden />{item.label}
@@ -134,19 +105,6 @@ function AccountMenu({ wide }: { wide?: boolean }) {
   );
 }
 
-/** What is needed now and then, not every hour. */
-function MoreMenu() {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const all = ALSO;
-  const here = all.find((r) => pathname.startsWith(r.to));
-  return (
-    <Menu align="start" trigger={<button type="button" className={topLink(Boolean(here))}>{here?.label ?? "More"}<ChevronDown className="size-3.5" aria-hidden /></button>}>
-      {all.map((r) => <MenuItem key={r.to} icon={<r.icon />} onSelect={() => navigate(r.to)}>{r.label}</MenuItem>)}
-    </Menu>
-  );
-}
-
 export function Shell({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -163,9 +121,14 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // A key moves the flag. Without this the word clicked before keeps the focus, and its ring stays behind.
+  const go = (to: string) => {
+    if (document.activeElement instanceof HTMLElement && document.activeElement.closest('nav[aria-label="Main"]')) document.activeElement.blur();
+    navigate(to);
+  };
   useShortcuts({
     "?": () => setSheet(true), "/": () => setPalette(true),
-    ...Object.fromEntries([...MAIN, ...RECORDS].map((i) => [i.key!, () => navigate(i.to)])),
+    ...Object.fromEntries([...MAIN, ...RECORDS].map((i) => [i.key!, () => go(i.to)])),
   });
   // The server refuses everything else until a temporary password is replaced.
   useEffect(() => {
@@ -176,6 +139,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const immersive = /^\/inbox\/\d+/.test(location.pathname) || (location.pathname === "/" && new URLSearchParams(location.search).has("do"));
   const start = START.filter(([, , , needs]) => me?.permissions.includes(needs));
   const admin = me?.platform_admin && !me.support;
+  const days = me?.plan.trial_days_left;
+  const notice = me?.plan.payment_failed ? "Payment failed" : days === 1 ? "Last day of your trial" : `${days} days left in your trial`;
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
@@ -193,43 +158,38 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/settings/billing" className="rounded-sm font-medium underline underline-offset-[3px]">Choose a plan</NavLink>
         </div>
       )}
-      <header className="hidden h-[72px] shrink-0 items-center gap-5 border-b border-line bg-panel px-6 lg:flex xl:px-8">
+      <header className="hidden h-[72px] shrink-0 items-center gap-5 border-b border-line bg-panel px-6 lg:flex min-[1600px]:gap-7 min-[1440px]:px-8">
         <NavLink to="/" className="inline-flex shrink-0 rounded-sm" aria-label={`${NAME}, go to today`}><Logo /></NavLink>
-        <nav aria-label="Main" className="flex items-center xl:gap-0.5">
-          {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
-          <span aria-hidden className="mx-2 hidden h-5 w-px bg-line xl:block" />
-          <span className="hidden items-center xl:flex">{ALSO.map((i) => <TopLink key={i.to} item={i} />)}</span>
-          <span className="xl:hidden"><MoreMenu /></span>
-        </nav>
+        <TopNav badges={badges} />
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           {me && !me.plan.ended && (me.plan.payment_failed || (me.plan.trial_days_left != null && me.plan.trial_days_left <= 7)) && (
-            <NavLink to="/settings/billing" className={cn("mr-2 flex h-8 items-center rounded-full px-2 text-sm hover:text-ink", me.plan.payment_failed ? "text-over" : "text-muted")}>{me.plan.payment_failed ? "Payment failed" : me.plan.trial_days_left === 1 ? "Last day of your trial" : `${me.plan.trial_days_left} days left in your trial`}</NavLink>
+            <NavLink to="/settings/billing" title={notice} className={cn("relative flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-sm transition-colors hover:bg-sunken", me.plan.payment_failed ? "text-over" : "text-muted hover:text-ink")}>
+              <span aria-hidden className="min-[1760px]:hidden">{me.plan.payment_failed ? <CreditCard className="size-[18px]" /> : days === 1 ? "Last day" : `${days} days left`}</span>
+              {me.plan.payment_failed && <span aria-hidden className="absolute left-[23px] top-1.5 size-2 rounded-full bg-over ring-2 ring-panel min-[1760px]:hidden" />}
+              <span className="sr-only min-[1760px]:not-sr-only">{notice}</span>
+            </NavLink>
           )}
           {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="flex h-8 shrink-0 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" /><span className="min-[1600px]:hidden">No mailbox</span><span className="hidden min-[1600px]:inline">Connect a mailbox</span></NavLink>
+            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="relative flex h-9 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-sunken hover:text-ink"><MailX className="size-[18px]" aria-hidden /><span aria-hidden className="absolute left-[23px] top-1.5 size-2 rounded-full bg-flag ring-2 ring-panel" /><span className="sr-only min-[1760px]:not-sr-only">Connect a mailbox</span></NavLink>
           )}
-          <button type="button" onClick={() => setPalette(true)} className="hidden h-10 w-52 items-center gap-2.5 rounded-full border border-line bg-ground px-4 text-left text-muted transition-colors hover:border-edge hover:text-ink min-[1440px]:flex"><Search className="size-4" aria-hidden /><span className="flex-1">Search or ask</span><span className="text-xs">{mac ? "⌘ K" : "Ctrl K"}</span></button>
-          <span className="min-[1440px]:hidden"><IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton></span>
-          {start.length > 0 && (
-            <Menu trigger={<button type="button" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink pl-3.5 pr-4 text-ground transition-colors hover:bg-action-hover"><Plus className="size-4" aria-hidden />New</button>}>
-              {start.map(([label, to, Icon]) => <MenuItem key={to} icon={<Icon />} onSelect={() => navigate(to)}>{label}</MenuItem>)}
-            </Menu>
-          )}
+          {/* Asking and starting are one tool. New is white: the ink on this bar is the flag, and the page has its own main button. */}
+          <div className="flex h-11 shrink-0 items-center rounded-full bg-sunken p-1">
+            <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask" aria-keyshortcuts="Control+K Meta+K" title={`Search or ask (${mac ? "⌘ K" : "Ctrl K"})`} className="flex h-9 items-center gap-2.5 rounded-full px-2.5 text-left text-muted transition-colors hover:text-ink min-[1440px]:pl-3 min-[1440px]:pr-4 min-[1600px]:w-52 min-[1600px]:pr-2.5">
+              <Search className="size-4 shrink-0" aria-hidden />
+              <span className="hidden flex-1 whitespace-nowrap min-[1440px]:block">Search or ask</span>
+              <span className="hidden text-xs min-[1600px]:block">{mac ? "⌘ K" : "Ctrl K"}</span>
+            </button>
+            {start.length > 0 && (
+              <Menu trigger={<button type="button" className="group flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-panel pl-3 pr-4 font-medium dark:bg-line text-ink shadow-[0_1px_2px_rgb(var(--shadow)/0.18)] transition-shadow hover:shadow-[0_3px_10px_-2px_rgb(var(--shadow)/0.35)]"><Plus className="size-4 transition-transform duration-200 group-data-[state=open]:rotate-45" aria-hidden />New</button>}>
+                {start.map(([label, to, Icon]) => <MenuItem key={to} icon={<Icon />} onSelect={() => navigate(to)}>{label}</MenuItem>)}
+              </Menu>
+            )}
+          </div>
           <AccountMenu />
         </div>
       </header>
       <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
-      {!immersive && (
-        <nav aria-label="Main" className="grid shrink-0 grid-cols-5 border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {MAIN.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === "/"} className={({ isActive }) => cn("relative flex h-[62px] flex-col items-center justify-center gap-1 text-xs focus-visible:ring-inset focus-visible:ring-offset-0", isActive ? "font-medium text-ink" : "text-muted")}>
-              <i.icon className="size-[22px] stroke-[1.5]" aria-hidden />{i.label}
-              {!!(i.badge && badges[i.badge]) && <Count n={badges[i.badge]} className="absolute left-1/2 top-1.5 ml-3.5 text-[11px] leading-4" />}
-            </NavLink>
-          ))}
-          <button type="button" onClick={() => setMore(true)} className="flex h-[62px] flex-col items-center justify-center gap-1 text-xs text-muted"><MenuIcon className="size-[22px] stroke-[1.5]" aria-hidden />More</button>
-        </nav>
-      )}
+      {!immersive && <BottomNav badges={badges} onMore={() => setMore(true)} />}
 
       <Drawer open={more} onOpenChange={setMore} title="More">
         <div className="-mx-2 flex min-h-full flex-col gap-0.5">

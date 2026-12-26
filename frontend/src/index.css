@@ -170,3 +170,14 @@
   @keyframes print { from { transform: translateY(-100%); } }
   @keyframes blink { 50% { opacity: 0.15; } }
 }
+
+/* The bar: a flag on a mast stands where you are, and sails to where you go. See app/top-nav.tsx. */
+@layer components {
+  .place-flag, .place-slide { transition: clip-path 0.42s cubic-bezier(0.3, 1.2, 0.4, 1), transform 0.42s cubic-bezier(0.3, 1.2, 0.4, 1); }
+  .place-cut { clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+  .place-link::before { content: ""; @apply absolute inset-0 -z-10 bg-sunken opacity-0 transition-opacity; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+  .place-link { isolation: isolate; }
+  .place-link:hover::before { @apply opacity-100; }
+  .hoist { animation: hoist 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+  @keyframes hoist { from { opacity: 0; transform: translateY(16px); } }
+}

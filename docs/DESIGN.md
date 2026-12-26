@@ -40,6 +40,8 @@ where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashe
 labels, no small line above a heading.
 
 **Layout.** 1280px for Today and lists, 920px for a quote or shipment. All nine places are in the bar at the top from 1280px on.
+The place you are on is our mark: an ink flag on a mast that stands on the bar's line and moves to where you go
+(`app/top-nav.tsx`). It is the only ink on the bar, so *New* is white. Counts there are ochre, because a person must act.
 Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
 Quote and shipment pages also open inside Today, so size them with container queries, not screen width.
 
