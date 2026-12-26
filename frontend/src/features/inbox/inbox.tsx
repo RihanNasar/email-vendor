@@ -95,10 +95,13 @@ export function Inbox() {
   );
 }
 
-const NoneOpen = ({ waiting, next }: { waiting: number; next: () => void }) => (
+const NoneOpen = ({ waiting, next }: { waiting: number; next: () => void }) => waiting ? (
   <div className="grid h-full place-items-center">
-    <Empty icon={<Mail />} title={waiting ? "Pick a conversation" : "Nothing to open here"} action={waiting > 0 && <Button onClick={next}>Open the first one<Kbd>J</Kbd></Button>}>
-      {waiting > 0 && "Work down the list from the top. Finish one and the next opens."}
-    </Empty>
+    <Empty icon={<Mail />} title="Pick a conversation" action={<Button onClick={next}>Open the first one<Kbd>J</Kbd></Button>}>Work down the list from the top. Finish one and the next opens.</Empty>
   </div>
+) : (
+  <Empty className="mx-auto max-w-2xl px-8 lg:!grid-cols-1" icon={<Mail />} title="Nothing waits for an answer"
+    example={[["Najd Home", "Please quote 2 x 40HC, Shanghai to Jeddah", "A quote was started", "08:12"], ["Gulf Line", "Our rate is USD 4,475 all in", "Added to the quote", "09:40"], ["Desert Haul", "The truck broke down before the border", "Shipment put on hold", "10:05"]]}>
+    New mail is sorted as it comes in, and what it asks for is already prepared when you open it.
+  </Empty>
 );

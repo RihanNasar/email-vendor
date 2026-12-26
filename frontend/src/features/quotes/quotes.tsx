@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Plus, SlidersHorizontal } from "lucide-react";
@@ -98,13 +99,14 @@ export function Quotes() {
       </PageHeader>
 
       <PageBody>
-        {quotes.isPending ? <div className="sheet"><SkeletonRows rows={8} /></div>
+        {quotes.isPending ? <div className="card"><SkeletonRows rows={8} /></div>
           : quotes.isError ? <ErrorState error={quotes.error} retry={() => void quotes.refetch()} />
           : shown.length === 0 ? (
-            <div className="sheet">
+            <div className="card">
               {filtered && (quotes.data.items.length > 0 || q || customerId)
                 ? <Empty icon={<FileText />} title="No quotes match" action={<Button onClick={clear}>Clear the filters</Button>}>Try another word, or look at all stages.</Empty>
-                : <Empty icon={<FileText />} title={quotes.data.total ? "Nothing active right now" : "No quotes yet"}
+                : <Empty icon={<FileText />} example={quotes.data.total ? undefined : [["Najd Home", "Shanghai to Jeddah, 2 x 40HC", "3 offers in, pick one", "USD 4,475"], ["Tamkeen", "Foshan to Riyadh", "Weight is missing, question written", "Due 14:00"], ["Bluepeak Medical", "Mumbai to Dubai, by air", "Written, approve to send", "USD 1,775"]]}
+                    title={quotes.data.total ? "Nothing active right now" : "No quotes yet"}
                     action={quotes.data.total ? <Button onClick={() => set({ stage: "all" })}>Show won and lost</Button> : canEdit && <Button variant="primary" onClick={() => set({ new: "1" })}>New quote</Button>}>
                     Requests that arrive by email appear here on their own. For a phone call or a WhatsApp message, paste it in and the details are read out for you.
                   </Empty>}
@@ -112,7 +114,7 @@ export function Quotes() {
           ) : (
             <>
               {board && <div className="hidden md:block"><QuoteBoard rows={shown} base={base} /></div>}
-              <div className={board ? "md:hidden" : undefined}><QuoteList rows={board ? shown.filter((r) => inStage(r, stage)) : shown} base={base} /></div>
+              <div className={cn(board ? "md:hidden" : "card")}><QuoteList rows={board ? shown.filter((r) => inStage(r, stage)) : shown} base={base} /></div>
               {quotes.data.total > quotes.data.items.length && (
                 <p className="mt-3 text-sm text-muted">Showing the newest {quotes.data.items.length} of {quotes.data.total}. Search to find older ones.</p>
               )}

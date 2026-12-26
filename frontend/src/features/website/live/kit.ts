@@ -7,7 +7,7 @@ export type Random = () => number;
 export const random = (seed: number): Random => () => { seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0; return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296; };
 export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10); };
 
-/** The website's ground, `--ground` of `.site` in index.css. Everything is lighter or darker than it by a factor. */
+/** The page's ground, `--ground` in index.css. Everything is lighter or darker than it by a factor. */
 const GROUND = { light: new T.Color("rgb(248,247,244)"), dark: new T.Color("rgb(24,23,21)") };
 const TONES: Record<"light" | "dark", Record<Tone, number | [number, number, number]>> = {
   light: { clay: 1.08, soft: 0.96, ink: 0.05, plate: 0.985, hull: 1.08, red: [0.5, 0.085, 0.045] },

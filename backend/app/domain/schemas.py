@@ -1783,6 +1783,7 @@ class PublicPlans(BaseModel):
     trial_days: int
     currency: Currency
     contact_email: Optional[str]
+    contact_phone: Optional[str]
     plans: list[PlanOut]
 
 

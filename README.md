@@ -83,6 +83,7 @@ trial are in one file, `backend/app/domain/plans.py`; the website, the app and S
 | `SIGNUP_ENABLED=true` | Shows the website at `/` and opens sign-up. |
 | `SYSTEM_EMAIL_FROM`, `SYSTEM_SMTP_*` | Sends "confirm your email" and "choose a new password". Sign-up stays closed without it. |
 | `SALES_EMAIL` | "Write to us" on the website and under Settings, Plan. |
+| `SALES_PHONE` | "Talk to us" on the website. Shows the page with prices, also while sign-up is closed. |
 | `STRIPE_SECRET_KEY` | Card payment. Products and prices are made in Stripe by themselves on first use. Try a test key first. |
 | `STRIPE_WEBHOOK_SECRET` | From the webhook you add in Stripe for `<backend>/api/v1/billing/webhook`, with the events `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`. |
 

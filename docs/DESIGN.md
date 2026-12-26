@@ -3,8 +3,10 @@
 People work in this eight hours a day, on a desktop, between phone calls. They also check it on a phone at a
 terminal gate. It should feel like good equipment: clear, quick, hard to misuse.
 
-**The idea.** White space does the work. The ground is Cloud Dancer (Pantone 11-4201, `#F0EEE9`); a lighter white lies on
-it with a soft shadow; ink is the only strong colour. If a screen feels busy, take something away before restyling it.
+**The idea.** White space does the work, but no page is empty. The ground is a white one shade above Cloud Dancer (Pantone
+11-4201), which is kept for what is sunk into it. Pure white sheets (`.card`, `.relief`) lie on top with a soft shadow; ink is
+the only strong colour. A list lies on a sheet. A page with nothing on it yet shows what it will look like (`Empty` with
+`example`). *Today* has the work on the left and how things stand on the right (`desk/glance.tsx`).
 
 **One thing at a time.** Each page puts one thing in front, on the raised white surface (`.relief`): the late jobs, the
 offers to choose from, the price to send. Everything else is one line that says how it stands and opens on request
@@ -19,15 +21,15 @@ when it is one click away, and never for fraud warnings, holds, lateness or mone
 - `action` (ink): the primary button. One per view.
 - `flag` ochre: a person must act. `over` clay: late, failed, on hold, or costing money. `clear` green: verified, paid.
 - Only `flag` and `over` tags are tinted; other states are plain words. Never colour alone. Links are ink, underlined.
-- Dark mode turns it around: Cloud Dancer becomes the type.
+- White is the default, whatever the device is set to. Dark is there for whoever chooses it, and turns it around.
 
 **Maps** (`src/map`) are white relief with one thin line, shown only where something moves: a shipment, the shipments
 map, the customer's tracking page, sign-in. Positions are worked out from dates, so say so where it could read as live.
 
-**The website** has three live scenes of white clay (`docs/scenes`), and examples made of the app's own pieces. It is always light and a shade
-whiter than the app (`.site` in `index.css`), whatever the device is set to. It lets people do things instead of reading
-lists: the crane (`quay.tsx`, `desk.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
-(`connects.tsx`). The full list is one click away (`everything.tsx`). All of it is what the app does today: change it with the
+**The website** has three live scenes of white clay (`docs/scenes`), and examples made of the app's own pieces. It is
+always white, whatever is chosen in the app. It lets people do things instead of reading lists: the crane (`quay.tsx`,
+`desk.tsx`), the clock (`day.tsx`), the tags and the printer (`faq.tsx`), the menu on cables (`halyard.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
+(`connects.tsx`). Everything else is behind seven doors (`everything.tsx`). All of it is what the app does today: change it with the
 app. Everything works with the keyboard, and without the 3D.
 The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
 
@@ -37,7 +39,7 @@ where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashe
 **Type.** One family, Host Grotesk. Titles (`font-head`) are larger, not heavier. Sentence case everywhere. No all-caps
 labels, no small line above a heading.
 
-**Layout.** One column: 760px for Today, 920px for a quote or shipment, 1120px for lists. Generous room above a title.
+**Layout.** 1280px for Today and lists, 920px for a quote or shipment. All nine places are in the bar at the top from 1280px on.
 Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
 Quote and shipment pages also open inside Today, so size them with container queries, not screen width.
 

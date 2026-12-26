@@ -51,12 +51,12 @@ export function Customers() {
         </div>
       </PageHeader>
       <PageBody>
-        <div className={cn("sheet overflow-hidden", list.isPlaceholderData && "opacity-60 transition-opacity")}>
+        <div className={cn("card", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (q
               ? <Empty title="No customers match" action={<Button onClick={() => set({ q: null })}>Clear search</Button>}>Try part of the company name or email address.</Empty>
-              : <Empty icon={<Building2 />} title="No customers yet" action={canEdit && <Button variant="primary" onClick={() => set({ new: "1" })}>Add customer</Button>}>Anyone who writes in for a quote is added here on their own. You can also add one yourself.</Empty>)
+              : <Empty icon={<Building2 />} title="No customers yet" example={[["Najd Home", "sara@najdhome.example", "5 of 6 quotes won", "USD 11,143"], ["Orchid Retail", "logistics@orchid.example", "1 active shipment", "USD 9,836"], ["Verde Foods", "lucia@verde.example", "Wrote 3 days ago", "USD 8,112"]]} action={canEdit && <Button variant="primary" onClick={() => set({ new: "1" })}>Add customer</Button>}>Anyone who writes in for a quote is added here on their own. You can also add one yourself.</Empty>)
             : <CustomerRows rows={rows} sort={sort} onSort={onSort} />}
         </div>
       </PageBody>

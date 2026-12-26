@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     signup_enabled: bool = False
     # Shown on the website and in billing for "write to us".
     sales_email: str = ""
+    # Shown on the website, as people should read it: "+44 20 7946 0000".
+    sales_phone: str = ""
     # Mail from the platform itself (confirm your address, new password). Not a client's mailbox.
     system_email_from: str = ""
     system_smtp_server: str = ""

@@ -79,6 +79,7 @@ def public_plans():
         trial_days=plans.TRIAL_DAYS,
         currency=plans.CURRENCY,
         contact_email=settings.sales_email or None,
+        contact_phone=settings.sales_phone or None,
         plans=billing.offer(),
     )
 

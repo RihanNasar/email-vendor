@@ -1,55 +1,64 @@
 /** The website. What it does, what it will not do, what it costs. Every claim here is something the app does today. */
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Phone } from "lucide-react";
 import type { S } from "@/api/client";
 import { Logo } from "@/app/shell";
+import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
-import { plural } from "@/lib/format";
+import { fmtMoney, plural } from "@/lib/format";
 import { setSite } from "@/lib/theme";
-import { Button, buttonClass, Dialog, Fold } from "@/ui";
+import { buttonClass } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
 import { Connects } from "./connects";
 import { Telegraph } from "./crew";
 import { Everything } from "./everything";
 import { Game } from "./game";
-import { Quay } from "./quay";
+import { Day } from "./day";
+import { Ask } from "./faq";
+import { Head, type Place } from "./halyard";
+import { PROBLEMS, Quay, sendFor } from "./quay";
 import { Scene } from "./scene";
 
-const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, plans: [] };
+/** Each of these is counted, not claimed. */
+const FACTS = [["16", "agents, and you set how far each may go"], ["5", "kinds of rate sheet: Excel, CSV, PDF, scan, photo"], ["4 hours", "between questions to the shipping line about your cargo"], ["0", "prices sent without your yes"]] as const;
+const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, contact_phone: null, plans: [] };
 
 export function Landing() {
   const plans = usePlans();
   useLayoutEffect(() => { setSite(true); return () => setSite(false); }, []);
-  const [all, setAll] = useState(false);
   const [interval, setInterval] = useState<Interval>("month");
   useEffect(() => { document.title = `${NAME}, for freight forwarders`; return () => { document.title = NAME; }; }, []);
   // On a private install there is nothing to sell: go to the door.
-  const open = plans.data && (plans.data.signup_open || plans.data.contact_email);
+  const open = plans.data && (plans.data.signup_open || plans.data.contact_email || plans.data.contact_phone);
   if (!__WEBSITE__ && !open && (plans.isError || plans.data)) return <Navigate to="/sign-in" replace />;
   if (!__WEBSITE__ && !plans.data) return <div className="min-h-dvh" />;
   // Our own website shows without a backend too: no prices then, and no door that leads nowhere.
   const door = Boolean(plans.data);
   const p = open ? plans.data! : NOTHING_FOR_SALE;
   const mail = p.contact_email ? `mailto:${p.contact_email}` : undefined;
+  const call = p.contact_phone ? `tel:${p.contact_phone.replace(/[^+\d]/g, "")}` : undefined;
   const start = ({ size = "lg", className, plan = "team" }: { size?: "md" | "lg"; className?: string; plan?: string } = {}) => p.signup_open
     ? <Link to={`/sign-up?plan=${plan}&pay=${interval}`} className={buttonClass("primary", size, className)}>Try it free{size === "lg" && <ArrowRight className="size-4" aria-hidden />}</Link>
+    : call ? <a href="#talk" className={buttonClass("primary", size, className)}>Talk to us</a>
     : mail ? <a href={mail} className={buttonClass("primary", size, className)}>Write to us</a>
     : door ? <Link to="/sign-in" className={buttonClass("primary", size, className)}>Sign in</Link>
     : size === "lg" ? <a href="#help" className={buttonClass("primary", size, className)}>See how it helps</a> : null;
-  const wrap = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
+  const places: Place[] = [
+    { id: "day", label: "Your day", short: "Turn the clock" }, { id: "features", label: "Features", short: "Seven areas" }, { id: "play", label: "Play", short: "Find the mistake" }, { id: "crew", label: "Who decides", short: "Pull the lever" },
+    { id: "connects", label: "Connections", short: "What you use" }, ...(p.plans.length ? [{ id: "pricing", label: "Pricing", short: "Per company" }] : []), { id: "ask", label: "Questions", short: "Pull a tag" },
+  ];
+  const each = p.plans.flatMap((x) => (x.people ? [Math.round(x.month / x.people)] : [])).sort((a, b) => a - b).map((n) => fmtMoney(n, p.currency, { cents: false })).join(" to ");
+  const wrap = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
   const months = Math.min(...p.plans.map(freeMonths));
   return (
-    <div className="min-h-dvh overflow-x-clip">
+    <div id="top" className="min-h-dvh overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
-      <header className="sticky top-0 z-40 bg-ground/95">
-        <div className={`${wrap} flex h-[72px] items-center gap-2 md:gap-6`}>
-          <Logo className="mr-auto" />
-          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#help" className="rounded-sm hover:text-ink">How it helps</a><a href="#play" className="rounded-sm hover:text-ink">Play</a><a href="#crew" className="rounded-sm hover:text-ink">Who decides</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
-          {(p.signup_open || mail) && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
-          {start({ size: "md", className: p.signup_open || mail ? "max-sm:hidden" : undefined })}
-        </div>
-      </header>
+      <Head places={places} phone={<div className="flex flex-wrap items-center gap-3">{start()}{call && <a href={call} className="num rounded-sm px-2 py-2 text-lg">{p.contact_phone}</a>}</div>}>
+        {call && <a href={call} className="num hidden h-10 items-center gap-2 rounded-sm whitespace-nowrap px-2 text-muted hover:text-ink min-[1360px]:flex"><Phone className="size-4" aria-hidden />{p.contact_phone}</a>}
+        {door && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
+        {(p.signup_open || call || mail) && start({ size: "md", className: "max-sm:hidden" })}
+      </Head>
 
       <main id="main">
         <section className="overflow-x-clip">
@@ -61,14 +70,29 @@ export function Landing() {
           <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
         </section>
 
-        <section className={`${wrap} py-24 md:py-44`}>
-          <p className="max-w-[24ch] font-head text-[34px] leading-[1.12] md:text-[clamp(42px,4.5vw,64px)] md:leading-[1.06]">A purser is the officer on a ship who looks after the papers and the money. <span className="text-muted">This one looks after yours.</span></p>
+        <section aria-label="In short" className={`${wrap} relative z-10 -mt-2 md:-mt-10`}>
+          <dl className="grid grid-cols-2 overflow-hidden rounded-lg bg-panel shadow-relief lg:grid-cols-4">
+            {FACTS.map(([big, text], i) => <div key={big} className={cn("flex flex-col-reverse justify-end p-5 md:p-8", i % 2 && "border-l border-line", i > 1 && "max-lg:border-t", i === 2 && "lg:border-l", "border-line")}><dt className="mt-1 text-muted">{text}</dt><dd className="font-head text-[30px] leading-none md:text-[44px]">{big}</dd></div>)}
+          </dl>
         </section>
 
-        <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+        <section id="day" aria-labelledby="day-title" className={`${wrap} scroll-mt-20 py-20 md:py-32`}>
+          <div className="mb-10 grid items-end gap-x-12 gap-y-5 md:mb-14 md:grid-cols-2">
+            <h2 id="day-title" className="text-[34px] leading-[1.08] md:text-[60px]">Your day, with a purser on board</h2>
+            <p className="max-w-[46ch] text-lg text-muted">On a ship, the purser is the officer who looks after the papers and the money. This one looks after yours. Turn the clock and watch.</p>
+          </div>
+          <Day />
+        </section>
+
+        <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
           <h2 id="help-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">What is on your desk today?</h2>
           <p className="mb-10 mt-4 text-lg text-muted md:mb-14">Pick a box. The crane does the rest.</p>
           <Quay />
+        </section>
+
+        <section id="features" aria-labelledby="features-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+          <h2 id="features-title" className="mb-10 max-w-[16ch] md:mb-14 text-[34px] leading-[1.08] md:text-[60px]">Everything on board</h2>
+          <Everything />
         </section>
 
         <section id="play" aria-labelledby="play-title" className="scroll-mt-20 pb-6 md:pb-12">
@@ -81,43 +105,43 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-24 md:py-40`}>
+        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-20 md:py-28`}>
           <h2 id="crew-title" className="max-w-[15ch] text-[34px] leading-[1.08] md:text-[60px]">You are the captain. How fast?</h2>
           <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Sixteen agents, one lever here, one for each in the app. Pull it.</p>
           <Telegraph />
         </section>
 
-        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
           <h2 id="connects-title" className="mb-10 max-w-[12ch] md:mb-14 text-[34px] leading-[1.08] md:text-[60px]">What do you work with?</h2>
           <Connects />
         </section>
 
-        {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}>
+        {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-            <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">One price for the company</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Not per person. Colleagues who only look are free.</p></div>
+            <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">One price for the company</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Not per person: a full team pays {each} each. Colleagues who only look are free.</p></div>
             <div className="flex items-center gap-3"><IntervalPick value={interval} onChange={setInterval} />{months > 0 && <span className="text-sm text-muted">{plural(months, "month")} free by the year</span>}</div>
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             {p.plans.map((x) => <PlanCard key={x.key} plan={x} interval={interval} currency={p.currency} lifted={x.key === "team"}>{start({ plan: x.key, className: "w-full" })}</PlanCard>)}
           </div>
-          <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.at(-1)?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{mail && <> More people, or your own server? <a href={mail} className="link text-ink">Write to us</a>.</>}</p>
+          <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.at(-1)?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{(call || mail) && <> More people, or your own server? <a href="#talk" className="link text-ink">Talk to us</a>.</>}</p>
         </section>}
 
-        <section className={`${wrap} pb-24 md:pb-36`} aria-label="Questions">
-          <h2 className="mb-6 text-[28px] md:text-[34px]">Before you ask</h2>
-          <div className="border-t border-line">
-            <Fold title="Do we have to change how we work?"><p className="max-w-[64ch] text-muted">No. You connect the mailbox you use now. Customers and vendors keep writing to the same address and never need an account.</p></Fold>
-            <Fold title="Which mailboxes work?"><p className="max-w-[64ch] text-muted">Any that allow IMAP and SMTP with a password or app password, such as Gmail. Signing in with Microsoft 365 is not there yet.</p></Fold>
-            <Fold title="Does it replace our transport system?"><p className="max-w-[64ch] text-muted">No, it works beside it. CargoWise can send shipments here and gets steps and dates back. SAP S/4HANA gets the vendor bills you approved. Any other system can use the API, and every change can be sent to it.</p></Fold>
-            <Fold title="How sure is it about a scanned rate sheet?"><p className="max-w-[64ch] text-muted">As sure as it says. A clean office scan usually reads in full. On a bad one, more rows wait for you to check, and until you do they are not used for a quote or a bill.</p></Fold>
-            <Fold title="Is the tracking live?"><p className="max-w-[64ch] text-muted">The shipping lines you connect are asked every few hours, and report departures, arrivals and new dates. The position on a map is worked out from those dates. It is not a satellite signal.</p></Fold>
-            <Fold title="Can an agent do something expensive?"><p className="max-w-[64ch] text-muted">No agent can send a price, a rate request or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise.</p></Fold>
-            <Fold title="What happens to our data?"><p className="max-w-[64ch] text-muted">Every company's data is kept apart, and your mailbox password is stored encrypted. Text from your mail is sent to an AI service to be read when AI is switched on. Card details are typed on Stripe's page and never reach us.</p></Fold>
-            <Fold title="How do we stop?"><p className="max-w-[64ch] text-muted">Under Settings, Plan, with one button. It runs until the end of what you paid for, and after that you can still look things up.</p></Fold>
-          </div>
-          <Button className="mt-8" onClick={() => setAll(true)}>The full list, for the thorough</Button>
-          <Dialog open={all} onOpenChange={setAll} size="lg" title="Everything in it"><Everything /></Dialog>
+        <section id="ask" aria-labelledby="ask-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-28`}>
+          <h2 id="ask-title" className="text-[34px] leading-[1.08] md:text-[60px]">Before you ask</h2>
+          <p className="mb-10 mt-4 text-lg text-muted md:mb-14">Pull a tag. The answer comes out of the machine.</p>
+          <Ask />
         </section>
+
+        {(call || mail) && <section id="talk" aria-labelledby="talk-title" className={`${wrap} scroll-mt-24 pb-14 md:pb-20`}>
+          <div className="grid items-end gap-x-12 gap-y-8 rounded-lg bg-ink p-7 text-ground md:grid-cols-[minmax(0,1fr)_auto] md:p-12">
+            <div><h2 id="talk-title" className="text-[30px] leading-[1.1] md:text-[46px]">Talk to a person</h2><p className="mt-3 max-w-[48ch] text-lg text-ground/70">Ask about prices, a bigger team or your own setup. Or bring last month's carrier bills, and we look at them together.</p></div>
+            <div className="flex flex-col gap-3">
+              {call && <a href={call} className="num flex min-h-14 items-center gap-3 whitespace-nowrap rounded-full bg-panel px-5 font-head text-lg sm:px-7 text-ink transition-colors hover:bg-sunken md:text-2xl"><Phone className="size-5" aria-hidden />{p.contact_phone}</a>}
+              {mail && <a href={mail} className="link self-center">{p.contact_email}</a>}
+            </div>
+          </div>
+        </section>}
 
         <section className="overflow-x-clip">
           <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-6 md:pt-16`}>
@@ -128,7 +152,18 @@ export function Landing() {
           <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" focus={[0.62, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[320px] md:-mt-[13vw] md:aspect-[2400/1000] md:h-auto" />
         </section>
       </main>
-      <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><Logo className="mr-auto text-ink" />{door && <Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>}{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>
+      <footer className="border-t border-line bg-panel">
+        <div className={`${wrap} grid gap-x-10 gap-y-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]`}>
+          <div><Logo className="text-[24px]" /><p className="mt-4 max-w-[30ch] text-muted">Quotes, shipments, bills and email for freight forwarders. You say yes.</p></div>
+          <Column title="Look around">{places.map((x) => <a key={x.id} href={`#${x.id}`}>{x.label}</a>)}</Column>
+          <Column title="On your desk">{PROBLEMS.map((x, n) => <button key={x.box} type="button" className="text-left" onClick={() => sendFor(n)}>{x.box}</button>)}</Column>
+          <Column title="Reach us">{call && <a href={call} className="num">{p.contact_phone}</a>}{mail && <a href={mail}>{p.contact_email}</a>}{door && <Link to="/sign-in">Sign in</Link>}{p.signup_open && <Link to="/sign-up">Try it free</Link>}<a href="#top">Back to top</a></Column>
+        </div>
+      </footer>
     </div>
   );
 }
+
+const Column = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div><h2 className="text-md">{title}</h2><div className="mt-3 flex flex-col items-start gap-2 text-muted [&>*]:rounded-sm hover:[&>*]:text-ink">{children}</div></div>
+);

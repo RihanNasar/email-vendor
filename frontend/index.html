@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f0eee9" />
+    <meta name="theme-color" content="#f8f7f4" />
     <meta name="description" content="Purser reads the mail your freight desk gets and prepares the quote, the shipment and the bill check. Connects to shipping lines, CargoWise and SAP. You say yes." />
     <title>Purser</title>
     <script>
@@ -13,7 +13,7 @@
         var t = localStorage.getItem("fp-theme");
         // The website at / is always light. Whoever is signed in sees the app there.
         if (location.pathname === "/" && !localStorage.getItem("fp-token")) document.documentElement.classList.add("site");
-        else if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
+        else if (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches))
           document.documentElement.classList.add("dark");
       } catch (e) {}
     </script>
