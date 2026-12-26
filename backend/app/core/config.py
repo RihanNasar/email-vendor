@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     openai_base_url: Optional[str] = None
     ai_model: str = "gpt-4o-mini"
     ai_timeout_seconds: float = 45
+    # Writes out voice messages from WhatsApp. Empty: they stay a file to listen to.
+    ai_transcribe_model: str = "gpt-4o-mini-transcribe"
 
     # Mailbox defaults. Values saved in the UI win over these.
     smtp_server: str = "smtp.gmail.com"
@@ -51,6 +53,12 @@ class Settings(BaseSettings):
     email_password: Optional[str] = None
     # "smtp" sends for real. "console" only records the message: use it for demos.
     mail_transport: Literal["smtp", "console"] = "smtp"
+
+    # Lets people connect a Microsoft 365 or Outlook.com mailbox by signing in. From an app registration at
+    # entra.microsoft.com, see docs/CONNECTING.md. "common" takes any company and private accounts.
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant: str = "common"
 
     # The website. Off by default: opening sign-up lets anyone start a trial on this server.
     signup_enabled: bool = False

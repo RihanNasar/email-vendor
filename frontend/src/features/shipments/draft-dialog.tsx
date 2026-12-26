@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCompany, useSendToast } from "@/api/hooks";
+import { typeAddress } from "@/lib/address";
+import { parseAddresses } from "@/features/inbox/text";
 import { plural } from "@/lib/format";
 import { Button, Dialog, Field, FileChip, Input, Textarea } from "@/ui";
 
@@ -15,11 +17,11 @@ export function DraftDialog({ draft, onClose, title }: { draft: S["OutboxOut"] |
 function DraftForm({ draft, onClose, title }: { draft: S["OutboxOut"]; onClose: () => void; title: string }) {
   const sendToast = useSendToast();
   const undoSeconds = useCompany()?.undo_seconds;
-  const [to, setTo] = useState(draft.to_emails.join(", "));
+  const [to, setTo] = useState(draft.to_emails.map(typeAddress).join(", "));
   const [subject, setSubject] = useState(draft.subject);
   const [body, setBody] = useState(draft.body);
   const path = { item_id: draft.id };
-  const recipients = to.split(/[,;\s]+/).filter(Boolean);
+  const recipients = parseAddresses(to);
   const changed = recipients.join() !== draft.to_emails.join() || subject !== draft.subject || body !== draft.body;
 
   const save = async () => {

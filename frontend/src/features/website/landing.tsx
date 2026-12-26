@@ -19,9 +19,10 @@ import { Ask } from "./faq";
 import { Head, type Place } from "./halyard";
 import { PROBLEMS, Quay, sendFor } from "./quay";
 import { Scene } from "./scene";
+import { Voyage } from "./voyage";
 
 /** Each of these is counted, not claimed. */
-const FACTS = [["16", "agents, and you set how far each may go"], ["5", "kinds of rate sheet: Excel, CSV, PDF, scan, photo"], ["4 hours", "between questions to the shipping line about your cargo"], ["0", "prices sent without your yes"]] as const;
+const FACTS = [["18", "agents, and you set how far each may go"], ["5", "kinds of rate sheet: Excel, CSV, PDF, scan, photo"], ["4 hours", "between questions to the shipping line about your cargo"], ["0", "prices sent without your yes"]] as const;
 const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, contact_phone: null, plans: [] };
 
 export function Landing() {
@@ -63,7 +64,7 @@ export function Landing() {
         <section className="overflow-x-clip">
           <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-12 md:pt-20`}>
             <h1 className="text-[44px] leading-[1.02] md:text-[clamp(46px,5.9vw,84px)]">Your inbox does <br className="max-md:hidden" />the freight work. <span className="text-muted">You say yes.</span></h1>
-            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the plan B, the check of the carrier's bill.</p>
+            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the email, the WhatsApp messages and the Excel sheet your forwarding desk runs on, and prepares what comes next. From the first hello to the paid invoice.</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, no card</p>}</div>
           </div>
           <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
@@ -81,6 +82,12 @@ export function Landing() {
             <p className="max-w-[46ch] text-lg text-muted">On a ship, the purser is the officer who looks after the papers and the money. This one looks after yours. Turn the clock and watch.</p>
           </div>
           <Day />
+        </section>
+
+        <section id="voyage" aria-labelledby="voyage-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+          <h2 id="voyage-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">One job, from hello to paid</h2>
+          <p className="mb-8 mt-4 max-w-[44ch] text-lg text-muted md:mb-10">Other tools help with a piece of it. Here nothing is typed twice, because it never leaves the ship.</p>
+          <Voyage />
         </section>
 
         <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
@@ -106,7 +113,7 @@ export function Landing() {
 
         <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-20 md:py-28`}>
           <h2 id="crew-title" className="max-w-[15ch] text-[34px] leading-[1.08] md:text-[60px]">You are the captain. How fast?</h2>
-          <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Sixteen agents, one lever here, one for each in the app. Pull it.</p>
+          <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Eighteen agents, one lever here, one for each in the app. Pull it.</p>
           <Telegraph />
         </section>
 

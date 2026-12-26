@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.db import get_db, utcnow
 from app.domain import schemas as s
 from app.domain.events import Actor
-from app.services import links, portal, quotes
+from app.services import links, portal, quotes, receivables
 
 router = APIRouter()
 
@@ -99,6 +99,15 @@ def public_quote_decision(token: str, body: s.PublicDecisionIn, db: Session = De
     quotes.customer_decision(db, quote, body.decision, body.note)
     db.commit()
     return links.public_quote(db, quote)
+
+
+@router.get("/public/invoice/{token}", response_model=s.PublicInvoice)
+def public_invoice(token: str, db: Session = Depends(get_db)):
+    """Remembers when they first looked."""
+    row = receivables.find_public(db, token)
+    row.viewed_at = row.viewed_at or utcnow()
+    db.commit()
+    return receivables.public(db, row)
 
 
 @router.get("/public/track/{token}", response_model=s.PublicTracking)

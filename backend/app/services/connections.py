@@ -27,8 +27,8 @@ from app.core.db import utcnow
 from app.domain import schemas as s
 from app.domain import settings_store, topics
 from app.domain.events import Actor, record
-from app.domain.models import ApiKey, Connection, Delivery, Event, Invoice, Partner, Quote, Shipment
-from app.services import cargowise, checks, sap
+from app.domain.models import ApiKey, Connection, CustomerInvoice, Delivery, Event, Invoice, Partner, Quote, Shipment
+from app.services import cargowise, checks, sap, whatsapp
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +47,7 @@ _CONFIG = {
     "webhook": ("header_name",),
     "slack": (),
     "whatsapp": ("phone_number_id", "to_numbers", "template", "language"),
+    "whatsapp_inbox": ("phone_number_id", "template", "language"),
     "carrier": ("provider", "carrier", "scac", "header_name", "partner_id"),
     "cargowise": ("enterprise", "server", "company", "target", "event_codes"),
     "sap": ("client", "company_code", "gl_account", "cost_center", "tax_code", "post"),
@@ -55,6 +56,7 @@ _SECRET = {
     "webhook": ("url", "header_value", "signing_secret"),
     "slack": ("url",),
     "whatsapp": ("token",),
+    "whatsapp_inbox": ("token", "app_secret"),
     "carrier": ("url", "client_id", "client_secret"),
     "cargowise": ("url", "username", "password"),
     "sap": ("url", "username", "password"),
@@ -110,6 +112,10 @@ def _check(kind: str, config: dict[str, Any], hidden: dict[str, str], topics_: l
         need(url, "Fill in the address.")
         {"cargowise": cargowise, "sap": sap}[kind].check_setup(config, hidden)
         return
+    if kind == whatsapp.KIND:
+        need(config.get("phone_number_id") and hidden.get("token"), "Fill in the phone number ID and the access token.")
+        need(hidden.get("app_secret"), "Fill in the app secret. It proves that a message really comes from WhatsApp.")
+        return
     if kind != "carrier":
         need(topics_, "Choose at least one thing to be told about.")
     if kind == "webhook":
@@ -136,6 +142,8 @@ def save(db: Session, connection: Optional[Connection], sent: dict[str, Any], ac
         hidden: dict[str, str] = {}
         if connection.kind == "webhook":
             hidden["signing_secret"] = f"whsec_{secrets.token_urlsafe(32)}"
+        if connection.kind == whatsapp.KIND:
+            connection.config = {"hook": whatsapp.new_hook(), "verify_token": secrets.token_urlsafe(16)}
         db.add(connection)
         said = "added"
     else:
@@ -155,6 +163,8 @@ def save(db: Session, connection: Optional[Connection], sent: dict[str, Any], ac
     if "header_name" in sent and not sent["header_name"]:
         hidden.pop("header_value", None)
     config["host"] = _host(hidden.get("url"))
+    if config.get("phone_number_id") != connection.config.get("phone_number_id"):
+        config.pop("own_number", None)
     if sent.get("topics") is not None:
         connection.topics = [t for t in topics.TOPICS if t in sent["topics"]]
     if kind in FIXED:
@@ -210,6 +220,8 @@ def to_out(db: Session, connection: Connection) -> s.ConnectionOut:
         ).all()
     )
     shown = {k: v for k, v in connection.config.items() if k in s.ConnectionOut.model_fields}
+    if connection.kind == whatsapp.KIND:
+        shown["hook_path"] = whatsapp.hook_path(connection)
     return s.ConnectionOut(
         **shown,
         **{k: getattr(connection, k) for k in ("id", "kind", "name", "active", "topics", "last_ok_at", "last_error")},
@@ -270,6 +282,29 @@ def system_invoice(invoice: Invoice) -> s.SystemInvoice:
     )
 
 
+def system_customer_invoice(row: CustomerInvoice) -> s.SystemCustomerInvoice:
+    plain = (
+        "number",
+        "status",
+        "currency",
+        "lines",
+        "subtotal",
+        "tax_pct",
+        "tax_amount",
+        "total",
+        "issued_on",
+        "due_on",
+    )
+    return s.SystemCustomerInvoice(
+        **{name: getattr(row, name) for name in (*plain, "paid_on", "reference", "updated_at")},
+        customer=row.customer.name if row.customer else None,
+        customer_tax_number=row.customer.tax_number if row.customer else None,
+        shipment_ref=row.shipment.ref if row.shipment else None,
+        shipment_external_ref=row.shipment.external_ref if row.shipment else None,
+        url=_link(f"/invoices/customers/{row.id}"),
+    )
+
+
 def _quote(quote: Quote) -> dict[str, Any]:
     plain = ("ref", "stage", "kind", "origin", "destination", "commodity", "sell_currency", "sell_total", "cost_total")
     return {name: getattr(quote, name) for name in plain} | {
@@ -281,7 +316,8 @@ def _quote(quote: Quote) -> dict[str, Any]:
 
 def payload(db: Session, event: Event, topic: str) -> Optional[dict[str, Any]]:
     """How things stand now, which may be later than the event. None when what it was about is gone."""
-    model = {"shipment": Shipment, "invoice": Invoice, "quote": Quote}[event.entity_type]
+    models = {"shipment": Shipment, "invoice": Invoice, "quote": Quote, "customer_invoice": CustomerInvoice}
+    model = models[event.entity_type]
     row = db.get(model, event.entity_id)
     if row is None:
         return None
@@ -297,6 +333,8 @@ def payload(db: Session, event: Event, topic: str) -> Optional[dict[str, Any]]:
         return body | {"shipment": system_shipment(row).model_dump(mode="json")}
     if event.entity_type == "invoice":
         return body | {"invoice": system_invoice(row).model_dump(mode="json")}
+    if event.entity_type == "customer_invoice":
+        return body | {"customer_invoice": system_customer_invoice(row).model_dump(mode="json")}
     return body | {"quote": _quote(row)}
 
 
@@ -308,6 +346,9 @@ def alert(db: Session, event: Event) -> Optional[tuple[str, str, str]]:
     if event.entity_type == "invoice" and (bill := db.get(Invoice, event.entity_id)):
         job = f", {bill.shipment.ref}" if bill.shipment else ""
         return f"{bill.partner.company}{job}", event.text, _link(f"/invoices/{bill.id}")
+    if event.entity_type == "customer_invoice" and (ours := db.get(CustomerInvoice, event.entity_id)):
+        who = ours.customer.name if ours.customer else ours.contact_name or "Customer"
+        return f"{who}, {ours.number}", event.text, _link(f"/invoices/customers/{ours.id}")
     if event.entity_type == "quote" and (quote := db.get(Quote, event.entity_id)):
         return quote.ref, event.text, _link(f"/quotes/{quote.id}")
     return None
@@ -530,6 +571,8 @@ def test(db: Session, connection: Connection) -> s.MailboxTest:
     host = connection.config.get("host") or _host(GRAPH)
     if connection.kind == "carrier":
         ok, message = carriers.try_out(db, connection, hidden)
+    elif connection.kind == whatsapp.KIND:
+        ok, message = whatsapp.try_out(db, connection, hidden)
     elif connection.kind in FIXED:
         db.commit()
         ok, message = {"cargowise": cargowise, "sap": sap}[connection.kind].try_out(hidden, connection.config)

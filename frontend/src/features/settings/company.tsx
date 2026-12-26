@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { call, client, type S } from "@/api/client";
 import { useAction, useCan } from "@/api/hooks";
 import { CURRENCIES } from "@/lib/labels";
-import { ErrorState, Input, Panel, Select, SkeletonRows } from "@/ui";
+import { ErrorState, Input, Panel, Select, SkeletonRows, Textarea } from "@/ui";
 import { fromRates, rateErrors, Rates, rebase, toRates, type RateRow } from "./rates";
 import { Group, Locked, OWNER_ONLY, Row, SaveBar, Section, UnitInput } from "./parts";
 
@@ -15,15 +15,18 @@ const NUMBERS = {
   rate_request_hours: { min: 0.1, max: 720 },
   undo_seconds: { min: 0, max: 300, whole: true },
   invoice_tolerance_pct: { min: 0, max: 100 },
+  tax_pct: { min: 0, max: 100 },
+  payment_terms_days: { min: 0, max: 365, whole: true },
 } as const;
 type NumberKey = keyof typeof NUMBERS;
 const KEYS = Object.keys(NUMBERS) as NumberKey[];
 
 /** Numbers are kept as typed until they are saved. */
-interface Draft { text: Pick<Company, "company_name" | "signature_name" | "signature_title" | "phone" | "base_currency">; numbers: Record<NumberKey, string>; rates: RateRow[]; checked: string | null }
+const TEXTS = ["company_name", "signature_name", "signature_title", "phone", "base_currency", "address", "tax_number", "tax_label", "payment_details", "invoice_prefix"] as const;
+interface Draft { text: Pick<Company, (typeof TEXTS)[number]>; numbers: Record<NumberKey, string>; rates: RateRow[]; checked: string | null }
 
 const toDraft = (c: Company): Draft => ({
-  text: { company_name: c.company_name, signature_name: c.signature_name, signature_title: c.signature_title, phone: c.phone, base_currency: c.base_currency },
+  text: Object.fromEntries(TEXTS.map((k) => [k, c[k]])) as Draft["text"],
   numbers: Object.fromEntries(KEYS.map((k) => [k, String(c[k])])) as Draft["numbers"],
   rates: fromRates(c.exchange_rates),
   checked: c.exchange_rates_checked_on,
@@ -59,7 +62,7 @@ function CompanyForm({ saved }: { saved: Company }) {
   const badRates = rateErrors(draft.rates, base);
   const save = useAction({
     run: () => call(client.PUT("/api/v1/settings/company", {
-      body: { ...draft.text, ...(Object.fromEntries(KEYS.map((k) => [k, parse(draft.numbers[k])])) as Record<NumberKey, number>), exchange_rates: toRates(draft.rates), exchange_rates_checked_on: draft.checked },
+      body: { ...draft.text, tax_label: draft.text.tax_label.trim() || "VAT", invoice_prefix: draft.text.invoice_prefix.trim().toUpperCase() || "INV", ...(Object.fromEntries(KEYS.map((k) => [k, parse(draft.numbers[k])])) as Record<NumberKey, number>), exchange_rates: toRates(draft.rates), exchange_rates_checked_on: draft.checked },
     })),
     refresh: [["settings", "company"]],
     success: "Saved",
@@ -91,6 +94,15 @@ function CompanyForm({ saved }: { saved: Company }) {
             <Row label="Standard markup" hint="Added to the vendor's price. A customer can have their own." error={problem("default_markup_pct")}><UnitInput unit="%" {...number("default_markup_pct")} /></Row>
             <Row label="Quotes are valid for" error={problem("quote_valid_days")}><UnitInput unit="days" {...number("quote_valid_days")} /></Row>
             <Row label="Ignore bill differences under" hint="Vendor bills this close to the agreed price are not flagged" error={problem("invoice_tolerance_pct")}><UnitInput unit="%" {...number("invoice_tolerance_pct")} /></Row>
+          </Group>
+          <Group title="Invoices to customers" intro="Printed on the invoices you send. One that went out keeps what it said.">
+            <Row label="Address"><Textarea rows={3} maxLength={500} {...text("address")} /></Row>
+            <Row label="Where customers pay" hint="Bank, account name, IBAN, SWIFT"><Textarea rows={4} maxLength={1000} {...text("payment_details")} /></Row>
+            <Row label="Your tax number"><Input maxLength={50} {...text("tax_number")} /></Row>
+            <Row label="What the tax is called" hint="VAT, GST"><Input maxLength={20} className="w-36" {...text("tax_label")} /></Row>
+            <Row label="Usual tax" hint="Freight abroad is often 0. You can change it on each invoice." error={problem("tax_pct")}><UnitInput unit="%" {...number("tax_pct")} /></Row>
+            <Row label="Time to pay" hint="A customer can have their own" error={problem("payment_terms_days")}><UnitInput unit="days" {...number("payment_terms_days")} /></Row>
+            <Row label="Numbers start with" hint="INV gives INV-1001"><Input maxLength={10} className="w-36 font-ref uppercase" {...text("invoice_prefix")} /></Row>
           </Group>
           <Group title="Time">
             <Row label="Answer customers within" hint="The desk counts down to this and marks what is late" error={problem("reply_target_hours")}><UnitInput unit="hours" {...number("reply_target_hours")} /></Row>

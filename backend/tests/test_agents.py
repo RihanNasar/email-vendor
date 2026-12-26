@@ -41,7 +41,7 @@ def test_list_with_stats(client, db, owner):
     item("dismissed")  # overtaken by events
     db.commit()
     agents = {a["key"]: a for a in client.get(API).json()}
-    assert len(agents) == 16
+    assert len(agents) == 18
     a = agents["intake"]
     names = ("pending", "sent_30d", "approved_unedited_30d", "approved_edited_30d", "dismissed_30d")
     assert [a[n] for n in names] == [1, 3, 1, 1, 1]

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCheck, MailQuestion, Plus } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction } from "@/api/hooks";
+import { numberIn, readAddress, showAddress, typeAddress } from "@/lib/address";
 import { plural } from "@/lib/format";
 import { QUOTE_KIND } from "@/lib/labels";
 import { Button, Menu, MenuItem, Panel, Select, TrustBox, trustOf } from "@/ui";
@@ -25,7 +26,7 @@ export function RequestSection({ quote, editable }: { quote: Quote; editable: bo
   const { shown, hidden, missing } = visibleFields(quote, added ? [added] : []);
   const unchecked = uncheckedFields(quote);
   const words = quote.missing.map(fieldWord);
-  const contact = (field: "contact_name" | "contact_email") => (text: string) => patch.mutateAsync({ [field]: text.trim() || null });
+  const contact = (field: "contact_name" | "contact_email") => (text: string) => patch.mutateAsync({ [field]: (field === "contact_email" ? readAddress(text) : text.trim()) || null });
 
   return (
     <Panel title="Request" actions={
@@ -70,7 +71,7 @@ export function RequestSection({ quote, editable }: { quote: Quote; editable: bo
       )}
       <div className={"mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2"}>
         <FieldCell key={`name:${quote.contact_name}`} label="Contact" text={quote.contact_name ?? ""} raw={quote.contact_name ?? ""} meta={quote.field_meta.contact_name} disabled={!editable} missing={missing.has("contact_name")} onSave={contact("contact_name")} onConfirm={() => confirm.mutateAsync(["contact_name"])} />
-        <FieldCell key={`email:${quote.contact_email}`} label="Contact email" type="email" text={quote.contact_email ?? ""} raw={quote.contact_email ?? ""} meta={quote.field_meta.contact_email} disabled={!editable} missing={missing.has("contact_email")} onSave={contact("contact_email")} onConfirm={() => confirm.mutateAsync(["contact_email"])} />
+        <FieldCell key={`email:${quote.contact_email}`} label="Email or WhatsApp" type={numberIn(quote.contact_email) ? "text" : "email"} text={showAddress(quote.contact_email ?? "")} raw={typeAddress(quote.contact_email ?? "")} meta={quote.field_meta.contact_email} disabled={!editable} missing={missing.has("contact_email")} onSave={contact("contact_email")} onConfirm={() => confirm.mutateAsync(["contact_email"])} />
       </div>
       {draft && <DraftDialog draft={draft} onClose={() => setDraft(null)} />}
     </Panel>

@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, and_, case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import to_naive_utc, utcnow
-from app.domain import outbox, settings_store
+from app.domain import channels, outbox, settings_store
 from app.domain import schemas as s
 from app.domain.events import Actor, history, record
 from app.domain.models import (
@@ -143,6 +143,10 @@ def _known(db: Session, addresses: set[str]) -> set[str]:
         return known
     for column in (Message.from_email, Partner.email, Customer.email):
         known.update(db.scalars(select(func.lower(column)).where(func.lower(column).in_(addresses)).distinct()))
+    if any(channels.number_in(a) for a in addresses):
+        for column in (Partner.phone, Customer.phone):
+            phones = {channels.digits(p) for p in db.scalars(select(column).where(column.is_not(None)))} - {None}
+            known |= {channels.whatsapp_address(p) for p in phones} & addresses
     if addresses - known:
         sent = db.scalars(
             select(OutboxItem.to_emails).where(OutboxItem.status == "sent").order_by(OutboxItem.id.desc()).limit(2000)
@@ -182,6 +186,8 @@ def _message_out(db: Session, message: Message) -> s.MessageOut:
 
 
 def to_out(db: Session, thread: Thread) -> s.ThreadOut:
+    from app.services import whatsapp
+
     messages = db.scalars(
         select(Message)
         .where(Message.thread_id == thread.id)
@@ -198,6 +204,7 @@ def to_out(db: Session, thread: Thread) -> s.ThreadOut:
         **to_row(thread).__dict__,
         ai_reason=thread.ai_reason,
         ai_confidence=thread.ai_confidence,
+        whatsapp_until=whatsapp.free_until(db, thread.contact_email),
         messages=[_message_out(db, m) for m in messages],
         outbox=outbox_rows(db, items),
         events=[s.EventOut.model_validate(e) for e in history(db, "thread", thread.id)],
@@ -369,7 +376,10 @@ def reply_address(db: Session, thread: Thread) -> Optional[str]:
         if is_robot(last.from_email) and thread.contact_email != last.from_email:
             return thread.contact_email
     options = [last.from_email if last else None, thread.contact_email]
-    return next((a for a in options if a and a.lower() != own and not a.endswith(".invalid")), None)
+    return next(
+        (a for a in options if a and a.lower() != own and (channels.number_in(a) or not a.endswith(".invalid"))),
+        None,
+    )
 
 
 def check_files(db: Session, file_ids: Iterable[int]) -> list[int]:
@@ -410,7 +420,7 @@ def queue_reply(db: Session, thread: Thread, body: s.ReplyIn, user: User) -> Out
         db,
         author="user",
         kind="reply",
-        title=f"Reply to {thread.contact_name or to[0]}",
+        title=f"Reply to {thread.contact_name or channels.shown(to[0])}",
         to=to,
         cc=body.cc,
         bcc=body.bcc,
@@ -441,7 +451,9 @@ def compose(db: Session, body: s.ComposeIn, user: User) -> OutboxItem:
         db,
         author="user",
         kind="reply",
-        title=f"Email to {', '.join(body.to)}",
+        title=f"Message to {channels.shown(body.to[0])}"
+        if channels.number_in(body.to[0])
+        else f"Email to {', '.join(body.to)}",
         to=body.to,
         cc=body.cc,
         bcc=body.bcc,

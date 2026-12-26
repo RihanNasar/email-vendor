@@ -1,4 +1,4 @@
-"""IMAP and SMTP. Only sync.py, sender.py and services/files.py may call this.
+"""IMAP and SMTP, and the door to microsoft.py for mailboxes there. Only sync.py, sender.py and services/files.py may call this.
 
 Every connection is built from the Mailbox it is given, so a change in Settings applies at once.
 """
@@ -26,7 +26,7 @@ from app.core.db import utcnow
 from app.domain import settings_store
 from app.domain.models import File, Message
 from app.domain.settings_store import Mailbox
-from app.mail import parser
+from app.mail import microsoft, parser
 
 log = logging.getLogger(__name__)
 
@@ -163,7 +163,12 @@ def test_connection(box: Mailbox) -> tuple[bool, str]:
     if settings.mail_transport == "console":
         return True, "Demo mode: emails are recorded here but not really sent"
     if not box.connected:
-        return False, "Enter the email address and password"
+        return False, "Sign in with Microsoft again" if box.microsoft else "Enter the email address and password"
+    if box.microsoft:
+        try:
+            return True, microsoft.test(box)
+        except microsoft.Problem as exc:
+            return False, str(exc)
     try:
         with _imap(box) as conn:
             _select(conn, "INBOX", readonly=True)
@@ -238,11 +243,15 @@ class Cursor:
 
     uidvalidity: str = ""
     last_uid: int = 0
+    # Microsoft has a bookmark instead. first: still on the first look. seen_at: when we last got to the end.
+    link: str = ""
+    first: bool = False
+    seen_at: str = ""
 
 
 @dataclass
 class Fetched:
-    uid: int
+    uid: int | str
     raw: bytes
     _mark: Callable[[], None] = field(repr=False, default=lambda: None)
 
@@ -257,7 +266,8 @@ def fetch_unseen(
     *,
     known: Callable[[list[str]], set[str]] = lambda refs: set(),
     cursor: Optional[Cursor] = None,
-    skip: Iterable[int] = (),
+    skip: Iterable[int | str] = (),
+    again: Optional[dict[str, int]] = None,
     sent_folder: bool = False,
 ) -> Iterator[Fetched]:
     """New mail in the inbox, oldest first, one at a time. The connection stays open while you iterate.
@@ -266,8 +276,24 @@ def fetch_unseen(
 
     known: which of these Message-IDs are stored already. cursor is moved forward as mail is handed out.
     Call mark_seen() on each once it is committed; anything not marked comes back next time.
+    again: for Microsoft, the ones that did not work last time. IMAP finds those by itself.
     """
     cursor = cursor if cursor is not None else Cursor()
+    if box.microsoft:
+        try:
+            for uid, raw, seen in microsoft.fetch_new(
+                box,
+                limit,
+                known=known,
+                cursor=cursor,
+                skip=[str(i) for i in skip],
+                again=again if again is not None else {},
+                sent_folder=sent_folder,
+            ):
+                yield Fetched(uid, raw, seen)
+        except microsoft.Problem as exc:
+            raise MailboxError(str(exc)) from exc
+        return
     with _imap(box) as conn:
         try:
             folder = _sent_folders(conn)[:1] if sent_folder else ["INBOX"]
@@ -364,18 +390,28 @@ def fetch_attachment(db: Session, file: File) -> Optional[bytes]:
     else:
         return None
     wanted, content_id = file.filename.lower(), file.content_id
+
+    def pick(raw: bytes) -> Optional[bytes]:
+        same_name = [a for a in parser.parse(raw).attachments if a.filename.lower() == wanted]
+        if len(same_name) > 1 and content_id:
+            same_name = [a for a in same_name if a.content_id == content_id] or same_name
+        return same_name[0].data if same_name else None
+
+    if box.microsoft:
+        try:
+            found = microsoft.find(box, message.message_ref) if is_real_ref(message.message_ref) else []
+        except microsoft.Problem as exc:
+            log.warning("Could not fetch file %s from the mailbox: %s", file.id, exc)
+            return None
+        return next((data for raw in found if (data := pick(raw)) is not None), None)
     try:
         with _imap(box) as conn:
             archive = [name for flags, name in _folders(conn) if "\\all" in flags]
             for folder in ["INBOX", *archive]:
                 _select(conn, folder, readonly=True)
                 for uid in _search(conn, *criteria)[-10:]:
-                    mail = parser.parse(_fetch_bytes(conn, uid) or b"")
-                    same_name = [a for a in mail.attachments if a.filename.lower() == wanted]
-                    if len(same_name) > 1 and content_id:
-                        same_name = [a for a in same_name if a.content_id == content_id] or same_name
-                    if same_name:
-                        return same_name[0].data
+                    if (data := pick(_fetch_bytes(conn, uid) or b"")) is not None:
+                        return data
     except (MailboxError, OSError, imaplib.IMAP4.error) as exc:
         log.warning("Could not fetch file %s from the mailbox: %s", file.id, type(exc).__name__)
     return None
@@ -384,6 +420,10 @@ def fetch_attachment(db: Session, file: File) -> Optional[bytes]:
 # --- Sending ----------------------------------------------------------------------------
 
 Attachment = tuple[str, str, bytes]  # filename, content type, data
+MAYBE_SENT = (
+    "The connection dropped while sending, so this may have been sent. Check your Sent folder before trying again."
+)
+TOO_LARGE = "This email is too large for your mail server. Send fewer or smaller files."
 
 
 @dataclass
@@ -457,7 +497,7 @@ def build(
 def _refusal(code: int, reply: object, who: str = "") -> str:
     said = reply.decode("utf-8", "replace") if isinstance(reply, bytes) else str(reply)
     if code == 552 or "too large" in said.lower() or "size" in said.lower():
-        return "This email is too large for your mail server. Send fewer or smaller files."
+        return TOO_LARGE
     said = re.sub(r"\s+", " ", said)[:200]
     if who:
         return f"The mail server does not accept {who}: {said}"
@@ -484,6 +524,25 @@ def send(
         log.info("Demo mode, not sent: %s recipient(s), subject %r", len(recipients), subject)
         return SendResult(ref, [], raw)
 
+    if box.microsoft:
+        hidden = [a for a in recipients if a in {x.strip() for x in bcc}]
+        slim = {**more, "attachments": ()}
+        try:
+            left_as = microsoft.send(
+                box,
+                raw,
+                bcc=hidden,
+                build_without_files=lambda: build(box, to=to, cc=cc, subject=subject, text=text, **slim).as_bytes(),
+                files=more.get("attachments") or (),
+            )
+        except microsoft.Problem as exc:
+            if exc.code == "maybe_sent":
+                raise SendError(MAYBE_SENT, maybe_sent=True) from exc
+            if exc.status == 413 or exc.code == "ErrorMessageSizeExceeded":
+                raise SendError(TOO_LARGE) from exc
+            raise SendError(str(exc)) from exc
+        return SendResult(left_as or ref, [], raw)
+
     try:
         conn = _connect_smtp(box)
     except (OSError, smtplib.SMTPException, UnicodeError) as exc:
@@ -499,11 +558,7 @@ def send(
         raise SendError("Your mail server cannot send to addresses with special characters.") from exc
     except (OSError, smtplib.SMTPException, UnicodeError, ValueError) as exc:
         if getattr(conn, "body_started", False):
-            raise SendError(
-                "The connection dropped while sending, so this may have been sent. Check your Sent folder before "
-                "trying again.",
-                maybe_sent=True,
-            ) from exc
+            raise SendError(MAYBE_SENT, maybe_sent=True) from exc
         raise SendError(explain(exc, box.smtp_server)) from exc
     finally:
         try:
@@ -515,7 +570,7 @@ def send(
 
 def save_to_sent(box: Mailbox, raw: bytes) -> bool:
     """Best effort: a copy in the Sent folder, for providers that do not keep one themselves."""
-    if settings.mail_transport == "console" or not box.connected:
+    if settings.mail_transport == "console" or not box.connected or box.microsoft:
         return False
     if any(name in f"{box.smtp_server} {box.imap_server}".lower() for name in _KEEPS_OWN_SENT_COPY):
         return False

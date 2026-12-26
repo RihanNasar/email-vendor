@@ -20,8 +20,10 @@ from app.api import (
     public,
     quotes,
     rates,
+    receivables,
     shipments,
     system,
+    whatsapp,
 )
 from app.api import settings as settings_api
 from app.core.config import settings
@@ -30,6 +32,8 @@ from app.core.security import changes_need, public_access
 
 log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# It writes down whole addresses, and some of those are a key in themselves.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager
@@ -74,6 +78,7 @@ for module, permission in (
     (customers, "contacts"),
     (shipments, "shipments"),
     (invoices, "invoices"),
+    (receivables, "invoices"),
     (insights, None),
 ):
     app.include_router(
@@ -84,6 +89,7 @@ for module, permission in (
     )
 app.include_router(billing.hook, prefix="/api/v1", tags=["billing"])
 app.include_router(billing.website, prefix="/api/v1", tags=["website"])
+app.include_router(whatsapp.hook, prefix="/api/v1", tags=["whatsapp"])
 app.include_router(system.router, prefix="/api/v1", tags=["system"])
 app.include_router(public.router, prefix="/api/v1", tags=["public"], dependencies=[Depends(public_access)])
 

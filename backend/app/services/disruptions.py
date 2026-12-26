@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import utcnow
-from app.domain import outbox, refs
+from app.domain import channels, outbox, refs
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import OutboxItem, Partner, Shipment, User
@@ -196,7 +196,7 @@ def _draft(
     if waiting:
         return waiting
     item = outbox.queue(
-        db, author="user", kind=kind, title=title, to=[partner.email], subject=mail[0], body=mail[1],
+        db, author="user", kind=kind, title=title, to=[channels.address_of(partner)], subject=mail[0], body=mail[1],
         shipment=shipment, partner=partner, user=user,
     )  # fmt: skip
     item.status, item.send_at, item.decided_by_id = "pending", None, None

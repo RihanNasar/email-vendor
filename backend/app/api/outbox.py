@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.roles import MAIL_KIND_NEEDS
 from app.core.security import current_user, refuse_without
-from app.domain import outbox
+from app.domain import channels, outbox
 from app.domain import schemas as s
 from app.domain.models import OutboxItem, User
 from app.services import threads
@@ -135,6 +135,8 @@ def edit_outbox_item(
         original = item.original_body if item.original_body is not None else item.body
         # Typing the first wording back in means it was not edited after all.
         values["original_body"] = None if values["body"] == original else original
+    now = {"to_emails": item.to_emails, "cc_emails": item.cc_emails or []} | values
+    channels.check(now["to_emails"], now["cc_emails"], item.bcc_emails or [])
     if values:
         # In one step with the check, so an edit never lands on a mail that is just leaving.
         changed = db.execute(

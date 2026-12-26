@@ -1,12 +1,12 @@
-/** How much may it do alone? A ship's telegraph for the sixteen agents. Follows backend/app/automation/registry.py. */
+/** How much may it do alone? A ship's telegraph for the eighteen agents. Follows backend/app/automation/registry.py. */
 import { useRef, useState, type PointerEvent } from "react";
 import { cn } from "@/lib/cn";
 
 const CREW: { title: string; who: [string, string][] }[] = [
   { title: "Work quietly", who: [
-    ["Triage", "sorts every email"], ["Rate finder", "prices from your contracts"], ["Carrier tracking", "asks the lines where cargo is"], ["Disruption watch", "spots trouble in the mail"], ["Free-time watch", "counts the days"],
+    ["Triage", "sorts every email"], ["Rate finder", "prices from your contracts"], ["Carrier tracking", "asks the lines where cargo is"], ["Disruption watch", "spots trouble in the mail"], ["Free-time watch", "counts the days"], ["Billing", "prepares the customer's invoice"],
   ] },
-  { title: "Always ask you", who: [["Rate buyer", "asks vendors for a price"], ["Price builder", "writes the quote"], ["Invoice auditor", "queries a wrong bill"]] },
+  { title: "Always ask you", who: [["Rate buyer", "asks vendors for a price"], ["Price builder", "writes the quote"], ["Invoice auditor", "queries a wrong bill"], ["Payment chaser", "reminds late customers"]] },
   { title: "Ask, until you trust them", who: [
     ["Intake", "asks for what is missing"], ["Rate chaser", "reminds vendors"], ["Quote follow-up", "checks in on quiet quotes"], ["Status responder", "answers \"where is it?\""],
     ["Customer updates", "tells them before they ask"], ["Cut-off watch", "gets papers in on time"], ["Document chaser", "asks for customs papers"], ["Vendor chaser", "asks for late steps"],

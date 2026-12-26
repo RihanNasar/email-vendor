@@ -5,7 +5,7 @@ import { keys } from "@/api/hooks";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { ErrorState, SkeletonRows, Tooltip } from "@/ui";
 
-const PLACE: Record<string, string> = { thread: "/inbox/", quote: "/quotes/", shipment: "/shipments/", partner: "/vendors/", customer: "/customers/", invoice: "/invoices/" };
+const PLACE: Record<string, string> = { thread: "/inbox/", quote: "/quotes/", shipment: "/shipments/", partner: "/vendors/", customer: "/customers/", invoice: "/invoices/", customer_invoice: "/invoices/customers/" };
 
 /** One email is recorded on its conversation, quote and shipment. Here it is one thing that happened. */
 function once(events: S["EventOut"][]) {

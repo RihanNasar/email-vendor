@@ -5,19 +5,19 @@ import { call, client, type S } from "@/api/client";
 import { useAction, useCan } from "@/api/hooks";
 import { fmtAgo } from "@/lib/format";
 import { Button, ErrorState, Input, Panel, Segmented, SkeletonRows, Tag } from "@/ui";
+import { MicrosoftSignIn } from "./microsoft";
 import { Group, Locked, OWNER_ONLY, Row, Section } from "./parts";
 import { UnsavedGuard } from "./use-unsaved";
 
 type Mailbox = S["MailboxOut"];
-type Provider = "gmail" | "outlook" | "other";
+type Provider = "gmail" | "microsoft" | "other";
 interface Form { email_address: string; password: string; imap_server: string; imap_port: string; smtp_server: string; smtp_port: string }
 
 const PRESET = {
   gmail: { imap_server: "imap.gmail.com", imap_port: "993", smtp_server: "smtp.gmail.com", smtp_port: "587" },
-  outlook: { imap_server: "outlook.office365.com", imap_port: "993", smtp_server: "smtp.office365.com", smtp_port: "587" },
 };
 const link = "link hover:no-underline";
-const HELP: Record<Provider, ReactNode> = {
+const HELP: Record<Exclude<Provider, "microsoft">, ReactNode> = {
   gmail: (
     <ol className="list-decimal space-y-1 pl-5">
       <li>Turn on 2-Step Verification for the Google account.</li>
@@ -25,11 +25,10 @@ const HELP: Record<Provider, ReactNode> = {
       <li>Paste its 16 letters below. Your normal Google password will not work.</li>
     </ol>
   ),
-  outlook: <p>This may not work. Microsoft has switched off password sign-in for mail apps for many Microsoft 365 and Outlook.com accounts, and this app cannot use Microsoft's newer sign-in yet. Test it first. If it is refused, ask your IT team, or forward the address to a mailbox elsewhere.</p>,
   other: <p>Your mail provider or IT team can tell you the server names. Look for "IMAP and SMTP settings". Port 993 is usual for receiving, and 587 or 465 for sending.</p>,
 };
 
-const providerOf = (server: string): Provider => (/gmail|googlemail/.test(server) ? "gmail" : /office365|outlook/.test(server) ? "outlook" : "other");
+const providerOf = (m: { imap_server: string; provider?: Mailbox["provider"] }): Provider => (m.provider === "microsoft" ? "microsoft" : /gmail|googlemail/.test(m.imap_server) ? "gmail" : "other");
 const toForm = (m: Mailbox): Form => ({ email_address: m.email_address, password: "", imap_server: m.imap_server, imap_port: String(m.imap_port), smtp_server: m.smtp_server, smtp_port: String(m.smtp_port) });
 
 export function MailboxSettings() {
@@ -63,7 +62,7 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
   const owner = useCan("manage");
   const [start, setStart] = useState(() => toForm(saved));
   const [form, setForm] = useState(start);
-  const [provider, setProvider] = useState<Provider>(() => providerOf(saved.imap_server));
+  const [provider, setProvider] = useState<Provider>(() => providerOf(saved));
   const [tried, setTried] = useState(false);
   const change = (patch: Partial<Form>) => { test.reset(); setForm((f) => ({ ...f, ...patch })); };
   const dirty = JSON.stringify(form) !== JSON.stringify(start);
@@ -100,10 +99,21 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
     const node = e.currentTarget;
     window.setTimeout(() => node.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
   };
-  const pick = (next: Provider) => { setProvider(next); change(next !== "other" ? PRESET[next] : providerOf(form.imap_server) !== "other" ? { ...PRESET.gmail, imap_server: "", smtp_server: "" } : {}); };
+  const pick = (next: Provider) => {
+    setProvider(next);
+    if (next === "microsoft") setForm(start);
+    else change(next === "gmail" ? PRESET.gmail : providerOf(form) === "gmail" ? { ...PRESET.gmail, imap_server: "", smtp_server: "" } : {});
+  };
   const bind = (key: keyof Form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => change({ [key]: e.target.value }) });
   const show = (key: keyof typeof errors) => (tried ? errors[key] : undefined);
   const servers = provider === "other";
+  const where = (
+    <Group title="Where is the mailbox?">
+      <div className="mt-2"><Segmented label="Provider" value={provider} disabled={!owner} onChange={pick} options={[{ value: "microsoft", label: "Microsoft 365" }, { value: "gmail", label: "Gmail" }, { value: "other", label: "Other" }]} /></div>
+      {provider !== "microsoft" && <div className="mt-3 max-w-prose text-muted">{HELP[provider]}</div>}
+    </Group>
+  );
+  if (provider === "microsoft") return <>{!owner && <Locked>{OWNER_ONLY}</Locked>}<Panel flush>{where}<MicrosoftSignIn saved={saved} /></Panel></>;
 
   return (
     <form noValidate onSubmit={submit}>
@@ -111,10 +121,7 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
       <UnsavedGuard when={dirty} />
       <fieldset disabled={!owner} className="min-w-0">
         <Panel flush>
-          <Group title="Where is the mailbox?">
-            <div className="mt-2"><Segmented label="Provider" value={provider} disabled={!owner} onChange={pick} options={[{ value: "gmail", label: "Gmail" }, { value: "outlook", label: "Outlook" }, { value: "other", label: "Other" }]} /></div>
-            <div className="mt-3 max-w-prose text-muted">{HELP[provider]}</div>
-          </Group>
+          {where}
           <Group title="Sign-in">
             <Row label="Email address" error={show("email_address")}><Input type="email" autoComplete="off" {...bind("email_address")} /></Row>
             <Row label={provider === "gmail" ? "App password" : "Password"} error={show("password")} hint={canKeep ? "Leave blank to keep the saved one" : "Stored encrypted and never shown again"}>
@@ -135,7 +142,7 @@ function MailboxForm({ saved }: { saved: Mailbox }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" variant="primary" loading={test.isPending || save.isPending}>{test.isPending ? "Testing the connection" : dirty || !saved.connected ? "Test and save" : "Test the connection"}</Button>
                 {failed && <Button onClick={() => save.mutate()}>Save anyway</Button>}
-                {dirty && !test.isPending && !save.isPending && <Button variant="ghost" onClick={() => { setForm(start); setProvider(providerOf(start.imap_server)); setTried(false); test.reset(); }}>Discard changes</Button>}
+                {dirty && !test.isPending && !save.isPending && <Button variant="ghost" onClick={() => { setForm(start); setProvider(providerOf({ ...start, provider: saved.provider })); setTried(false); test.reset(); }}>Discard changes</Button>}
                 {test.data?.ok && !dirty && <span role="status" className="flex items-center gap-1.5 text-sm text-clear"><Check className="size-4" aria-hidden />{test.data.message}</span>}
               </div>
             </div>

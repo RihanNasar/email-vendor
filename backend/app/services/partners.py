@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.core.db import utcnow
-from app.domain import refs, settings_store
+from app.domain import channels, refs, settings_store
 from app.domain import schemas as s
 from app.domain.events import Actor, record
 from app.domain.models import (
@@ -30,7 +30,7 @@ from app.domain.models import (
     Thread,
 )
 from app.services import checks, links
-from app.services.customers import company_domain
+from app.services.customers import company_domain, with_number
 
 OPEN_REQUEST = ("queued", "sent", "viewed")
 EXPIRING_DAYS = 30
@@ -39,6 +39,8 @@ EXPIRING_DAYS = 30
 def find_by_email(db: Session, address: str) -> Optional[Partner]:
     """Exact, else the only partner at that company's domain."""
     address = address.strip().lower()
+    if number := channels.number_in(address):
+        return with_number(db, Partner, number)
     if found := db.scalar(select(Partner).where(func.lower(Partner.email) == address)):
         return found
     domain = company_domain(address)
@@ -250,7 +252,16 @@ def to_rows(db: Session, partners: Sequence[Partner]) -> list[s.PartnerRow]:
 
 
 def to_out(db: Session, partner: Partner) -> s.PartnerOut:
-    extra = ("address", "currency", "payment_terms_days", "license_number", "erp_code", "notes", "created_at")
+    extra = (
+        "address",
+        "currency",
+        "payment_terms_days",
+        "license_number",
+        "erp_code",
+        "write_to",
+        "notes",
+        "created_at",
+    )
     return s.PartnerOut(
         **dict(to_rows(db, [partner])[0]),
         **{f: getattr(partner, f) for f in extra},
@@ -262,6 +273,17 @@ def _clean(db: Session, values: dict[str, Any], partner_id: Optional[int] = None
     values = checks.fit(Partner, values)
     # Sent as null, but these always need a value.
     values = {k: v for k, v in values.items() if v is not None or Partner.__table__.columns[k].nullable}
+    if values.get("write_to") == "whatsapp" or "phone" in values:
+        before = db.get(Partner, partner_id) if partner_id else None
+        way = values.get("write_to") or (before.write_to if before else "email")
+        phone = values["phone"] if "phone" in values else (before.phone if before else None)
+        if way == "whatsapp" and not channels.digits(phone):
+            raise HTTPException(400, "To write to them on WhatsApp, add their number with the country code, like +971")
+        has_none = channels.number_in(before.email) if before else not values.get("email")
+        if way == "whatsapp" and has_none and not values.get("email"):
+            values["email"] = channels.whatsapp_address(channels.digits(phone))  # a trucker with only a phone
+    if partner_id is None and not values.get("email"):
+        raise HTTPException(400, "Enter an email address, or a WhatsApp number to write to")
     if "email" in values:
         values["email"] = values["email"].lower()
         other = db.scalar(select(Partner).where(func.lower(Partner.email) == values["email"]))

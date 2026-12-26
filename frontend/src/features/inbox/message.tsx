@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Paperclip } from "lucide-react";
 import type { S } from "@/api/client";
+import { showAddress, showAddresses } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtDateTime, fmtWhen } from "@/lib/format";
 import { DOC_TYPE } from "@/lib/labels";
@@ -14,9 +15,9 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
   if (evidence && evidence.n !== shownFor) { setShownFor(evidence.n); setOpen(true); }
 
   const out = message.direction === "out";
-  const name = message.from_name || message.from_email;
+  const name = message.from_name || showAddress(message.from_email);
   const attached = message.files.filter((f) => !f.inline);
-  const to = message.to_emails.join(", ");
+  const to = showAddresses(message.to_emails);
 
   if (!open)
     return (
@@ -36,7 +37,7 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-md font-semibold">{name}</span>
             {/* Always the real address: the display name is whatever the sender typed. */}
-            {message.from_name && <span className="min-w-0 break-all text-sm text-muted">{message.from_email}</span>}
+            {message.from_name && <span className="min-w-0 break-all text-sm text-muted">{showAddress(message.from_email)}</span>}
           </p>
           <p className="truncate text-sm text-muted" title={[to, ...message.cc_emails].join(", ")}>
             to {to}{message.cc_emails.length > 0 && `, cc ${message.cc_emails.join(", ")}`}

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Bell, MoreHorizontal, Plus, Server, Ship, type LucideIcon } from "lucide-react";
-import { call, client, type S } from "@/api/client";
+import { AlertCircle, Bell, MessageCircle, MoreHorizontal, Plus, Server, Ship, type LucideIcon } from "lucide-react";
+import { API_BASE, call, client, type S } from "@/api/client";
 import { useAction, useCan } from "@/api/hooks";
 import { fmtAgo, plural } from "@/lib/format";
-import { Button, Confirm, ErrorState, IconButton, Menu, MenuItem, MenuSeparator, Panel, SkeletonRows, Tag } from "@/ui";
+import { Button, Confirm, CopyButton, ErrorState, Fold, IconButton, Menu, MenuItem, MenuSeparator, Panel, SkeletonRows, Tag } from "@/ui";
 import { ApiKeys } from "./api-keys";
 import { ConnectionDialog, LINE, SecretDialog, type Kind } from "./connection-form";
 import { Locked, OWNER_ONLY, Section } from "./parts";
@@ -13,8 +13,9 @@ type Connection = S["ConnectionOut"];
 export const CONNECTIONS = ["settings", "connections"];
 
 const GROUPS: { title: string; intro: string; icon: LucideIcon; kinds: Kind[]; add: { kind: Kind; label: string }[] }[] = [
+  { title: "WhatsApp inbox", intro: "Messages to your business number become conversations next to your email. Voice messages are written out, requests become quotes, and you answer from here.", icon: MessageCircle, kinds: ["whatsapp_inbox"], add: [{ kind: "whatsapp_inbox", label: "Connect a number" }] },
   { title: "Shipping lines", intro: "They tell us when cargo leaves and arrives, so nobody has to look it up. You need a key from the line's developer site.", icon: Ship, kinds: ["carrier"], add: [{ kind: "carrier", label: "Add a line" }] },
-  { title: "Alerts", intro: "Only what needs a person: a problem, a delay, free time running out, a bill that is wrong.", icon: Bell, kinds: ["slack", "whatsapp"], add: [{ kind: "slack", label: "Slack" }, { kind: "whatsapp", label: "WhatsApp" }] },
+  { title: "Alerts", intro: "Only what needs a person: a problem, a delay, free time running out, a bill that is wrong.", icon: Bell, kinds: ["slack", "whatsapp"], add: [{ kind: "slack", label: "Slack" }, { kind: "whatsapp", label: "WhatsApp alerts" }] },
   { title: "Your TMS or ERP", intro: "CargoWise and SAP are connected directly. Any other system can be sent every change. When yours is down we try again for two days.", icon: Server, kinds: ["cargowise", "sap", "webhook"], add: [{ kind: "cargowise", label: "CargoWise" }, { kind: "sap", label: "SAP" }, { kind: "webhook", label: "Other" }] },
 ];
 
@@ -29,7 +30,7 @@ function Loaded() {
   const [form, setForm] = useState<{ kind: Kind; saved?: Connection } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   return (
-    <Section title="Connections" intro="Shipping lines, alerts, and your other systems. Keys are stored encrypted and never shown again.">
+    <Section title="Connections" intro="WhatsApp, shipping lines, alerts, and your other systems. Keys are stored encrypted and never shown again.">
       {list.isPending ? <Panel flush><SkeletonRows rows={5} /></Panel> : list.isError ? <Panel><ErrorState error={list.error} retry={() => void list.refetch()} /></Panel> : (
         <div className="space-y-12">
           {GROUPS.map((g) => {
@@ -56,9 +57,22 @@ function Loaded() {
 function about(c: Connection): string {
   if (c.kind === "carrier") return c.carrier || (c.provider ? LINE[c.provider].label : "");
   if (c.kind === "whatsapp") return `WhatsApp to ${c.to_numbers?.join(", ") ?? "nobody"}`;
+  if (c.kind === "whatsapp_inbox") return `${c.own_number ? `+${c.own_number}` : `Number ID ${c.phone_number_id}`}, ${c.heard_at ? `last message ${fmtAgo(`${c.heard_at}Z`)}` : "nothing received yet"}`;
   if (c.kind === "cargowise") return `CargoWise at ${c.host}. Steps and dates of shipments`;
   if (c.kind === "sap") return `SAP at ${c.host}. Approved bills, ${c.post ? "posted" : "parked"}`;
   return c.kind === "slack" ? "Slack" : (c.host ?? "");
+}
+
+/** What has to be filled in at Meta. In front until the first message is in, folded away after that. */
+function Hook({ path, token, heard }: { path: string; token: string; heard: boolean }) {
+  const lines: [string, string][] = [["Callback URL", `${API_BASE || window.location.origin}${path}`], ["Verify token", token]];
+  const steps = (
+    <div className="space-y-3 text-sm">
+      <p className="max-w-prose text-muted">In your app at Meta, open WhatsApp, Configuration. Fill these in, press Verify, then subscribe to <span className="font-ref text-ink">messages</span>. If you also use the number in the WhatsApp Business app, subscribe to <span className="font-ref text-ink">smb_message_echoes</span> as well.</p>
+      {lines.map(([label, value]) => <div key={label} className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="text-muted">{label}</p><p className="break-all font-ref">{value}</p></div><CopyButton text={value} label={`Copy the ${label.toLowerCase()}`} /></div>)}
+    </div>
+  );
+  return heard ? <div className="mt-3"><Fold title="Address for Meta">{steps}</Fold></div> : <div className="mt-3 rounded bg-sunken px-4 py-3"><p className="mb-1 font-medium">One more step</p>{steps}</div>;
 }
 
 function ConnectionRow({ connection: c, onEdit, onSecret }: { connection: Connection; onEdit: () => void; onSecret: (value: string) => void }) {
@@ -89,6 +103,7 @@ function ConnectionRow({ connection: c, onEdit, onSecret }: { connection: Connec
           <MenuItem danger onSelect={() => setRemoving(true)}>Remove</MenuItem>
         </Menu>
       </div>
+      {c.kind === "whatsapp_inbox" && c.hook_path && <Hook path={c.hook_path} token={c.verify_token ?? ""} heard={Boolean(c.heard_at)} />}
       {c.refused.length > 0 && (
         <div className="mt-3 rounded bg-sunken px-4 py-3 text-sm">
           <div className="flex items-center justify-between gap-3"><p className="font-medium">Not taken by {c.name}</p><Button size="sm" loading={retry.isPending} onClick={() => retry.mutate()}>Send again</Button></div>

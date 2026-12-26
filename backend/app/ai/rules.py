@@ -856,9 +856,12 @@ class Offer:
 
 
 def _segments(text: str) -> Iterator[str]:
-    """One charge each: lines, and the parts of "O/F USD 1,850 + THC USD 200"."""
+    """One charge each: lines, and the parts of "O/F USD 1,850 + THC USD 200" and "USD 850 all in, 2 days transit"."""
     for line in text.split("\n"):
-        parts = re.split(r";|\s\+\s|\splus\s|,\s+(?=[A-Za-z])|\sand\s(?=[^.]*\d)|\.\s+(?=[A-Z])", line)
+        parts = re.split(
+            r";|\s\+\s|\splus\s|,\s+(?=[A-Za-z]|\d+(?:\s*-\s*\d+)?\s*(?:days?|hours?|hrs?)\b)|\sand\s(?=[^.]*\d)|\.\s+(?=[A-Z])",
+            line,
+        )
         yield from (p.strip(" \t*•>-") for p in parts if p.strip(" \t*•>-"))
 
 

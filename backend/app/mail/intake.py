@@ -1,17 +1,18 @@
 """What happens with a mail once it is stored: sort it, read it, and prepare the work it asks for."""
 
 import logging
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.ai import documents, extract
 from app.automation import config as agent_config
 from app.core.db import utcnow
-from app.domain import outbox
+from app.domain import channels, outbox
 from app.domain.events import Actor, record
 from app.domain.models import (
     Event,
@@ -61,7 +62,7 @@ def _real_files(message: Message) -> list[File]:
 
 def read_conversation(db: Session, thread: Thread) -> extract.Extraction:
     """Everything they wrote in this conversation, read as one request."""
-    messages = [m for m in thread.messages if m.direction == "in"][-5:]
+    messages = [m for m in thread.messages if m.direction == "in"][-15 if thread.channel == "whatsapp" else -5 :]
     parts = [thread.subject, *(parser.new_text(m.body_text, m.subject) for m in messages)]
     parts += [_file_text(_real_files(m)) for m in messages]
     return extract.read_request(db, "\n\n".join(p for p in parts if p), thread_id=thread.id)
@@ -88,12 +89,47 @@ def _lookalike(thread: Thread) -> bool:
     return any(w.get("kind") == "lookalike_domain" for w in thread.warnings or [])
 
 
+def together(db: Session, message: Message) -> list[Message]:
+    """On WhatsApp one thought comes in several messages: the ones just before it that belong to it."""
+    if message.source != "whatsapp":
+        return [message]
+    before = db.scalars(
+        select(Message)
+        .where(Message.thread_id == message.thread_id, Message.sent_at <= message.sent_at, Message.id != message.id)
+        .order_by(Message.sent_at.desc(), Message.id.desc())
+        .limit(20)
+    )
+    found = [message]
+    for earlier in before:
+        if earlier.direction != "in" or found[0].sent_at - earlier.sent_at > timedelta(minutes=10):
+            break
+        found.insert(0, earlier)
+    return found
+
+
+def _their_only_job(db: Session, message: Message) -> Optional[Shipment]:
+    """Nobody types a reference on WhatsApp. With one job on its way there is no doubt which one they mean."""
+    number = channels.number_in(message.from_email)
+    if number is None:
+        return None
+    theirs = [Shipment.contact_email == message.from_email]
+    if customer := customers.find_by_email(db, message.from_email):
+        theirs.append(Shipment.customer_id == customer.id)
+    if partner := partners.find_by_email(db, message.from_email):
+        theirs = [Shipment.partner_id == partner.id]
+    found = db.scalars(select(Shipment).where(or_(*theirs), Shipment.status.not_in(shipments.CLOSED)).limit(2)).all()
+    return found[0] if len(found) == 1 else None
+
+
 def _is_party(shipment: Shipment, thread: Thread, message: Message) -> bool:
     """Anyone can write a container number in an email. Only the people on the job get to act on it."""
     from app.mail.sync import _same_party
 
     if thread.partner_id:
         return thread.partner_id == shipment.partner_id
+    if (number := channels.number_in(message.from_email)) and shipment.customer:
+        if channels.digits(shipment.customer.phone) == number:
+            return True
     return _same_party(message.from_email, shipment.contact_email, shipment.customer and shipment.customer.email)
 
 
@@ -125,9 +161,10 @@ def _ask_for_missing(db: Session, thread: Thread, message: Message, quote) -> No
     )
 
 
-def _customer_request(db: Session, thread: Thread, message: Message, category: str, found: extract.Extraction) -> None:
+def _customer_request(
+    db: Session, thread: Thread, message: Message, files: list[File], category: str, found: extract.Extraction
+) -> None:
     quote = thread.quote
-    files = _real_files(message)
     if quote:
         changed = quotes.merge_fields(db, quote, {**found.fields, "items": found.items}, found.meta, TRIAGE)
         if not changed and category not in _REQUESTS:
@@ -162,6 +199,8 @@ def _vendor_answer(
     db: Session,
     thread: Thread,
     message: Message,
+    said: list[Message],
+    files: list[File],
     request: Optional[RateRequest],
     waiting: list[RateRequest],
     offer: Optional[extract.OfferReading],
@@ -175,9 +214,9 @@ def _vendor_answer(
     outbox.cancel_agent_drafts(db, reason="They replied by email", rate_request_id=request.id, kind="rate_reminder")
     if thread.quote_id is None:
         thread.quote_id, thread.quote = request.quote_id, request.quote
-    for file in _real_files(message):
+    for file in files:
         file.quote_id, file.partner_id = file.quote_id or request.quote_id, file.partner_id or request.partner_id
-    if db.scalar(select(Offer.id).where(Offer.message_id == message.id)) or _lookalike(thread):
+    if db.scalar(select(Offer.id).where(Offer.message_id.in_([m.id for m in said])).limit(1)) or _lookalike(thread):
         return
     if offer is None:
         text = "No price found in this email. Have a look, and add their offer by hand if there is one."
@@ -201,12 +240,12 @@ def _vendor_answer(
     except HTTPException as exc:  # the quote was closed before they answered
         record(db, "thread", thread.id, "unclear", f"Their answer was not added to the quote. {exc.detail}", TRIAGE)
         return
-    if "?" not in parser.new_text(message.body_text, message.subject):
+    if not any("?" in parser.new_text(m.body_text, m.subject) for m in said):
         thread.needs_reply, thread.reply_due_at = False, None
 
 
 def _vendor_invoices(
-    db: Session, thread: Thread, message: Message, partner: Partner, found: list[tuple[Optional[File], Any]]
+    db: Session, thread: Thread, written: str, partner: Partner, found: list[tuple[Optional[File], Any]]
 ) -> None:
     for file, reading in found:
         if file and invoices.already_read(db, file, reading.number):
@@ -226,9 +265,7 @@ def _vendor_invoices(
         if file and (file.extracted or {}).get("edi"):
             clue = reading.reference or ""  # one file can hold bills for many jobs
         else:
-            clue = "\n".join(
-                [message.subject, message.body_text, (file.text if file else "") or "", reading.reference or ""]
-            )
+            clue = "\n".join([written, (file.text if file else "") or "", reading.reference or ""])
         shipment = shipments.find_by_reference(db, clue) or thread.shipment
         invoice = invoices.create(
             db,
@@ -248,10 +285,8 @@ def _vendor_invoices(
         record(db, "thread", thread.id, "invoice", f"Added invoice {invoice.number}", TRIAGE, invoice_id=invoice.id)
 
 
-def _shipment_papers(db: Session, thread: Thread, message: Message, shipment: Shipment) -> None:
-    papers = [
-        f for f in _real_files(message) if f.shipment_id is None and f.doc_type not in (None, "other", "vendor_invoice")
-    ]
+def _shipment_papers(db: Session, thread: Thread, message: Message, files: list[File], shipment: Shipment) -> None:
+    papers = [f for f in files if f.shipment_id is None and f.doc_type not in (None, "other", "vendor_invoice")]
     if not papers:
         return
     if not _is_party(shipment, thread, message):
@@ -376,8 +411,12 @@ def _apply_triage(
     record(db, "thread", thread.id, "triaged", text, TRIAGE, message_id=message.id, category=triage.category)
 
 
-def process(db: Session, thread: Thread, message: Message, *, again: bool = False) -> None:
+def process(
+    db: Session, thread: Thread, message: Message, *, again: bool = False, burst: Sequence[Message] = ()
+) -> None:
     """Commits. The mail itself is safe before anything here can go wrong.
+
+    burst: several messages that are read as one, message being the last of them.
 
     Reading, which can mean slow calls to a model, comes before any change, so no lock is held meanwhile.
     """
@@ -388,19 +427,22 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
         return
     automatic = is_automatic(db, message)
     partner = thread.partner or partners.find_by_email(db, message.from_email)
-    files = _real_files(message)
+    said = list(burst) or together(db, message)
+    files = [f for m in said for f in _real_files(m)]
     if not automatic or partner:
         for file in files:
             if file.text is None and not file.extracted:
                 documents.analyse(db, file, thread_id=thread.id)
                 db.commit()
 
-    text = parser.new_text(message.body_text, message.subject)
+    text = "\n".join(parser.new_text(m.body_text, m.subject) for m in said)
     papers = _file_text(files)
     request, waiting = _request_for(db, thread, partner, f"{message.subject}\n{text}") if partner else (None, [])
     customer = thread.customer or customers.find_by_email(db, message.from_email)
     known = bool(partner or customer)
-    earlier = [m for m in thread.messages if m.id != message.id and m.sent_at <= message.sent_at][-2:]
+    ids = {m.id for m in said}
+    earlier = [m for m in thread.messages if m.id not in ids and m.sent_at <= message.sent_at]
+    earlier = earlier[-6 if thread.channel == "whatsapp" else -2 :]
     labels = list(db.scalars(select(Label).order_by(Label.id)))
     triage, found = extract.read_mail(
         db,
@@ -457,14 +499,15 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
 
     if partner:
         if triage.category == "rate_reply":
-            _vendor_answer(db, thread, message, request, waiting, offer)
+            _vendor_answer(db, thread, message, said, files, request, waiting, offer)
         if bills:
-            _vendor_invoices(db, thread, message, partner, bills)
+            written = "\n".join([message.subject, *(m.body_text for m in said)])
+            _vendor_invoices(db, thread, written, partner, bills)
         for why in unread:
             record(db, "thread", thread.id, "unclear", why, TRIAGE)
     elif not automatic:
         if triage.category in (*_REQUESTS, "question", "other", "document"):
-            _customer_request(db, thread, message, triage.category, found)
+            _customer_request(db, thread, message, files, triage.category, found)
 
     _booking_cutoffs(db, thread, message, text, papers)
     if not again:
@@ -474,20 +517,22 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
     if triage.category in ("status_check", "document", "question", "other") or (files and not bills):
         clue = "\n".join([message.subject, text, *(str(v) for f in files for v in (f.extracted or {}).values())])
         shipment = thread.shipment or shipments.find_by_reference(db, clue)
+        if shipment is None and (triage.category == "status_check" or files):
+            shipment = _their_only_job(db, message)
         if shipment:
             if thread.shipment_id is None and (_is_party(shipment, thread, message) or triage.category == "document"):
                 thread.shipment_id, thread.shipment = shipment.id, shipment
-            _shipment_papers(db, thread, message, shipment)
+            _shipment_papers(db, thread, message, files, shipment)
             if triage.category == "status_check" and not automatic:
                 _answer_status(db, thread, message, shipment)
     db.commit()
 
 
-def process_safely(db: Session, thread: Thread, message: Message) -> None:
+def process_safely(db: Session, thread: Thread, message: Message, burst: Sequence[Message] = ()) -> None:
     """For the mail sync: one strange mail never stops the rest, and a person still sees it."""
     thread_id, message_id = thread.id, message.id
     try:
-        process(db, thread, message)
+        process(db, thread, message, burst=burst)
     except Exception:
         log.exception("Could not process message %s", message_id)
         db.rollback()

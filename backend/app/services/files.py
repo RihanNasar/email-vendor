@@ -12,7 +12,10 @@ from app.domain.models import File
 
 # Types a browser may show in place. Everything else, above all HTML and SVG, is download only:
 # those can carry scripts, and anyone can email us a file.
-INLINE_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain"}
+INLINE_TYPES = {
+    *("application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain"),
+    *("audio/ogg", "audio/mpeg", "audio/mp4", "audio/aac", "audio/amr"),
+}
 
 
 def store(db: Session, *, filename: str, data: bytes, content_type: str, source: str, **links) -> File:

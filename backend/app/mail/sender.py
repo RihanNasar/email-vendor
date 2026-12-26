@@ -17,11 +17,22 @@ from app.automation import config as agent_config
 from app.automation.registry import AGENTS
 from app.core.config import settings
 from app.core.db import utcnow
-from app.domain import settings_store
+from app.domain import channels, settings_store
 from app.domain.events import SYSTEM, Actor, record
-from app.domain.models import File, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread, User
+from app.domain.models import (
+    CustomerInvoice,
+    File,
+    Invoice,
+    Message,
+    OutboxItem,
+    Quote,
+    RateRequest,
+    Shipment,
+    Thread,
+    User,
+)
 from app.mail import transport
-from app.services import cutoffs, disruptions, files, quotes, shipments, threads
+from app.services import cutoffs, disruptions, files, quotes, receivables, shipments, threads, whatsapp
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +91,10 @@ def overtaken(db: Session, item: OutboxItem) -> Optional[str]:
     elif item.kind == "status_update" and item.author == "customer_updates":
         if shipment is None or shipment.status == "cancelled":
             return "The shipment was cancelled"
+    elif item.kind == "payment_reminder":
+        bill = db.get(CustomerInvoice, item.customer_invoice_id) if item.customer_invoice_id else None
+        if bill is None or bill.status != "open":
+            return "They have paid"
     elif item.kind == "invoice_dispute":
         invoice = db.get(Invoice, item.invoice_id) if item.invoice_id else None
         if invoice is None or not invoice.findings or invoice.status in ("approved", "paid"):
@@ -187,6 +202,8 @@ def _conversation(db: Session, item: OutboxItem) -> Thread:
         "status_update": "status_check",
         "document_request": "document",
         "invoice_dispute": "invoice",
+        "customer_invoice": "invoice",
+        "payment_reminder": "invoice",
     }.get(item.kind, "other")
     thread = Thread(
         subject=item.subject,
@@ -271,6 +288,7 @@ def _keep_books(db: Session, item: OutboxItem, box, result: transport.SendResult
                 record(db, kind, entity_id, "sent", text, actor, outbox_id=item.id)
     if item.kind in ("rate_request", "rate_reminder", "quote"):
         quotes.mark_sent(db, item, message_ref=result.message_ref)
+    receivables.mark_sent(db, item)
     db.commit()
 
 
@@ -317,10 +335,10 @@ def _deliver(db: Session, item: OutboxItem) -> None:
             return _put_aside(db, item, "dismissed", f"{AGENTS[item.author].name} was switched off")
         if reason := _needs_a_person(db, item):
             return _put_aside(db, item, "pending", reason)
-    box = settings_store.mailbox(db)
+    box, on_whatsapp = settings_store.mailbox(db), channels.number_in(item.to_emails[0]) is not None
     if settings.mail_transport == "console":
         box = replace(box, email_address=box.email_address or "demo@example.com")
-    elif not box.connected:
+    elif not box.connected and not on_whatsapp:
         return _fail(db, item, "Connect a mailbox in Settings first")
 
     in_reply_to, references = _chain(db, item)
@@ -328,19 +346,23 @@ def _deliver(db: Session, item: OutboxItem) -> None:
     try:
         attachments = _attachments(db, item)
         db.commit()  # nothing stays locked while the mail server takes its time
-        result = transport.send(
-            box,
-            to=item.to_emails,
-            cc=item.cc_emails or [],
-            bcc=item.bcc_emails or [],
-            subject=item.subject,
-            text=item.body,
-            attachments=attachments,
-            in_reply_to=in_reply_to,
-            references=references,
-            from_name=" ".join(from_name.split()),
-            automatic=unattended,
-        )
+        if on_whatsapp and settings.mail_transport != "console":
+            result, own = whatsapp.send(db, item.to_emails[0], item.body, attachments)
+            box = replace(box, email_address=own)
+        else:
+            result = transport.send(
+                box,
+                to=item.to_emails,
+                cc=item.cc_emails or [],
+                bcc=item.bcc_emails or [],
+                subject=item.subject,
+                text=item.body,
+                attachments=attachments,
+                in_reply_to=in_reply_to,
+                references=references,
+                from_name=" ".join(from_name.split()),
+                automatic=unattended,
+            )
     except transport.SendError as exc:
         db.rollback()
         return _fail(db, item, str(exc))
@@ -362,7 +384,8 @@ def _deliver(db: Session, item: OutboxItem) -> None:
             .values(status="sent", sent_at=utcnow(), error="Sent, but it could not be added to the conversation")
         )
         db.commit()
-    transport.save_to_sent(box, result.raw)
+    if not on_whatsapp:
+        transport.save_to_sent(box, result.raw)
 
 
 def deliver_due(db: Session, *, keep_going: Callable[[], bool] = lambda: True) -> int:

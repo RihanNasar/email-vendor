@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, declared_attr, deferred, mapped_column, relationship
 
 from app.core.db import Base, utcnow
+from app.domain import channels
 
 
 def new_token() -> str:
@@ -124,6 +125,10 @@ class Customer(Owned, Timestamps, Base):
     domain: Mapped[Optional[str]] = mapped_column(String(255), index=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50))
     default_markup_pct: Mapped[Optional[float]] = mapped_column(Float)
+    # For our invoices to them. Null terms: the company's own.
+    payment_terms_days: Mapped[Optional[int]] = mapped_column(Integer)
+    billing_address: Mapped[Optional[str]] = mapped_column(Text)
+    tax_number: Mapped[Optional[str]] = mapped_column(String(50))
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
 
@@ -137,6 +142,7 @@ class Partner(Owned, Timestamps, Base):
     contact_name: Mapped[Optional[str]] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), index=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50))
+    write_to: Mapped[str] = mapped_column(String(10), default="email", server_default="email")  # email|whatsapp
     address: Mapped[Optional[str]] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(30), default="other", index=True)
     modes: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -217,6 +223,11 @@ class Thread(Owned, Timestamps, Base):
     partner: Mapped[Optional[Partner]] = relationship()
     quote: Mapped[Optional["Quote"]] = relationship(foreign_keys=[quote_id])
     shipment: Mapped[Optional["Shipment"]] = relationship(foreign_keys=[shipment_id])
+
+    @property
+    def channel(self) -> str:
+        return channels.of(self.contact_email)
+
     messages: Mapped[list["Message"]] = relationship(
         back_populates="thread", order_by="Message.sent_at, Message.id", cascade="all, delete-orphan"
     )
@@ -239,7 +250,7 @@ class Message(Owned, Base):
     body_text: Mapped[str] = mapped_column(Text, default="")
     body_html: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
-    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|user|agent|paste|v1
+    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|whatsapp|user|agent|paste|v1
     legacy_id: Mapped[Optional[int]] = mapped_column(Integer, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -263,7 +274,7 @@ class File(Owned, Base):
     text: Mapped[Optional[str]] = deferred(mapped_column(Text))
     # Null for files from v1, which only ever lived in the mailbox.
     data: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary))
-    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|user|partner|customer|v1
+    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|whatsapp|user|partner|customer|v1
     message_id: Mapped[Optional[int]] = fk("messages.id")
     quote_id: Mapped[Optional[int]] = fk("quotes.id")
     shipment_id: Mapped[Optional[int]] = fk("shipments.id")
@@ -453,6 +464,8 @@ class Shipment(Owned, CargoFields, Timestamps, Base):
     sell_total: Mapped[Optional[float]] = mapped_column(Float)
     # {"si"|"vgm"|"cy": {"due_on", "due_time", "done_at", "source": "email"|"user", "evidence"}}, see services/cutoffs.py
     cutoffs: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    # What the team's own Excel sheet said last time, so only a cell somebody changed counts. services/job_sheets.py
+    sheet_said: Mapped[dict] = deferred(mapped_column(JSON, default=dict, server_default="{}", nullable=False))
     delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
     legacy_id: Mapped[Optional[int]] = mapped_column(Integer)
@@ -527,6 +540,42 @@ class Invoice(Owned, Timestamps, Base):
     file: Mapped[Optional[File]] = relationship()
 
 
+class CustomerInvoice(Owned, Timestamps, Base):
+    """Our own invoice to a customer. See services/receivables.py. Bills from vendors are in Invoice."""
+
+    __tablename__ = "customer_invoices"
+    __table_args__ = (UniqueConstraint("workspace_id", "number"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[Optional[str]] = mapped_column(String(40))  # only once it goes out, so there are no gaps
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft|open|paid|void
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    lines: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    subtotal: Mapped[float] = mapped_column(Float, default=0)
+    tax_pct: Mapped[float] = mapped_column(Float, default=0)
+    tax_amount: Mapped[float] = mapped_column(Float, default=0)
+    total: Mapped[float] = mapped_column(Float, default=0)
+    bill_to: Mapped[Optional[str]] = mapped_column(Text)  # name, address and tax number, as printed
+    contact_name: Mapped[Optional[str]] = mapped_column(String(255))
+    contact_email: Mapped[Optional[str]] = mapped_column(String(255))
+    reference: Mapped[Optional[str]] = mapped_column(String(100))  # theirs
+    note: Mapped[Optional[str]] = mapped_column(Text)  # printed at the end
+    # Who we were on the day it went out: name, address, tax number, bank details.
+    sender: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    issued_on: Mapped[Optional[date]] = mapped_column(Date)
+    due_on: Mapped[Optional[date]] = mapped_column(Date, index=True)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    viewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    paid_on: Mapped[Optional[date]] = mapped_column(Date)
+    void_reason: Mapped[Optional[str]] = mapped_column(String(255))
+    public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
+    customer_id: Mapped[Optional[int]] = fk("customers.id")
+    shipment_id: Mapped[Optional[int]] = fk("shipments.id")
+    file_id: Mapped[Optional[int]] = fk("files.id")
+    customer: Mapped[Optional[Customer]] = relationship()
+    shipment: Mapped[Optional[Shipment]] = relationship()
+    file: Mapped[Optional[File]] = relationship()
+
+
 class RateSheet(Owned, Timestamps, Base):
     """A carrier's contracted rates, read from their spreadsheet. Counts for nothing until a person activates it.
 
@@ -561,7 +610,9 @@ class Connection(Owned, Timestamps, Base):
 
     __tablename__ = "connections"
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(20), index=True)  # webhook|slack|whatsapp|carrier|cargowise|sap
+    kind: Mapped[str] = mapped_column(
+        String(20), index=True
+    )  # webhook|slack|whatsapp|whatsapp_inbox|carrier|cargowise|sap
     name: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # see domain/topics.py
@@ -589,6 +640,25 @@ class Delivery(Owned, Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Incoming(Owned, Base):
+    """What WhatsApp told us, written down before anything is done with it. See services/whatsapp.py."""
+
+    __tablename__ = "incoming"
+    __table_args__ = (UniqueConstraint("connection_id", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[int] = fk("connections.id", cascade=True)
+    external_id: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(20))  # message|echo|failed
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # pending -> stored (in a conversation, not read yet) -> done, or failed
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    message_id: Mapped[Optional[int]] = fk("messages.id")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
@@ -642,7 +712,8 @@ class OutboxItem(Owned, Timestamps, Base):
     # "user", or the key of the agent that wrote it.
     author: Mapped[str] = mapped_column(String(40), default="user", index=True)
     # reply|missing_info|rate_request|rate_reminder|quote|quote_followup|status_update|
-    # document_request|cutoff_reminder|vendor_request|replacement_request|invoice_dispute|outcome_notice
+    # document_request|cutoff_reminder|vendor_request|replacement_request|invoice_dispute|outcome_notice|
+    # customer_invoice|payment_reminder
     kind: Mapped[str] = mapped_column(String(30), default="reply")
     title: Mapped[str] = mapped_column(String(255))
     reason: Mapped[Optional[str]] = mapped_column(Text)  # why the agent wants to send this
@@ -663,6 +734,9 @@ class OutboxItem(Owned, Timestamps, Base):
     shipment_id: Mapped[Optional[int]] = fk("shipments.id")
     partner_id: Mapped[Optional[int]] = fk("partners.id")
     invoice_id: Mapped[Optional[int]] = fk("invoices.id")
+    customer_invoice_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("customer_invoices.id", ondelete="SET NULL", name="fk_outbox_customer_invoice"), index=True
+    )
     rate_request_id: Mapped[Optional[int]] = fk("rate_requests.id")
     decided_by_id: Mapped[Optional[int]] = fk("users.id")
 
@@ -688,7 +762,9 @@ class Event(Owned, Base):
     __tablename__ = "events"
     __table_args__ = (Index("ix_events_entity", "entity_type", "entity_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    entity_type: Mapped[str] = mapped_column(String(20))  # thread|quote|shipment|partner|customer|invoice|workspace
+    entity_type: Mapped[str] = mapped_column(
+        String(20)
+    )  # thread|quote|shipment|partner|customer|invoice|customer_invoice|workspace
     entity_id: Mapped[int] = mapped_column(Integer)
     actor_type: Mapped[str] = mapped_column(String(10))  # user|agent|partner|customer|system
     actor_name: Mapped[str] = mapped_column(String(255))

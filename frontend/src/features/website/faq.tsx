@@ -4,16 +4,18 @@ import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
 
 const ASK: { q: string; short: string; long: string }[] = [
-  { q: "Do we have to change how we work?", short: "No.", long: "You connect the mailbox you use now. Customers and vendors keep writing to the same address and never need an account." },
-  { q: "Which mailboxes work?", short: "Most of them.", long: "Any that allow IMAP and SMTP with a password or app password, such as Gmail. Signing in with Microsoft 365 is not there yet." },
+  { q: "Do we have to change how we work?", short: "No.", long: "You connect the mailbox you use now, your WhatsApp Business number if you have one, and bring in the Excel sheet you keep your jobs in. Customers and vendors keep writing to the same address and number, and never need an account." },
+  { q: "Which mailboxes work?", short: "Most of them.", long: "Gmail, and any other mailbox that allows IMAP and SMTP. Not sure about yours? Try it during the trial. Nothing in your mailbox is moved or deleted." },
   { q: "Does it replace our system?", short: "It sits beside it.", long: "CargoWise can send shipments here and gets steps and dates back. SAP S/4HANA gets the vendor bills you approved. Any other system can use the API." },
+  { q: "Does it do our accounting?", short: "No, only the invoices.", long: "It makes the invoices to your customers, reminds them, and checks what vendors bill you. Your books stay where they are. It does not file e-invoices with a tax authority." },
+  { q: "What do we need for WhatsApp?", short: "A business number.", long: "On WhatsApp Business, set up at Meta, who charge for some messages. You can write freely for 24 hours after somebody wrote to you, and with an approved template after that." },
   { q: "How sure is it about a scan?", short: "As sure as it says.", long: "A clean office scan usually reads in full. On a bad one, more rows wait for you to check, and until you do they are not used for a quote or a bill." },
   { q: "Is the tracking live?", short: "Every few hours.", long: "The shipping lines you connect are asked, and report departures, arrivals and new dates. The position on a map is worked out from those dates. It is not a satellite signal." },
-  { q: "Can an agent spend our money?", short: "Never.", long: "No agent can send a price, a rate request or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise." },
+  { q: "Can an agent spend our money?", short: "Never.", long: "No agent can send a price, a rate request, an invoice or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise." },
   { q: "What happens to our data?", short: "It stays apart.", long: "Every company's data is kept separate, and your mailbox password is stored encrypted. Text from your mail is sent to an AI service to be read when AI is switched on. Card details never reach us." },
   { q: "How do we stop?", short: "One button.", long: "Under Settings, Plan. It runs until the end of what you paid for, and after that you can still look things up." },
 ];
-const TILT = [-1.6, 1.1, -0.7, 1.8, -1.2, 0.8, -1.9, 1.3];
+const TILT = [-1.6, 1.1, -0.7, 1.8, -1.2, 0.8, -1.9, 1.3, -0.9, 1.5];
 
 export function Ask() {
   const [slips, setSlips] = useState<{ i: number; n: number }[]>([{ i: 0, n: 1 }]), top = slips[0], count = useRef(1), printer = useRef<HTMLDivElement>(null), asked = useRef(false);

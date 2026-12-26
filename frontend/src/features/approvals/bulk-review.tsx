@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ChevronRight, Send, UserRoundSearch } from "lucide-react";
 import { call, client } from "@/api/client";
 import { useAction } from "@/api/hooks";
+import { showAddresses } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { Button, Checkbox, Dialog } from "@/ui";
@@ -40,7 +41,7 @@ export function BulkReview({ items, author, onClose, onDone }: { items: Item[]; 
               <button type="button" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)} className="flex min-w-0 flex-1 items-start gap-2 rounded-sm text-left">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{item.title}</span>
-                  <span className="block break-words text-sm text-muted">{author(item.author)}, to {[...item.to_emails, ...item.cc_emails].join(", ")}</span>
+                  <span className="block break-words text-sm text-muted">{author(item.author)}, to {showAddresses([...item.to_emails, ...item.cc_emails])}</span>
                   {item.first_time_recipient && <span className="mt-0.5 flex items-center gap-1 text-sm font-medium text-flag-text"><UserRoundSearch className="size-4" aria-hidden />New address, check it first</span>}
                 </span>
                 <ChevronRight className={cn("mt-0.5 size-4 shrink-0 text-muted transition-transform", open === item.id && "rotate-90")} aria-hidden />

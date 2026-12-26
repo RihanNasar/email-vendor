@@ -65,6 +65,8 @@ OutboxKind = Literal[
     "replacement_request",
     "invoice_dispute",
     "outcome_notice",
+    "customer_invoice",
+    "payment_reminder",
 ]
 AgentMode = Literal["off", "ask", "auto"]
 AgentKey = Literal[
@@ -81,6 +83,8 @@ AgentKey = Literal[
     "quote_followup",
     "free_time_watch",
     "invoice_auditor",
+    "biller",
+    "payment_chaser",
     "carrier_tracking",
     "disruption_watch",
     "vendor_chaser",
@@ -99,7 +103,7 @@ ProblemKind = Literal[
     "documents",
     "other",
 ]
-ConnectionKind = Literal["webhook", "slack", "whatsapp", "carrier", "cargowise", "sap"]
+ConnectionKind = Literal["webhook", "slack", "whatsapp", "whatsapp_inbox", "carrier", "cargowise", "sap"]
 Topic = Literal[
     "shipment.problem",
     "shipment.solved",
@@ -117,6 +121,9 @@ Topic = Literal[
     "invoice.added",
     "invoice.approved",
     "invoice.paid",
+    "customer_invoice.issued",
+    "customer_invoice.paid",
+    "customer_invoice.void",
 ]
 
 
@@ -706,6 +713,8 @@ class ShipmentOut(ShipmentRow, Cargo):
     cutoffs: list[CutoffOut]
     files: list[FileOut]
     invoices: list["InvoiceRow"]
+    customer_invoices: list["CustomerInvoiceRow"]  # ours to them
+    profit: Optional["JobProfit"]
     tracking_url: str
     tracking: Optional[TrackingOut]  # None: no connected line carries it
     can_ask_vendor: bool
@@ -764,6 +773,68 @@ class ShipmentPatch(In):
     cargo_value: Optional[Money] = None
     cargo_currency: Optional[Currency] = None
     special_instructions: Optional[str] = None
+
+
+class JobSheetChoice(In):
+    """What a person set right after looking. Left out: as it was recognised."""
+
+    tab: Optional[str] = Field(None, max_length=100)
+    columns: Optional[dict[int, str]] = None  # column number -> field, only the ones that count
+    day_first: Optional[bool] = None
+
+
+class JobSheetColumn(BaseModel):
+    index: int
+    letter: str
+    title: str
+    field: Optional[str]
+    examples: list[str]
+
+
+class JobSheetField(BaseModel):
+    key: str
+    label: str
+
+
+class JobSheetRow(BaseModel):
+    row: int
+    action: Literal["new", "changed", "same", "skipped"]
+    ref: Optional[str]
+    title: str
+    says: list[str]  # "Arrival: 12 Jan 2027 → 15 Jan 2027"
+    notes: list[str]
+
+
+class JobSheetOut(BaseModel):
+    file_id: int
+    filename: str
+    tabs: list[str]
+    tab: str
+    columns: list[JobSheetColumn]
+    fields: list[JobSheetField]
+    day_first: bool
+    dates_sure: bool  # false: 05/02 could be either, and a person should say
+    problem: Optional[str]  # has to be put right before anything can be taken over
+    new: int
+    changed: int
+    same: int
+    skipped: int
+    rows: list[JobSheetRow]  # not the ones that stay the same
+    more: int
+
+
+class JobSheetSkipped(BaseModel):
+    row: int
+    title: str
+    why: str
+
+
+class JobSheetResult(BaseModel):
+    created: int
+    updated: int
+    same: int
+    skipped: list[JobSheetSkipped]
+    left: int  # more than fits in one go: ask again with the same choice
 
 
 # --- Invoices ---------------------------------------------------------------------------
@@ -847,6 +918,101 @@ class InvoicePatch(In):
     note: Optional[str] = None
 
 
+# --- Our invoices to customers -----------------------------------------------------------
+
+
+class ExtraCharge(BaseModel):
+    """Something this job cost on top that is on none of our invoices yet."""
+
+    label: str
+    amount: Optional[float]  # in the currency of the invoice. None: no exchange rate
+    why: str
+
+
+class JobProfit(BaseModel):
+    currency: Currency
+    billed: float
+    cost: float
+    profit: float
+    expected: bool  # no vendor bill yet, so the cost is what was agreed
+
+
+class CustomerInvoiceRow(BaseModel):
+    id: int
+    number: Optional[str]  # none while it is a draft
+    status: Literal["draft", "open", "paid", "void"]
+    overdue: bool
+    who: str
+    customer: Optional[CustomerBrief]
+    shipment: Optional[ShipmentBrief]
+    currency: Currency
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    sent_at: Optional[Utc]
+    viewed_at: Optional[Utc]
+    paid_on: Optional[date]
+    created_at: Utc
+
+
+class CustomerInvoiceOut(CustomerInvoiceRow):
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_label: str
+    tax_pct: float
+    tax_amount: float
+    bill_to: Optional[str]
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    reference: Optional[str]
+    note: Optional[str]
+    void_reason: Optional[str]
+    payment_terms_days: int
+    extras: list[ExtraCharge]
+    settings_missing: list[str]  # "your bank details": has to be filled in before it can go out
+    profit: Optional[JobProfit]
+    file: Optional[FileOut]
+    public_url: Optional[str]
+
+
+class CustomerInvoiceIn(In):
+    shipment_id: Optional[int] = None
+    customer_id: Optional[int] = None
+
+
+class CustomerInvoicePatch(In):
+    customer_id: Optional[int] = None
+    currency: Optional[Currency] = None
+    lines: Optional[list[ChargeLine]] = Field(None, max_length=200)
+    tax_pct: Optional[float] = Field(None, ge=0, le=100)
+    due_on: Optional[date] = None
+    bill_to: Optional[str] = Field(None, max_length=1500)
+    contact_name: Optional[str] = Field(None, max_length=255)
+    contact_email: Optional[Email] = None
+    reference: Optional[str] = Field(None, max_length=100)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class PaidIn(In):
+    paid_on: Optional[date] = None  # None: today
+
+
+class CancelInvoiceIn(In):
+    reason: str = Field(min_length=1, max_length=255)
+
+
+class Receivables(BaseModel):
+    """What customers owe, in the company's own currency."""
+
+    currency: Currency
+    open: float
+    overdue: float
+    over_30: float
+    count: int
+    overdue_count: int
+    left_out: int  # no exchange rate
+
+
 # --- Partners and customers ---------------------------------------------------------------
 
 
@@ -894,6 +1060,7 @@ class PartnerOut(PartnerRow):
     payment_terms_days: Optional[int]
     license_number: Optional[str]
     erp_code: Optional[str]
+    write_to: Literal["email", "whatsapp"]
     notes: Optional[str]
     portal_url: str
     created_at: Utc
@@ -901,7 +1068,7 @@ class PartnerOut(PartnerRow):
 
 class PartnerIn(In):
     company: str = Field(min_length=1, max_length=255)
-    email: Email
+    email: Optional[Email] = None  # may only be missing for a vendor who is written to on WhatsApp
     contact_name: Optional[str] = None
     phone: Optional[str] = None
     address: Optional[str] = None
@@ -915,6 +1082,7 @@ class PartnerIn(In):
     active: bool = True
     license_number: Optional[str] = None
     erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
+    write_to: Literal["email", "whatsapp"] = "email"
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -936,6 +1104,7 @@ class PartnerPatch(In):
     active: Optional[bool] = None
     license_number: Optional[str] = None
     erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
+    write_to: Optional[Literal["email", "whatsapp"]] = None
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -1081,6 +1250,9 @@ class CustomerRow(CustomerBrief):
 class CustomerOut(CustomerRow):
     domain: Optional[str]
     default_markup_pct: Optional[float]
+    payment_terms_days: Optional[int]
+    billing_address: Optional[str]
+    tax_number: Optional[str]
     notes: Optional[str]
     recent_quotes: list[QuoteRow]
     recent_shipments: list[ShipmentRow]
@@ -1093,6 +1265,9 @@ class CustomerIn(In):
     domain: Optional[str] = None
     phone: Optional[str] = None
     default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    billing_address: Optional[str] = Field(None, max_length=1000)
+    tax_number: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = None
 
 
@@ -1103,6 +1278,9 @@ class CustomerPatch(In):
     domain: Optional[str] = None
     phone: Optional[str] = None
     default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    billing_address: Optional[str] = Field(None, max_length=1000)
+    tax_number: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = None
 
 
@@ -1126,6 +1304,7 @@ class ThreadRow(Out):
     preview: Optional[str]
     contact_name: Optional[str]
     contact_email: Optional[str]
+    channel: Literal["email", "whatsapp"]
     message_count: int
     has_files: bool
     warnings: list[ThreadWarning]
@@ -1183,6 +1362,7 @@ class OutboxOut(Out):
 class ThreadOut(ThreadRow):
     ai_reason: Optional[str]
     ai_confidence: Optional[float]
+    whatsapp_until: Optional[Utc]  # until then WhatsApp takes free text from us, after that only a template
     messages: list[MessageOut]
     outbox: list[OutboxOut]  # drafts and mail on its way, for this thread
     events: list[EventOut]
@@ -1338,6 +1518,7 @@ class ReportOut(BaseModel):
     margin: float
     margin_pct: Optional[float]
     overcharges_found: float
+    owed: Receivables  # by customers, today
     demurrage_exposure: float
     weekly: list[WeekPoint]
     lost_reasons: list[NameValue]
@@ -1361,6 +1542,14 @@ class CompanySettings(BaseModel):
     rate_request_hours: float = Field(24, gt=0, le=720)
     undo_seconds: int = Field(15, ge=0, le=300)
     invoice_tolerance_pct: float = Field(2, ge=0, le=100)
+    # On our invoices to customers
+    address: str = Field("", max_length=500)
+    tax_number: str = Field("", max_length=50)
+    tax_label: str = Field("VAT", min_length=1, max_length=20)
+    tax_pct: float = Field(0, ge=0, le=100)
+    payment_details: str = Field("", max_length=1000)  # bank, account, IBAN, SWIFT
+    payment_terms_days: int = Field(30, ge=0, le=365)
+    invoice_prefix: str = Field("INV", pattern=r"^[A-Z0-9]{1,10}$")
     # How many units of base currency one unit is worth: {"AED": 0.2723}
     exchange_rates: dict[Currency, Annotated[float, Field(gt=0)]] = {}
     exchange_rates_checked_on: Optional[date] = None
@@ -1374,6 +1563,9 @@ class MailboxOut(BaseModel):
     smtp_server: str
     smtp_port: int
     has_password: bool  # the password itself never leaves the server
+    provider: Literal["password", "microsoft"]
+    signed_in_as: Optional[str]  # with Microsoft: who signed in. Another address than email_address when it is shared
+    microsoft_available: bool  # whether this installation can offer it
     transport: Literal["smtp", "console"]
     last_sync_at: Optional[Utc]
     last_error: Optional[str]
@@ -1386,6 +1578,21 @@ class MailboxIn(In):
     imap_port: int = Field(993, ge=1, le=65535)
     smtp_server: str = Field(max_length=255)
     smtp_port: int = Field(587, ge=1, le=65535)
+
+
+class MicrosoftStartIn(In):
+    # An address several people share. None: the mailbox of whoever signs in.
+    shared_address: Optional[Email] = None
+
+
+class MicrosoftStart(BaseModel):
+    url: str  # send the browser here
+    approval_url: str  # for the IT team, where only they may allow a new app
+
+
+class MicrosoftFinishIn(In):
+    code: str = Field(min_length=1, max_length=4000)
+    state: str = Field(min_length=1, max_length=200)
 
 
 class MailboxTest(BaseModel):
@@ -1422,6 +1629,7 @@ class ConnectionPatch(In):
     # WhatsApp Business (Cloud API)
     phone_number_id: Optional[str] = Field(None, pattern=r"^\d{5,20}$")
     token: Optional[Secret] = None
+    app_secret: Optional[Secret] = None  # as an inbox: proves that a message comes from them
     to_numbers: Optional[list[Annotated[str, Field(pattern=r"^\+?\d{7,15}$")]]] = Field(None, max_length=10)
     template: Optional[str] = Field(None, pattern=r"^[a-z0-9_]{1,512}$")
     language: Optional[str] = Field(None, pattern=r"^[a-z]{2,3}(_[A-Z]{2})?$")
@@ -1473,6 +1681,11 @@ class ConnectionOut(BaseModel):
     to_numbers: Optional[list[str]] = None
     template: Optional[str] = None
     language: Optional[str] = None
+    # WhatsApp as an inbox: what to fill in at Meta, and what we learned from them
+    hook_path: Optional[str] = None
+    verify_token: Optional[str] = None
+    own_number: Optional[str] = None
+    heard_at: Optional[str] = None
     provider: Optional[Literal["maersk", "hapag", "cma", "dcsa"]] = None
     carrier: Optional[str] = None
     scac: Optional[str] = None
@@ -1640,6 +1853,27 @@ class SystemInvoice(BaseModel):
     url: str
 
 
+class SystemCustomerInvoice(BaseModel):
+    number: str
+    status: Literal["open", "paid", "void"]
+    customer: Optional[str]
+    customer_tax_number: Optional[str]
+    shipment_ref: Optional[str]
+    shipment_external_ref: Optional[str]
+    reference: Optional[str]
+    currency: Currency
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_pct: float
+    tax_amount: float
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    paid_on: Optional[date]
+    updated_at: Utc
+    url: str
+
+
 class SystemPage(BaseModel, Generic[T]):
     items: list[T]
     next: Optional[str]  # pass as after= for the next page; null on the last
@@ -1651,7 +1885,7 @@ class SystemEdiResult(BaseModel):
 
 
 class SearchHit(BaseModel):
-    type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice"]
+    type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice", "customer_invoice"]
     id: int
     title: str
     detail: str
@@ -1709,6 +1943,7 @@ class MeOut(BaseModel):
     ai_enabled: bool
     mailbox_connected: bool
     pending_approvals: int
+    has_shipments: bool
     has_data: bool
 
 
@@ -2002,6 +2237,30 @@ class PublicQuote(BaseModel):
     transit_days: Optional[int]
     valid_until: Optional[date]
     terms: Optional[str]
+    tracking_url: Optional[str]
+
+
+class PublicInvoice(BaseModel):
+    company: PublicCompany
+    address: str
+    tax_number: str
+    tax_label: str
+    payment_details: str
+    number: str
+    status: Literal["open", "paid", "cancelled"]
+    overdue: bool
+    bill_to: Optional[str]
+    reference: Optional[str]
+    job: Optional[str]
+    currency: Currency
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_pct: float
+    tax_amount: float
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    pdf_url: Optional[str]
     tracking_url: Optional[str]
 
 

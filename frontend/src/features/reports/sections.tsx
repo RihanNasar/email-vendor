@@ -125,6 +125,7 @@ export function Savings({ report: r }: Props) {
     <section className={SECTION}>
       <h2 className="text-xl">What money is being protected?</h2>
       <div className="mt-3 grid gap-x-10 gap-y-6 md:grid-cols-2">
+        <Watch value={r.owed.open ? whole(r, r.owed.open) : null} title="customers still owe you" none="Customers owe you nothing" link="/invoices/customers?show=open" action="See invoices">{r.owed.overdue_count > 0 ? <>{plural(r.owed.overdue_count, "invoice")} late, {whole(r, r.owed.overdue)} in all{r.owed.over_30 > 0 && <>, of which {whole(r, r.owed.over_30)} for over 30 days</>}.</> : "Nothing is late."}</Watch>
         <Watch value={r.overcharges_found ? whole(r, r.overcharges_found) : null} title="overcharged by vendors" none="No overcharges found" link="/invoices" action="See invoices">Found by checking each bill against the offer you accepted.</Watch>
         <Watch value={r.demurrage_exposure ? whole(r, r.demurrage_exposure) : null} title="in demurrage building up" none="No demurrage building up" link="/shipments?view=attention" action="See shipments" over>From containers kept past their free time.</Watch>
       </div>

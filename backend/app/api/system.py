@@ -9,7 +9,7 @@ import base64
 import json
 import zlib
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi import File as FormFile
@@ -22,8 +22,18 @@ from app.core.security import RateLimiter, client_ip
 from app.domain import plans
 from app.domain import schemas as s
 from app.domain.events import Actor
-from app.domain.models import ApiKey, Connection, Invoice, Partner, Shipment, Workspace
-from app.services import cargowise, connections, customers, edi_invoices, files, invoices, partners, shipments
+from app.domain.models import ApiKey, Connection, CustomerInvoice, Invoice, Partner, Shipment, Workspace
+from app.services import (
+    cargowise,
+    connections,
+    customers,
+    edi_invoices,
+    files,
+    invoices,
+    partners,
+    receivables,
+    shipments,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 key_limiter = RateLimiter(limit=300, seconds=60)
@@ -225,6 +235,34 @@ def mark_paid(invoice_id: int, db: Session = Depends(get_db), key: ApiKey = Depe
     invoices.update(db, row, {"status": "paid"}, _actor(key))
     db.commit()
     return connections.system_invoice(row)
+
+
+@router.get("/customer-invoices", response_model=s.SystemPage[s.SystemCustomerInvoice])
+def read_customer_invoices(
+    status: Optional[Literal["open", "paid", "void"]] = None,
+    updated_since: Optional[datetime] = None,
+    after: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db),
+    key: ApiKey = Depends(machine),
+):
+    """Your own invoices to customers, for the books. Drafts are left out."""
+    query = select(CustomerInvoice).where(CustomerInvoice.status != "draft").options(*receivables.LOAD)
+    if status:
+        query = query.where(CustomerInvoice.status == status)
+    rows, following = _page(db, query, CustomerInvoice, after, updated_since, limit)
+    return {"items": [connections.system_customer_invoice(x) for x in rows], "next": following}
+
+
+@router.post("/customer-invoices/{ref}/paid", response_model=s.SystemCustomerInvoice)
+def customer_has_paid(ref: str, body: s.PaidIn, db: Session = Depends(get_db), key: ApiKey = Depends(machine)):
+    """ref: the number on the invoice. Ends the reminders."""
+    row = db.scalar(select(CustomerInvoice).where(CustomerInvoice.number == ref).options(*receivables.LOAD))
+    if row is None:
+        raise HTTPException(404, f"There is no invoice {ref}")
+    receivables.mark_paid(db, row, body.paid_on, _actor(key))
+    db.commit()
+    return connections.system_customer_invoice(row)
 
 
 @router.post("/invoices/edi", response_model=s.SystemEdiResult)

@@ -21,10 +21,10 @@ from app.core.config import settings
 from app.core.db import SessionLocal, utcnow
 from app.domain import plans, settings_store
 from app.domain.events import SYSTEM, record
-from app.domain.models import Connection, Delivery, Lease, OutboxItem, Thread, Workspace
+from app.domain.models import Connection, Delivery, Incoming, Lease, OutboxItem, Thread, Workspace
 from app.mail import intake, sender, sync
 from app.mail.transport import MailboxError
-from app.services import carriers, connections
+from app.services import carriers, connections, whatsapp
 
 log = logging.getLogger(__name__)
 
@@ -37,7 +37,8 @@ SNOOZE_EVERY = 15.0
 MAX_BACKOFF = 900.0
 CONNECT_EVERY = 5.0
 TRACK_EVERY = 60.0
-SENDERS, READERS, CALLERS, TRACKERS = 4, 6, 4, 3  # companies served at the same time
+CHAT_EVERY = 2.0
+SENDERS, READERS, CALLERS, TRACKERS, CHATTERS = 4, 6, 4, 3, 4  # companies served at the same time
 
 
 def wake_snoozed(db) -> int:
@@ -78,6 +79,18 @@ def _with_connections(which, *, due: bool = False) -> list[int]:
     )
     if due:
         query = query.join(Delivery, Delivery.connection_id == Connection.id).where(Delivery.status == "pending")
+    with SessionLocal() as db, tenancy.everywhere(db):
+        wanted = set(db.scalars(query.distinct()))
+    return [i for i in active_workspaces() if i in wanted] if wanted else []
+
+
+def _with_chats() -> list[int]:
+    query = select(Incoming.workspace_id).where(
+        or_(
+            Incoming.status == "stored",
+            (Incoming.status == "pending") & or_(Incoming.next_try_at.is_(None), Incoming.next_try_at <= utcnow()),
+        )
+    )
     with SessionLocal() as db, tenancy.everywhere(db):
         wanted = set(db.scalars(query.distinct()))
     return [i for i in active_workspaces() if i in wanted] if wanted else []
@@ -142,6 +155,7 @@ class Worker:
         self._senders, self._readers = _Pool(SENDERS, "send"), _Pool(READERS, "read")
         # Other people's systems can be slow, so telling them things and asking them things never wait for each other.
         self._callers, self._trackers = _Pool(CALLERS, "connect"), _Pool(TRACKERS, "track")
+        self._chatters = _Pool(CHATTERS, "chat")
 
     def start(self) -> None:
         for name, loop in (("outbox", self._send_loop), ("background", self._background_loop)):
@@ -157,6 +171,7 @@ class Worker:
         self._readers.close(10)
         self._callers.close(5)
         self._trackers.close(5)
+        self._chatters.close(5)
         # An email may still be on its way. Then the lease runs out by itself, so nobody takes over too early.
         if self._leader.is_set() and not any(t.is_alive() for t in self._threads) and self._senders.idle():
             self._release()
@@ -210,6 +225,7 @@ class Worker:
             soon(self._agents, AGENTS_EVERY),
             soon(self._connect, CONNECT_EVERY),
             soon(self._track, TRACK_EVERY),
+            soon(self._chat, CHAT_EVERY),
         ]
         while not self._stop.wait(1):
             if not self._leader.is_set():
@@ -260,6 +276,14 @@ class Worker:
         with SessionLocal() as db:
             carriers.run(db, keep_going=self._in_charge)
 
+    def _chat(self) -> None:
+        for workspace_id in _with_chats():
+            self._chatters.submit(workspace_id, self._take_in)
+
+    def _take_in(self) -> None:
+        with SessionLocal() as db:
+            whatsapp.take_in(db, keep_going=self._in_charge)
+
     def _sync(self) -> None:
         if settings.mail_transport == "console" or not settings.enable_email_monitoring:
             return
@@ -275,7 +299,7 @@ class Worker:
             asked = settings_store.get(db, "sync_requested")
         if not box.connected:
             return
-        identity = (box.email_address, box.password, box.imap_server, box.imap_port)
+        identity = box.identity
         if identity != state.identity:  # somebody just fixed the settings: do not make them wait
             state.identity, state.failures, state.next_try = identity, 0, 0.0
         tried = status.get("last_try_at") or status.get("last_sync_at")
@@ -304,7 +328,7 @@ class Worker:
     def _save_status(started: datetime, error: Optional[str], identity: tuple) -> None:
         with SessionLocal() as db:
             box = settings_store.mailbox(db)
-            if identity != (box.email_address, box.password, box.imap_server, box.imap_port):
+            if identity != box.identity:
                 return  # about another mailbox
             status = dict(settings_store.get(db, "mailbox_status") or {})
             status |= {"last_error": error, "last_try_at": started.isoformat()}

@@ -929,6 +929,99 @@
     ]
    }
   },
+  "/api/v1/settings/mailbox/microsoft/start": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Start Microsoft",
+    "operationId": "start_microsoft_api_v1_settings_mailbox_microsoft_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MicrosoftStartIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MicrosoftStart"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/mailbox/microsoft/finish": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Finish Microsoft",
+    "description": "The browser brings back what Microsoft gave it. Only the person who started it can finish it.",
+    "operationId": "finish_microsoft_api_v1_settings_mailbox_microsoft_finish_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MicrosoftFinishIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailboxOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/labels": {
    "get": {
     "tags": [
@@ -3044,6 +3137,8 @@
         "quote_followup",
         "free_time_watch",
         "invoice_auditor",
+        "biller",
+        "payment_chaser",
         "carrier_tracking",
         "disruption_watch",
         "vendor_chaser"
@@ -5465,6 +5560,211 @@
     }
    }
   },
+  "/api/v1/shipments/sheet": {
+   "get": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Download Sheet",
+    "description": "An Excel file that can be changed and read back in.",
+    "operationId": "download_sheet_api_v1_shipments_sheet_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "active",
+        "all"
+       ],
+       "type": "string",
+       "default": "active",
+       "title": "View"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Read Sheet",
+    "description": "Shows what would change. Nothing is saved yet.",
+    "operationId": "read_sheet_api_v1_shipments_sheet_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_read_sheet_api_v1_shipments_sheet_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/sheet/{file_id}/preview": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Read Sheet Again",
+    "operationId": "read_sheet_again_api_v1_shipments_sheet__file_id__preview_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "File Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobSheetChoice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/sheet/{file_id}/apply": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Take Sheet Over",
+    "operationId": "take_sheet_over_api_v1_shipments_sheet__file_id__apply_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "File Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobSheetChoice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/shipments/{shipment_id}": {
    "get": {
     "tags": [
@@ -6603,6 +6903,598 @@
     }
    }
   },
+  "/api/v1/customer-invoices": {
+   "get": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "List Customer Invoices",
+    "operationId": "list_customer_invoices_api_v1_customer_invoices_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "draft",
+        "open",
+        "overdue",
+        "paid",
+        "void",
+        "all"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "View"
+      }
+     },
+     {
+      "name": "customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Customer Id"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "",
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_CustomerInvoiceRow_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Make Customer Invoice",
+    "description": "A draft from the price that was agreed. Asked twice for one shipment, the same draft.",
+    "operationId": "make_customer_invoice_api_v1_customer_invoices_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerInvoiceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/owed": {
+   "get": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "What Is Owed",
+    "operationId": "what_is_owed_api_v1_customer_invoices_owed_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Receivables"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}": {
+   "get": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Get Customer Invoice",
+    "operationId": "get_customer_invoice_api_v1_customer_invoices__bill_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Change Customer Invoice",
+    "operationId": "change_customer_invoice_api_v1_customer_invoices__bill_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerInvoicePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Drop Customer Invoice",
+    "description": "Only a draft.",
+    "operationId": "drop_customer_invoice_api_v1_customer_invoices__bill_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}/send": {
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Send Customer Invoice",
+    "description": "Gives it a number the first time. Leaves after the undo window.",
+    "operationId": "send_customer_invoice_api_v1_customer_invoices__bill_id__send_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendQuoteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OutboxOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}/remind": {
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Remind Customer",
+    "description": "Returned as pending.",
+    "operationId": "remind_customer_api_v1_customer_invoices__bill_id__remind_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OutboxOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}/paid": {
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Customer Paid",
+    "operationId": "customer_paid_api_v1_customer_invoices__bill_id__paid_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaidIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}/unpaid": {
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Customer Did Not Pay",
+    "operationId": "customer_did_not_pay_api_v1_customer_invoices__bill_id__unpaid_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/customer-invoices/{bill_id}/cancel": {
+   "post": {
+    "tags": [
+     "receivables"
+    ],
+    "summary": "Cancel Customer Invoice",
+    "description": "It keeps its number and stays in the list.",
+    "operationId": "cancel_customer_invoice_api_v1_customer_invoices__bill_id__cancel_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Bill Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelInvoiceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CustomerInvoiceOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/desk": {
    "get": {
     "tags": [
@@ -7553,6 +8445,169 @@
     }
    }
   },
+  "/api/v1/system/customer-invoices": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Read Customer Invoices",
+    "description": "Your own invoices to customers, for the books. Drafts are left out.",
+    "operationId": "read_customer_invoices_api_v1_system_customer_invoices_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "open",
+          "paid",
+          "void"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "updated_since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Updated Since"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemPage_SystemCustomerInvoice_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/customer-invoices/{ref}/paid": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Customer Has Paid",
+    "description": "ref: the number on the invoice. Ends the reminders.",
+    "operationId": "customer_has_paid_api_v1_system_customer_invoices__ref__paid_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ref"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaidIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemCustomerInvoice"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/system/invoices/edi": {
    "post": {
     "tags": [
@@ -8112,6 +9167,49 @@
     }
    }
   },
+  "/api/v1/public/invoice/{token}": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Public Invoice",
+    "description": "Remembers when they first looked.",
+    "operationId": "public_invoice_api_v1_public_invoice__token__get",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicInvoice"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/public/track/{token}": {
    "get": {
     "tags": [
@@ -8263,6 +9361,8 @@
        "quote_followup",
        "free_time_watch",
        "invoice_auditor",
+       "biller",
+       "payment_chaser",
        "carrier_tracking",
        "disruption_watch",
        "vendor_chaser"
@@ -8928,6 +10028,21 @@
     ],
     "title": "Body_public_tracking_file_api_v1_public_track__token__files_post"
    },
+   "Body_read_sheet_api_v1_shipments_sheet_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_read_sheet_api_v1_shipments_sheet_post"
+   },
    "Body_upload_edi_api_v1_invoices_edi_post": {
     "properties": {
      "partner_id": {
@@ -9094,6 +10209,22 @@
      "cancel"
     ],
     "title": "CancelIn"
+   },
+   "CancelInvoiceIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "CancelInvoiceIn"
    },
    "Cargo": {
     "properties": {
@@ -9442,6 +10573,51 @@
       "title": "Invoice Tolerance Pct",
       "default": 2
      },
+     "address": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Address",
+      "default": ""
+     },
+     "tax_number": {
+      "type": "string",
+      "maxLength": 50,
+      "title": "Tax Number",
+      "default": ""
+     },
+     "tax_label": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Tax Label",
+      "default": "VAT"
+     },
+     "tax_pct": {
+      "type": "number",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Tax Pct",
+      "default": 0
+     },
+     "payment_details": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Payment Details",
+      "default": ""
+     },
+     "payment_terms_days": {
+      "type": "integer",
+      "maximum": 365.0,
+      "minimum": 0.0,
+      "title": "Payment Terms Days",
+      "default": 30
+     },
+     "invoice_prefix": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{1,10}$",
+      "title": "Invoice Prefix",
+      "default": "INV"
+     },
      "exchange_rates": {
       "patternProperties": {
        "^[A-Z]{3}$": {
@@ -9587,7 +10763,10 @@
           "quote.lost",
           "invoice.added",
           "invoice.approved",
-          "invoice.paid"
+          "invoice.paid",
+          "customer_invoice.issued",
+          "customer_invoice.paid",
+          "customer_invoice.void"
          ]
         },
         "type": "array"
@@ -9661,6 +10840,19 @@
        }
       ],
       "title": "Token"
+     },
+     "app_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Secret"
      },
      "to_numbers": {
       "anyOf": [
@@ -9961,6 +11153,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -9988,6 +11181,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -10021,7 +11215,10 @@
         "quote.lost",
         "invoice.added",
         "invoice.approved",
-        "invoice.paid"
+        "invoice.paid",
+        "customer_invoice.issued",
+        "customer_invoice.paid",
+        "customer_invoice.void"
        ]
       },
       "type": "array",
@@ -10095,6 +11292,50 @@
        }
       ],
       "title": "Language"
+     },
+     "hook_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hook Path"
+     },
+     "verify_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verify Token"
+     },
+     "own_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Own Number"
+     },
+     "heard_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heard At"
      },
      "provider": {
       "anyOf": [
@@ -10364,6 +11605,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -10397,7 +11639,10 @@
         "quote.lost",
         "invoice.added",
         "invoice.approved",
-        "invoice.paid"
+        "invoice.paid",
+        "customer_invoice.issued",
+        "customer_invoice.paid",
+        "customer_invoice.void"
        ]
       },
       "type": "array",
@@ -10471,6 +11716,50 @@
        }
       ],
       "title": "Language"
+     },
+     "hook_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hook Path"
+     },
+     "verify_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verify Token"
+     },
+     "own_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Own Number"
+     },
+     "heard_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heard At"
      },
      "provider": {
       "anyOf": [
@@ -10763,7 +12052,10 @@
           "quote.lost",
           "invoice.added",
           "invoice.approved",
-          "invoice.paid"
+          "invoice.paid",
+          "customer_invoice.issued",
+          "customer_invoice.paid",
+          "customer_invoice.void"
          ]
         },
         "type": "array"
@@ -10837,6 +12129,19 @@
        }
       ],
       "title": "Token"
+     },
+     "app_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Secret"
      },
      "to_numbers": {
       "anyOf": [
@@ -11222,6 +12527,43 @@
       ],
       "title": "Default Markup Pct"
      },
+     "payment_terms_days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 365.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Terms Days"
+     },
+     "billing_address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billing Address"
+     },
+     "tax_number": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 50
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Number"
+     },
      "notes": {
       "anyOf": [
        {
@@ -11240,6 +12582,615 @@
      "name"
     ],
     "title": "CustomerIn"
+   },
+   "CustomerInvoiceIn": {
+    "properties": {
+     "shipment_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipment Id"
+     },
+     "customer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "CustomerInvoiceIn"
+   },
+   "CustomerInvoiceOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "paid",
+       "void"
+      ],
+      "title": "Status"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "who": {
+      "type": "string",
+      "title": "Who"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CustomerBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "shipment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ShipmentBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "issued_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued On"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "sent_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sent At"
+     },
+     "viewed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Viewed At"
+     },
+     "paid_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid On"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ChargeLine"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+     },
+     "tax_label": {
+      "type": "string",
+      "title": "Tax Label"
+     },
+     "tax_pct": {
+      "type": "number",
+      "title": "Tax Pct"
+     },
+     "tax_amount": {
+      "type": "number",
+      "title": "Tax Amount"
+     },
+     "bill_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bill To"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "void_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Void Reason"
+     },
+     "payment_terms_days": {
+      "type": "integer",
+      "title": "Payment Terms Days"
+     },
+     "extras": {
+      "items": {
+       "$ref": "#/components/schemas/ExtraCharge"
+      },
+      "type": "array",
+      "title": "Extras"
+     },
+     "settings_missing": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Settings Missing"
+     },
+     "profit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobProfit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "file": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FileOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "public_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Public Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "status",
+     "overdue",
+     "who",
+     "customer",
+     "shipment",
+     "currency",
+     "total",
+     "issued_on",
+     "due_on",
+     "sent_at",
+     "viewed_at",
+     "paid_on",
+     "created_at",
+     "lines",
+     "subtotal",
+     "tax_label",
+     "tax_pct",
+     "tax_amount",
+     "bill_to",
+     "contact_name",
+     "contact_email",
+     "reference",
+     "note",
+     "void_reason",
+     "payment_terms_days",
+     "extras",
+     "settings_missing",
+     "profit",
+     "file",
+     "public_url"
+    ],
+    "title": "CustomerInvoiceOut"
+   },
+   "CustomerInvoicePatch": {
+    "properties": {
+     "customer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Id"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "lines": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ChargeLine"
+        },
+        "type": "array",
+        "maxItems": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lines"
+     },
+     "tax_pct": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 100.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Pct"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "bill_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bill To"
+     },
+     "contact_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Name"
+     },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "CustomerInvoicePatch"
+   },
+   "CustomerInvoiceRow": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "open",
+       "paid",
+       "void"
+      ],
+      "title": "Status"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "who": {
+      "type": "string",
+      "title": "Who"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CustomerBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "shipment": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ShipmentBrief"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "issued_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued On"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "sent_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sent At"
+     },
+     "viewed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Viewed At"
+     },
+     "paid_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid On"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "status",
+     "overdue",
+     "who",
+     "customer",
+     "shipment",
+     "currency",
+     "total",
+     "issued_on",
+     "due_on",
+     "sent_at",
+     "viewed_at",
+     "paid_on",
+     "created_at"
+    ],
+    "title": "CustomerInvoiceRow"
    },
    "CustomerOut": {
     "properties": {
@@ -11344,6 +13295,39 @@
       ],
       "title": "Default Markup Pct"
      },
+     "payment_terms_days": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Terms Days"
+     },
+     "billing_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billing Address"
+     },
+     "tax_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Number"
+     },
      "notes": {
       "anyOf": [
        {
@@ -11385,6 +13369,9 @@
      "last_contact_at",
      "domain",
      "default_markup_pct",
+     "payment_terms_days",
+     "billing_address",
+     "tax_number",
      "notes",
      "recent_quotes",
      "recent_shipments"
@@ -11464,6 +13451,43 @@
        }
       ],
       "title": "Default Markup Pct"
+     },
+     "payment_terms_days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 365.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Terms Days"
+     },
+     "billing_address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billing Address"
+     },
+     "tax_number": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 50
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Number"
      },
      "notes": {
       "anyOf": [
@@ -12149,6 +14173,37 @@
      "amount"
     ],
     "title": "ExpectedLine"
+   },
+   "ExtraCharge": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "amount",
+     "why"
+    ],
+    "title": "ExtraCharge",
+    "description": "Something this job cost on top that is on none of our invoices yet."
    },
    "FieldMeta": {
     "properties": {
@@ -12972,6 +15027,364 @@
     ],
     "title": "InvoiceRow"
    },
+   "JobProfit": {
+    "properties": {
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "billed": {
+      "type": "number",
+      "title": "Billed"
+     },
+     "cost": {
+      "type": "number",
+      "title": "Cost"
+     },
+     "profit": {
+      "type": "number",
+      "title": "Profit"
+     },
+     "expected": {
+      "type": "boolean",
+      "title": "Expected"
+     }
+    },
+    "type": "object",
+    "required": [
+     "currency",
+     "billed",
+     "cost",
+     "profit",
+     "expected"
+    ],
+    "title": "JobProfit"
+   },
+   "JobSheetChoice": {
+    "properties": {
+     "tab": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tab"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Columns"
+     },
+     "day_first": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day First"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "JobSheetChoice",
+    "description": "What a person set right after looking. Left out: as it was recognised."
+   },
+   "JobSheetColumn": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "letter": {
+      "type": "string",
+      "title": "Letter"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "examples": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Examples"
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "letter",
+     "title",
+     "field",
+     "examples"
+    ],
+    "title": "JobSheetColumn"
+   },
+   "JobSheetField": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label"
+    ],
+    "title": "JobSheetField"
+   },
+   "JobSheetOut": {
+    "properties": {
+     "file_id": {
+      "type": "integer",
+      "title": "File Id"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "tabs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tabs"
+     },
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetColumn"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetField"
+      },
+      "type": "array",
+      "title": "Fields"
+     },
+     "day_first": {
+      "type": "boolean",
+      "title": "Day First"
+     },
+     "dates_sure": {
+      "type": "boolean",
+      "title": "Dates Sure"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "new": {
+      "type": "integer",
+      "title": "New"
+     },
+     "changed": {
+      "type": "integer",
+      "title": "Changed"
+     },
+     "same": {
+      "type": "integer",
+      "title": "Same"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "more": {
+      "type": "integer",
+      "title": "More"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "filename",
+     "tabs",
+     "tab",
+     "columns",
+     "fields",
+     "day_first",
+     "dates_sure",
+     "problem",
+     "new",
+     "changed",
+     "same",
+     "skipped",
+     "rows",
+     "more"
+    ],
+    "title": "JobSheetOut"
+   },
+   "JobSheetResult": {
+    "properties": {
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "updated": {
+      "type": "integer",
+      "title": "Updated"
+     },
+     "same": {
+      "type": "integer",
+      "title": "Same"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetSkipped"
+      },
+      "type": "array",
+      "title": "Skipped"
+     },
+     "left": {
+      "type": "integer",
+      "title": "Left"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "updated",
+     "same",
+     "skipped",
+     "left"
+    ],
+    "title": "JobSheetResult"
+   },
+   "JobSheetRow": {
+    "properties": {
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "new",
+       "changed",
+       "same",
+       "skipped"
+      ],
+      "title": "Action"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ref"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "says": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Says"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "row",
+     "action",
+     "ref",
+     "title",
+     "says",
+     "notes"
+    ],
+    "title": "JobSheetRow"
+   },
+   "JobSheetSkipped": {
+    "properties": {
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why"
+     }
+    },
+    "type": "object",
+    "required": [
+     "row",
+     "title",
+     "why"
+    ],
+    "title": "JobSheetSkipped"
+   },
    "LabelIn": {
     "properties": {
      "name": {
@@ -13271,6 +15684,29 @@
       "type": "boolean",
       "title": "Has Password"
      },
+     "provider": {
+      "type": "string",
+      "enum": [
+       "password",
+       "microsoft"
+      ],
+      "title": "Provider"
+     },
+     "signed_in_as": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed In As"
+     },
+     "microsoft_available": {
+      "type": "boolean",
+      "title": "Microsoft Available"
+     },
      "transport": {
       "type": "string",
       "enum": [
@@ -13311,6 +15747,9 @@
      "smtp_server",
      "smtp_port",
      "has_password",
+     "provider",
+     "signed_in_as",
+     "microsoft_available",
      "transport",
      "last_sync_at",
      "last_error"
@@ -13391,6 +15830,10 @@
       "type": "integer",
       "title": "Pending Approvals"
      },
+     "has_shipments": {
+      "type": "boolean",
+      "title": "Has Shipments"
+     },
      "has_data": {
       "type": "boolean",
       "title": "Has Data"
@@ -13409,6 +15852,7 @@
      "ai_enabled",
      "mailbox_connected",
      "pending_approvals",
+     "has_shipments",
      "has_data"
     ],
     "title": "MeOut"
@@ -13571,6 +16015,67 @@
      "files"
     ],
     "title": "MessageOut"
+   },
+   "MicrosoftFinishIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Code"
+     },
+     "state": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "State"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "state"
+    ],
+    "title": "MicrosoftFinishIn"
+   },
+   "MicrosoftStart": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "approval_url": {
+      "type": "string",
+      "title": "Approval Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "approval_url"
+    ],
+    "title": "MicrosoftStart"
+   },
+   "MicrosoftStartIn": {
+    "properties": {
+     "shared_address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared Address"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MicrosoftStartIn"
    },
    "MilestoneOut": {
     "properties": {
@@ -14221,7 +16726,9 @@
        "vendor_request",
        "replacement_request",
        "invoice_dispute",
-       "outcome_notice"
+       "outcome_notice",
+       "customer_invoice",
+       "payment_reminder"
       ],
       "title": "Kind"
      },
@@ -14453,6 +16960,27 @@
     "type": "object",
     "title": "OutboxPatch"
    },
+   "Page_CustomerInvoiceRow_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CustomerInvoiceRow"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "Page[CustomerInvoiceRow]"
+   },
    "Page_CustomerRow_": {
     "properties": {
      "items": {
@@ -14600,6 +17128,25 @@
     ],
     "title": "Page[ThreadRow]"
    },
+   "PaidIn": {
+    "properties": {
+     "paid_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PaidIn"
+   },
    "PartnerBrief": {
     "properties": {
      "id": {
@@ -14654,9 +17201,16 @@
       "title": "Company"
      },
      "email": {
-      "type": "string",
-      "maxLength": 255,
-      "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$",
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Email"
      },
      "contact_name": {
@@ -14794,6 +17348,15 @@
       ],
       "title": "Erp Code"
      },
+     "write_to": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Write To",
+      "default": "email"
+     },
      "license_expires_on": {
       "anyOf": [
        {
@@ -14833,8 +17396,7 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
-     "company",
-     "email"
+     "company"
     ],
     "title": "PartnerIn"
    },
@@ -15017,6 +17579,14 @@
       ],
       "title": "Erp Code"
      },
+     "write_to": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Write To"
+     },
      "notes": {
       "anyOf": [
        {
@@ -15060,6 +17630,7 @@
      "payment_terms_days",
      "license_number",
      "erp_code",
+     "write_to",
      "notes",
      "portal_url",
      "created_at"
@@ -15264,6 +17835,21 @@
        }
       ],
       "title": "Erp Code"
+     },
+     "write_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "email",
+         "whatsapp"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Write To"
      },
      "license_expires_on": {
       "anyOf": [
@@ -16143,6 +18729,178 @@
      "url"
     ],
     "title": "PublicHubRequest"
+   },
+   "PublicInvoice": {
+    "properties": {
+     "company": {
+      "$ref": "#/components/schemas/PublicCompany"
+     },
+     "address": {
+      "type": "string",
+      "title": "Address"
+     },
+     "tax_number": {
+      "type": "string",
+      "title": "Tax Number"
+     },
+     "tax_label": {
+      "type": "string",
+      "title": "Tax Label"
+     },
+     "payment_details": {
+      "type": "string",
+      "title": "Payment Details"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "paid",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "bill_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bill To"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "job": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Job"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ChargeLine"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+     },
+     "tax_pct": {
+      "type": "number",
+      "title": "Tax Pct"
+     },
+     "tax_amount": {
+      "type": "number",
+      "title": "Tax Amount"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "issued_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued On"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "pdf_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pdf Url"
+     },
+     "tracking_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tracking Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "company",
+     "address",
+     "tax_number",
+     "tax_label",
+     "payment_details",
+     "number",
+     "status",
+     "overdue",
+     "bill_to",
+     "reference",
+     "job",
+     "currency",
+     "lines",
+     "subtotal",
+     "tax_pct",
+     "tax_amount",
+     "total",
+     "issued_on",
+     "due_on",
+     "pdf_url",
+     "tracking_url"
+    ],
+    "title": "PublicInvoice"
    },
    "PublicInvoiceIn": {
     "properties": {
@@ -19731,6 +22489,51 @@
     ],
     "title": "RateSkipped"
    },
+   "Receivables": {
+    "properties": {
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "open": {
+      "type": "number",
+      "title": "Open"
+     },
+     "overdue": {
+      "type": "number",
+      "title": "Overdue"
+     },
+     "over_30": {
+      "type": "number",
+      "title": "Over 30"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "overdue_count": {
+      "type": "integer",
+      "title": "Overdue Count"
+     },
+     "left_out": {
+      "type": "integer",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "currency",
+     "open",
+     "overdue",
+     "over_30",
+     "count",
+     "overdue_count",
+     "left_out"
+    ],
+    "title": "Receivables",
+    "description": "What customers owe, in the company's own currency."
+   },
    "RefusedOut": {
     "properties": {
      "what": {
@@ -19921,6 +22724,9 @@
       "type": "number",
       "title": "Overcharges Found"
      },
+     "owed": {
+      "$ref": "#/components/schemas/Receivables"
+     },
      "demurrage_exposure": {
       "type": "number",
       "title": "Demurrage Exposure"
@@ -19991,6 +22797,7 @@
      "margin",
      "margin_pct",
      "overcharges_found",
+     "owed",
      "demurrage_exposure",
      "weekly",
      "lost_reasons",
@@ -20227,7 +23034,8 @@
        "shipment",
        "partner",
        "customer",
-       "invoice"
+       "invoice",
+       "customer_invoice"
       ],
       "title": "Type"
      },
@@ -21426,6 +24234,23 @@
       "type": "array",
       "title": "Invoices"
      },
+     "customer_invoices": {
+      "items": {
+       "$ref": "#/components/schemas/CustomerInvoiceRow"
+      },
+      "type": "array",
+      "title": "Customer Invoices"
+     },
+     "profit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/JobProfit"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "tracking_url": {
       "type": "string",
       "title": "Tracking Url"
@@ -21496,6 +24321,8 @@
      "cutoffs",
      "files",
      "invoices",
+     "customer_invoices",
+     "profit",
      "tracking_url",
      "tracking",
      "can_ask_vendor"
@@ -22447,6 +25274,172 @@
     ],
     "title": "SwitchIn"
    },
+   "SystemCustomerInvoice": {
+    "properties": {
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "open",
+       "paid",
+       "void"
+      ],
+      "title": "Status"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer"
+     },
+     "customer_tax_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Tax Number"
+     },
+     "shipment_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipment Ref"
+     },
+     "shipment_external_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipment External Ref"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ChargeLine"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+     },
+     "tax_pct": {
+      "type": "number",
+      "title": "Tax Pct"
+     },
+     "tax_amount": {
+      "type": "number",
+      "title": "Tax Amount"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "issued_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued On"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "paid_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid On"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "number",
+     "status",
+     "customer",
+     "customer_tax_number",
+     "shipment_ref",
+     "shipment_external_ref",
+     "reference",
+     "currency",
+     "lines",
+     "subtotal",
+     "tax_pct",
+     "tax_amount",
+     "total",
+     "issued_on",
+     "due_on",
+     "paid_on",
+     "updated_at",
+     "url"
+    ],
+    "title": "SystemCustomerInvoice"
+   },
    "SystemEdiResult": {
     "properties": {
      "invoices": {
@@ -22710,6 +25703,34 @@
      "code"
     ],
     "title": "SystemMilestoneIn"
+   },
+   "SystemPage_SystemCustomerInvoice_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SystemCustomerInvoice"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "next"
+    ],
+    "title": "SystemPage[SystemCustomerInvoice]"
    },
    "SystemPage_SystemInvoice_": {
     "properties": {
@@ -23885,6 +26906,14 @@
       ],
       "title": "Contact Email"
      },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Channel"
+     },
      "message_count": {
       "type": "integer",
       "title": "Message Count"
@@ -24008,6 +27037,17 @@
       ],
       "title": "Ai Confidence"
      },
+     "whatsapp_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp Until"
+     },
      "messages": {
       "items": {
        "$ref": "#/components/schemas/MessageOut"
@@ -24043,6 +27083,7 @@
      "preview",
      "contact_name",
      "contact_email",
+     "channel",
      "message_count",
      "has_files",
      "warnings",
@@ -24057,6 +27098,7 @@
      "shipment",
      "ai_reason",
      "ai_confidence",
+     "whatsapp_until",
      "messages",
      "outbox",
      "events"
@@ -24312,6 +27354,14 @@
       ],
       "title": "Contact Email"
      },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Channel"
+     },
      "message_count": {
       "type": "integer",
       "title": "Message Count"
@@ -24427,6 +27477,7 @@
      "preview",
      "contact_name",
      "contact_email",
+     "channel",
      "message_count",
      "has_files",
      "warnings",
@@ -24513,7 +27564,10 @@
        "quote.lost",
        "invoice.added",
        "invoice.approved",
-       "invoice.paid"
+       "invoice.paid",
+       "customer_invoice.issued",
+       "customer_invoice.paid",
+       "customer_invoice.void"
       ],
       "title": "Key"
      },

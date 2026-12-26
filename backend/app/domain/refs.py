@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import tenancy
 from app.core.config import settings
-from app.domain.models import Counter, Partner, Quote, RateRequest, Shipment
+from app.domain.models import Counter, CustomerInvoice, Partner, Quote, RateRequest, Shipment
 
 
 def next_ref(db: Session, prefix: str) -> str:
@@ -41,6 +41,10 @@ def hub_url(p: Partner) -> str:
 
 def customer_quote_url(q: Quote) -> str:
     return _url(f"/p/quote/{q.public_token}")
+
+
+def customer_invoice_url(i: CustomerInvoice) -> str:
+    return _url(f"/p/invoice/{i.public_token}")
 
 
 def tracking_url(s: Shipment) -> str:

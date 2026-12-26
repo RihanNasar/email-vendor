@@ -14,6 +14,8 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.api import settings as settings_api  # noqa: E402
+from app.api import system  # noqa: E402
 from app.core import security, tenancy  # noqa: E402
 from app.core.db import Base, SessionLocal, engine  # noqa: E402
 from app.domain import models, settings_store  # noqa: E402
@@ -57,6 +59,9 @@ def _clean_database(_tables):
         security.signup_limiter,
         security.public_limiter,
         security.public_write_limiter,
+        system.key_limiter,
+        system.wrong_key_limiter,
+        settings_api.sign_in_limiter,
     ):
         limiter.hits.clear()
     yield

@@ -1,10 +1,14 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Lock, Plus } from "lucide-react";
 import type { S } from "@/api/client";
+import { useCan } from "@/api/hooks";
+import { BILL_STATUS } from "@/features/receivables/bill";
+import { useMakeBill } from "@/features/receivables/data";
+import { Profit } from "@/features/receivables/lines";
 import { cn } from "@/lib/cn";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { INVOICE_STATUS } from "@/lib/labels";
-import { buttonClass, Panel, Tag, Tooltip } from "@/ui";
+import { Button, buttonClass, Panel, Tag, Tooltip } from "@/ui";
 
 /** What we agreed to pay, what we have been billed, and what is left of the price we charged. */
 export function MoneyPanel({ shipment: s, canEdit }: { shipment: S["ShipmentOut"]; canEdit: boolean }) {
@@ -43,7 +47,8 @@ export function MoneyPanel({ shipment: s, canEdit }: { shipment: S["ShipmentOut"
           </div>
         )}
       </div>
-      <div className={cn(!nothing && "mt-5")}>
+      <CustomerSide shipment={s} />
+      <div className="mt-5">
         <div className="flex items-center justify-between border-b border-line pb-1.5">
           <h3 className="text-md">Vendor invoices</h3>
           {canEdit && <Link to={`/invoices?new=1&shipment=${s.id}${s.partner ? `&vendor=${s.partner.id}` : ""}`} className={buttonClass("ghost", "sm")}><Plus className="size-4" aria-hidden />Add invoice</Link>}
@@ -65,6 +70,30 @@ export function MoneyPanel({ shipment: s, canEdit }: { shipment: S["ShipmentOut"
         )}
       </div>
     </Panel>
+  );
+}
+
+function CustomerSide({ shipment: s }: { shipment: S["ShipmentOut"] }) {
+  const may = useCan("invoices"), navigate = useNavigate();
+  const make = useMakeBill((bill) => navigate(`/invoices/customers/${bill.id}`));
+  return (
+    <div className="mt-5">
+      <div className="flex items-center justify-between border-b border-line pb-1.5">
+        <h3 className="text-md">Invoices to the customer</h3>
+        {may && s.status !== "cancelled" && <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} loading={make.isPending} onClick={() => make.mutate({ shipment_id: s.id })}>{s.customer_invoices.some((i) => i.status === "draft") ? "Open the draft" : "Make one"}</Button>}
+      </div>
+      {s.customer_invoices.length === 0 ? <p className="pt-2.5 text-sm text-muted">None yet. One is prepared by itself when the job is delivered.</p> : (
+        <ul className="divide-y divide-line">{s.customer_invoices.map((i) => (
+          <li key={i.id}><Link to={`/invoices/customers/${i.id}`} className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-2.5 hover:bg-sunken">
+            <span className="font-ref text-[12.5px] text-action">{i.number ?? "Draft"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm text-muted">{i.who}{i.status === "open" && i.due_on ? `, due ${fmtDate(i.due_on)}` : ""}</span>
+            <span className="num font-medium">{fmtMoney(i.total, i.currency)}</span>
+            <Tag tone={i.overdue ? "over" : BILL_STATUS[i.status].tone}>{i.overdue ? "Late" : BILL_STATUS[i.status].label}</Tag>
+          </Link></li>
+        ))}</ul>
+      )}
+      {s.profit && <div className="mt-3"><Profit profit={s.profit} /></div>}
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import type { S } from "@/api/client";
 import { useCustomers, usePartners, useTeam } from "@/api/hooks";
+import { readAddress, showAddress, typeAddress } from "@/lib/address";
 import { fmtDate, fmtNumber } from "@/lib/format";
 import { MODE } from "@/lib/labels";
 import { ContainerNo } from "@/ui";
@@ -61,7 +62,7 @@ export function Details({ shipment: s, actions, canEdit }: { shipment: Shipment;
         <Group title="People">
           {pick("customer_id", "Customer", s.customer, customers, "No customer", "/customers")}
           {text("contact_name", "Contact")}
-          {text("contact_email", "Email", { type: "email" })}
+          <InlineField label="Email or WhatsApp" value={typeAddress(s.contact_email ?? "")} show={s.contact_email ? showAddress(s.contact_email) : undefined} canEdit={canEdit} onSave={(v) => save({ contact_email: readAddress(v) || null })} />
           {text("customer_ref", "Their reference", { mono: true })}
           {text("external_ref", "In your TMS", { mono: true })}
           {pick("partner_id", "Vendor", s.partner && { id: s.partner.id, name: s.partner.company }, vendors?.map((v) => ({ id: v.id, name: v.company })), "No vendor", "/vendors")}

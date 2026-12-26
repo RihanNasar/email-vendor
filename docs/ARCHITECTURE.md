@@ -1,7 +1,7 @@
 # Architecture
 
 Purser turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
-rates, a won quote becomes a shipment, and vendor bills are checked against what was agreed.
+rates, a won quote becomes a shipment, vendor bills are checked against what was agreed, and the customer is invoiced.
 
 FastAPI serves the API from a few processes. One of them, whoever holds a lease in the database, also runs the background
 worker. React talks to it over JSON.
@@ -12,7 +12,7 @@ backend/app
   core/        config, database, tenancy, roles, login and signed links, migrations, leases
   domain/      models.py (all tables), schemas.py (the API contract), outbox, events, settings, refs
   services/    business rules for quotes, partners, customers, shipments, invoices, files, insights
-  mail/        parser, transport (IMAP/SMTP), sync (inbound), intake (what a mail means), sender (outbound)
+  mail/        parser, transport (IMAP/SMTP), microsoft (Graph), sync (inbound), intake (what a mail means), sender (outbound)
   ai/          one client, the prompts, and rule-based fallbacks for when there is no key
   automation/  registry (what each agent may do), config, runner (what they do)
   api/         thin routes: parse, call a service, commit, return a schema
@@ -39,7 +39,7 @@ can work for several companies.
 
 ## Rules that keep it safe
 
-1. **Every email goes through `domain/outbox.queue()`.** Nothing else touches SMTP. It decides whether a
+1. **Every email and WhatsApp message goes through `domain/outbox.queue()`.** Nothing else touches SMTP or sends to Meta. It decides whether a
    message waits for a person or gets an undo window.
 2. **Agents have a ceiling.** `automation/registry.py` lists the modes each may be given. Prices, rate
    requests and money disputes always wait for a person. The assistant has no way to act: it can suggest one of the
@@ -66,6 +66,18 @@ once. So a new kind of notice needs a topic, and nothing at the place where the 
 `services/carriers.py` asks shipping lines and keeps the answer in `Tracking`, apart from the shipment. It takes over only
 what the line changed since last time, only at the shipment's own origin and destination, and takes back only a problem it
 raised itself.
+
+`services/whatsapp.py` is a second inbox. Someone on WhatsApp has an address like `971501234567@whatsapp.invalid`
+(`domain/channels.py`), so finding people, approving, undoing and the agents work as they do for mail. Only `mail/sender.py`
+knows the difference. What Meta tells us is kept in `Incoming` first and handled by the worker.
+
+`services/job_sheets.py` reads the Excel sheet a team keeps its jobs in, and makes one that can be read back. A cell counts only
+when a person changed it since last time (`Shipment.sheet_said`, or the hidden tab in our own download), so an old file never
+undoes what a shipping line said since. A job that is not certain is left out and named.
+
+`services/receivables.py` makes our invoices to customers (`CustomerInvoice`; bills from vendors are `Invoice`). A number is given
+only when one goes out, and from then on it is not changed, only cancelled. Who we are and where to pay is copied into it that day.
+Nothing an agent does here leaves without a person.
 
 `services/disruptions.py` finds trouble in mail with fixed rules. It marks the shipment and quotes the sentence; writing to
 anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one

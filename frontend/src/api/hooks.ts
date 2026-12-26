@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, call, client, type S } from "./client";
+import { showAddress } from "@/lib/address";
 
 export const keys = {
   me: ["me"] as const,
@@ -12,6 +13,7 @@ export const keys = {
   quotes: ["quotes"] as const,
   shipments: ["shipments"] as const,
   invoices: ["invoices"] as const,
+  receivables: ["receivables"] as const,
   partners: ["partners"] as const,
   customers: ["customers"] as const,
   rates: ["rates"] as const,
@@ -31,7 +33,7 @@ export const useCompany = () => useMe().data?.company;
 export const useCan = (permission: S["RoleOut"]["permissions"][number]) => useMe().data?.permissions.includes(permission) ?? false;
 
 const MONEY_MAIL: Partial<Record<S["OutboxOut"]["kind"], S["RoleOut"]["permissions"][number]>> = {
-  quote: "quotes", rate_request: "quotes", rate_reminder: "quotes", quote_followup: "quotes", outcome_notice: "quotes", invoice_dispute: "invoices",
+  quote: "quotes", rate_request: "quotes", rate_reminder: "quotes", quote_followup: "quotes", outcome_notice: "quotes", invoice_dispute: "invoices", customer_invoice: "invoices", payment_reminder: "invoices",
 };
 /** Mail about prices or invoices needs the right for those as well. The same list as MAIL_KIND_NEEDS on the server. */
 export function useMayDecide() {
@@ -91,11 +93,11 @@ export function useAction<V = void, R = unknown>({ run, refresh = [], success, o
 /** After anything is queued to send: a toast with Undo for as long as undo still works. */
 export function useSendToast() {
   const refresh = useRefresh();
-  const linked = [keys.outbox, keys.threads, keys.quotes, keys.shipments, keys.invoices];
+  const linked = [keys.outbox, keys.threads, keys.quotes, keys.shipments, keys.invoices, keys.receivables];
   return (item: S["OutboxOut"]) => {
     if (item.status !== "scheduled" || !item.send_at) return;
     const wait = Math.max(0, new Date(item.send_at).getTime() - Date.now());
-    toast(`Sending to ${item.to_emails[0]}${item.to_emails.length > 1 ? ` and ${item.to_emails.length - 1} more` : ""}`, {
+    toast(`Sending to ${showAddress(item.to_emails[0])}${item.to_emails.length > 1 ? ` and ${item.to_emails.length - 1} more` : ""}`, {
       duration: Math.max(wait, 2000),
       action: {
         label: "Undo",

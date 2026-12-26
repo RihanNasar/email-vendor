@@ -1,3 +1,4 @@
+import re
 import sys
 import threading
 from datetime import timedelta
@@ -252,7 +253,8 @@ def test_rate_request_emails_keep_the_customer_private(client, db):
     items = mail(db, "rate_request")
     assert [i.to_emails for i in items] == [[gulf.email], [red.email]]
     for item, other in zip(items, (red, gulf), strict=True):
-        text = f"{item.subject}\n{item.body}".lower()
+        # The key in the link is random, and now and then spells a name.
+        text = re.sub(r"https?://\S+", "", f"{item.subject}\n{item.body}").lower()
         assert item.cc_emails == item.bcc_emails == [] and item.thread_id is None
         assert "[q-1001]" in item.subject.lower() and "/p/rate/" in item.body and "just reply" in item.body
         for secret in ("omar", "hassan", "noor", "4567", "7,777", "7777", "55,555", "pudong", "industrial city"):

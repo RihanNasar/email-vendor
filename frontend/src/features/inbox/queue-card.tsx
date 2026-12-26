@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { AlertTriangle, Bot, PenLine, Send, Undo2, X } from "lucide-react";
 import { useCan } from "@/api/hooks";
+import { showAddresses } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { OUTBOX_KIND } from "@/lib/labels";
 import { Button, FileChip } from "@/ui";
@@ -23,7 +24,7 @@ function OnItsWay({ item }: { item: Item }) {
       <div className="flex min-h-11 items-center gap-3 border-b border-line px-4 py-1.5">
         <Send className="size-4 shrink-0 text-transit" aria-hidden />
         <p className="num min-w-0 flex-1 text-sm">
-          <span className="font-medium">{left > 0 ? `Sending in ${left}s` : "Sending now"}</span> <span className="text-muted">to {item.to_emails.join(", ")}</span>
+          <span className="font-medium">{left > 0 ? `Sending in ${left}s` : "Sending now"}</span> <span className="text-muted">to {showAddresses(item.to_emails)}</span>
         </p>
         {canEdit && left > 0 && <Button size="sm" loading={undo.isPending} icon={<Undo2 className="size-4" />} onClick={() => undo.mutate(item)}>Undo</Button>}
       </div>
@@ -46,7 +47,7 @@ function Draft({ item }: { item: Item }) {
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-semibold">{failed ? "This did not send" : mine ? "Your draft, not sent" : `Draft by ${author(item.author)}`}<span className="font-normal text-muted">, {OUTBOX_KIND[item.kind].toLowerCase()}</span></p>
           {(failed ? item.error : item.reason) && <p className={failed ? "text-over" : "text-muted"}>{failed ? item.error : item.reason}</p>}
-          {!editing && <p className="mt-1 break-words text-muted">to {item.to_emails.join(", ")}{item.cc_emails.length > 0 && `, cc ${item.cc_emails.join(", ")}`}</p>}
+          {!editing && <p className="mt-1 break-words text-muted">to {showAddresses(item.to_emails)}{item.cc_emails.length > 0 && `, cc ${item.cc_emails.join(", ")}`}</p>}
         </div>
       </header>
       <div className="px-4 pb-4 pt-3">

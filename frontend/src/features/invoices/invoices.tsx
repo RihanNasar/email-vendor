@@ -8,6 +8,7 @@ import { daysUntil, fmtDate, fmtMoney, plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button, Empty, ErrorState, PageHeader, SearchBox, Segmented, SkeletonRows } from "@/ui";
+import { InvoiceSwitch } from "@/features/receivables/switch";
 import { useInvoices, useOvercharges, type Filter } from "./data";
 import { EdiUpload } from "./edi-upload";
 import { InvoiceDetail } from "./invoice-detail";
@@ -71,7 +72,8 @@ export function Invoices() {
         <PageHeader title="Invoices"
           meta={over.data && over.data.count > 0 && <span>Billed over the agreed rates: <span className="num font-medium text-over">{fmtMoney(Math.round(over.data.total), over.data.currency)}</span> on {plural(over.data.count, "invoice")}</span>}
           actions={canEdit && <><Button variant="ghost" onClick={() => set({ new: "edi" })}>EDI file</Button><Button variant={id ? "secondary" : "primary"} icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}><span>Add<span className="max-sm:hidden"> invoice</span></span></Button></>}>
-          <div className="flex flex-wrap items-center gap-2">
+          <InvoiceSwitch value="vendors" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Segmented label="Which invoices" value={filter} onChange={(v) => { setLimit(PAGE); set({ show: v === "check" ? null : v }); }}
               options={FILTERS.map((f) => ({ ...f, count: f.value === "flagged" ? over.flagged : f.value === filter ? list.data?.total : undefined }))} />
             <SearchBox className="w-full sm:w-72" value={typed} onChange={setTyped} placeholder="Number, vendor or shipment" />

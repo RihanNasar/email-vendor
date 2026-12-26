@@ -15,20 +15,20 @@ export const LINE: Record<Provider, { label: string; id?: string; key: string; h
   cma: { label: "CMA CGM", key: "API key", help: "Ask for Track & Trace on CMA CGM's API portal." },
   dcsa: { label: "Another line", key: "API key", help: "Works with any line that follows the DCSA Track & Trace standard and signs in with one key." },
 };
-const TITLE: Record<Kind, string> = { carrier: "Shipping line", slack: "Slack", whatsapp: "WhatsApp", webhook: "Your system", cargowise: "CargoWise", sap: "SAP" };
-const NAME: Record<Kind, string> = { carrier: "", slack: "Slack", whatsapp: "WhatsApp", webhook: "Our TMS", cargowise: "CargoWise", sap: "SAP" };
+const TITLE: Record<Kind, string> = { carrier: "Shipping line", slack: "Slack", whatsapp: "WhatsApp alerts", whatsapp_inbox: "your WhatsApp number", webhook: "Your system", cargowise: "CargoWise", sap: "SAP" };
+const NAME: Record<Kind, string> = { carrier: "", slack: "Slack", whatsapp: "WhatsApp alerts", whatsapp_inbox: "WhatsApp", webhook: "Our TMS", cargowise: "CargoWise", sap: "SAP" };
 
 interface Props { kind: Kind; saved?: S["ConnectionOut"]; onClose: () => void; onSecret: (value: string) => void }
 
 export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
   // CargoWise and SAP hear about what they can use. There is nothing to choose.
-  const fixed = kind === "cargowise" || kind === "sap";
-  const topics = useQuery({ queryKey: ["settings", "topics"], queryFn: () => call(client.GET("/api/v1/connections/topics")), enabled: kind !== "carrier" && !fixed });
+  const fixed = kind === "cargowise" || kind === "sap", chat = kind === "whatsapp_inbox";
+  const topics = useQuery({ queryKey: ["settings", "topics"], queryFn: () => call(client.GET("/api/v1/connections/topics")), enabled: kind !== "carrier" && !fixed && !chat });
   const [picked, setPicked] = useState<Topic[] | null>(saved?.topics ?? null);
   const [text, setText] = useState({
     name: saved?.name ?? NAME[kind], provider: (saved?.provider ?? "maersk") as Provider, carrier: saved?.carrier ?? "", scac: saved?.scac ?? "", header_name: saved?.header_name ?? "",
     phone_number_id: saved?.phone_number_id ?? "", to_numbers: saved?.to_numbers?.join(", ") ?? "", template: saved?.template ?? "", language: saved?.language ?? "en",
-    url: "", header_value: "", token: "", client_id: "", client_secret: "",
+    url: "", header_value: "", token: "", app_secret: "", client_id: "", client_secret: "",
   });
   const set = (patch: Partial<typeof text>) => setText((t) => ({ ...t, ...patch }));
   const bind = (key: Exclude<keyof typeof text, "provider">) => ({ value: text[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
@@ -44,7 +44,7 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
       const filled = (value: string) => value.trim() || undefined;
       const body: S["ConnectionPatch"] = {
         name: text.name.trim() || (kind === "carrier" ? (own ? text.carrier.trim() : line.label) : NAME[kind]),
-        ...(kind !== "carrier" && !fixed && { topics: chosen }),
+        ...(kind !== "carrier" && !fixed && !chat && { topics: chosen }),
         ...((kind === "webhook" || kind === "slack" || fixed || own) && { url: filled(text.url) }),
         ...(kind === "webhook" && { header_name: text.header_name.trim(), header_value: filled(text.header_value) }),
         ...(fixed && bridge),
@@ -52,6 +52,7 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
           phone_number_id: filled(text.phone_number_id), token: filled(text.token), template: filled(text.template), language: filled(text.language),
           to_numbers: text.to_numbers.split(/[,;\n]/).map((n) => n.replace(/[^\d+]/g, "")).filter(Boolean),
         }),
+        ...(chat && { phone_number_id: filled(text.phone_number_id), token: filled(text.token), app_secret: filled(text.app_secret), template: filled(text.template), language: filled(text.language) }),
         ...(kind === "carrier" && {
           provider: text.provider, client_id: filled(text.client_id), client_secret: filled(text.client_secret),
           ...(own && { carrier: text.carrier.trim(), scac: text.scac.trim().toUpperCase(), header_name: text.header_name.trim() }),
@@ -61,7 +62,7 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
       return (await call(client.POST("/api/v1/connections", { body: { ...body, kind, name: body.name! } }))).signing_secret;
     },
     refresh: [["settings", "connections"]],
-    success: saved ? "Saved" : "Added. Press Test to try it.",
+    success: saved ? "Saved" : chat ? "Added. Now fill in the address at Meta." : "Added. Press Test to try it.",
     onDone: (secret) => { onClose(); if (secret) onSecret(secret); },
   });
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
@@ -95,6 +96,18 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
           </div>
           <Field label="Write to" hint="Numbers with the country code, separated by commas"><Input {...bind("to_numbers")} inputMode="tel" placeholder="+971 50 123 4567" /></Field>
         </>}
+        {chat && <>
+          <p className="max-w-prose text-sm text-muted">You need a number on WhatsApp Business (Cloud API). All of this is in your app at <a className="link" href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com</a>. After adding it here you get an address to fill in there.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Phone number ID" hint="Under WhatsApp, API setup"><Input {...bind("phone_number_id")} inputMode="numeric" className="num" /></Field>
+            <Field label="App secret" hint="Under App settings, Basic"><Input {...bind("app_secret")} {...hidden} /></Field>
+          </div>
+          <Field label="Access token" hint="A permanent one, of a system user. The one on the setup page stops after a day."><Input {...bind("token")} {...hidden} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Template name" optional hint={'To write first, or after 24 hours. Approved, with one gap: "Message from us: {{1}} Thank you."'}><Input {...bind("template")} autoCapitalize="none" spellCheck={false} placeholder="message_from_us" /></Field>
+            <Field label="Template language" optional><Input {...bind("language")} autoCapitalize="none" spellCheck={false} placeholder="en" /></Field>
+          </div>
+        </>}
         {kind === "webhook" && <>
           <Field label="Address in your system" hint={saved?.host ? `Now at ${saved.host}. Leave empty to keep it.` : "Has to be reachable from the internet, over https"}><Input {...bind("url")} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://" /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -104,7 +117,7 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
         </>}
         {fixed && <BridgeFields kind={kind} saved={saved} value={bridge} onChange={(patch) => setBridge((b) => ({ ...b, ...patch }))} url={bind("url")} />}
         <Field label="Name" optional><Input {...bind("name")} maxLength={120} placeholder={kind === "carrier" && !own ? line.label : undefined} /></Field>
-        {kind !== "carrier" && !fixed && (kind === "webhook"
+        {kind !== "carrier" && !fixed && !chat && (kind === "webhook"
           ? <Fold title="What it hears about" note={`${chosen.length} of ${topics.data?.length ?? 0}`}><Topics all={topics.data} chosen={chosen} onChange={setPicked} /></Fold>
           : <fieldset><legend className="mb-2 text-sm font-medium">Tell us when</legend><Topics all={topics.data?.filter((t) => t.alert || chosen.includes(t.key) || t.key === "quote.won")} chosen={chosen} onChange={setPicked} /></fieldset>)}
       </form>

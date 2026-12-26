@@ -23,6 +23,11 @@ something they ask for is not in the facts, say that you will check and come bac
 {SAFETY}"""
 
 
+_CHAT = """
+
+This one goes over WhatsApp: one to three short sentences, no greeting line of its own and no line breaks for style."""
+
+
 def _signature(db: Session) -> str:
     company = settings_store.company(db)
     lines = [company.signature_name, company.signature_title, company.company_name, company.phone]
@@ -79,7 +84,8 @@ def _template(thread: Thread, instruction: str) -> str:
     middle = instruction.strip()
     if not middle:
         about = f" about {thread.quote.ref}" if thread.quote and not thread.partner_id else ""
-        middle = f"Thank you for your email{about}. We are looking into it and will come back to you shortly."
+        what = "message" if thread.channel == "whatsapp" else "email"
+        middle = f"Thank you for your {what}{about}. We are looking into it and will come back to you shortly."
     return f"{_greeting(thread)}\n\n{middle}"
 
 
@@ -123,7 +129,7 @@ def draft_reply(db: Session, thread: Thread, instruction: Optional[str] = None) 
         body = client.complete_text(
             db,
             operation="draft_reply",
-            system=_SYSTEM,
+            system=_SYSTEM + (_CHAT if thread.channel == "whatsapp" else ""),
             user=f"Today is {today}.\nWe are writing to: {thread.contact_name or thread.contact_email}.\n\n"
             f"Facts:\n{facts}{wish}\n\nSubject: {thread.subject}\n\n{wrap(talk, 'conversation')}",
             thread_id=thread.id,
@@ -132,6 +138,8 @@ def draft_reply(db: Session, thread: Thread, instruction: Optional[str] = None) 
             body = _without_sign_off(body)
         if body and _invents_numbers(body, f"{facts}\n{instruction}\n{talk}\n{today}\n{thread.subject}"):
             body = None
+    # Nobody signs a chat message.
+    end = "" if thread.channel == "whatsapp" else f"\n\n{_signature(db)}"
     if body and len(plain(body)) >= 2:
-        return DraftOut(body=f"{body}\n\n{_signature(db)}", ai=True)
-    return DraftOut(body=f"{_template(thread, instruction)}\n\n{_signature(db)}", ai=False)
+        return DraftOut(body=f"{body}{end}", ai=True)
+    return DraftOut(body=f"{_template(thread, instruction)}{end}", ai=False)

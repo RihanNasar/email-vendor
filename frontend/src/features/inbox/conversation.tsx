@@ -8,6 +8,7 @@ import { Composer, type ComposerHandle } from "./composer";
 import { ConversationHeader, type HeaderProps } from "./conversation-header";
 import type { Evidence } from "./html-body";
 import { htmlText } from "./html-mail";
+import { ChatMessage } from "./chat-message";
 import { Message } from "./message";
 import { QueueCard } from "./queue-card";
 import { findEvidence } from "./text";
@@ -85,7 +86,7 @@ export function Conversation({ thread, evidence, composer, ...header }: HeaderPr
             const { message } = entry;
             return (
               <div key={message.id} ref={message.id === lastId ? newest : undefined}>
-                <Message message={message} startOpen={message.id === lastId || message.id === lastInId} evidence={message.id === evidenceIn ? evidence : null} />
+                {thread.channel === "whatsapp" ? <ChatMessage message={message} evidence={message.id === evidenceIn ? evidence : null} /> : <Message message={message} startOpen={message.id === lastId || message.id === lastInId} evidence={message.id === evidenceIn ? evidence : null} />}
               </div>
             );
           })}

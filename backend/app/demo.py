@@ -8,12 +8,12 @@ import random
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core import tenancy
 from app.core.db import utcnow
-from app.domain import outbox, settings_store
+from app.domain import channels, outbox, settings_store
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import (
     Connection,
@@ -32,7 +32,7 @@ from app.domain.models import (
     User,
 )
 from app.domain.refs import next_ref
-from app.services import carriers, disruptions, files, invoices, rates, shipments, workspaces
+from app.services import carriers, disruptions, files, invoices, rates, receivables, shipments, workspaces
 
 LOGIN = "demo@purser.example"
 PASSWORD = "demo-password"
@@ -149,6 +149,9 @@ class _Demo:
         company = settings_store.company(db)
         company.company_name = "Northstar Freight"
         company.signature_name, company.signature_title = "Noor Rahman", "Freight desk"
+        company.address, company.phone = "Office 1204, Marina Tower\nDubai, United Arab Emirates", "+971 4 555 0100"
+        company.tax_number = "100555000100003"
+        company.payment_details = "Northstar Freight\nExample Bank, Dubai\nIBAN AE00 0000 0000 0000 0000 000"
         settings_store.save_company(db, company)
         db.flush()
 
@@ -778,6 +781,18 @@ class _Demo:
             "Hi,\n\nTwo cartons arrived crushed on Tuesday. What do you need from us to make a claim?\n\nDaniel",
             hours=30,
         )
+        # The same customer on WhatsApp: several short messages, one of them spoken.
+        t = self.thread("Daniel on WhatsApp", person=c["Orchid"], category="quote_request", hours=0.6,
+                        summary="Wants a rate for one 40HC of shop shelving from Ningbo to Jebel Ali, ready next week.")  # fmt: skip
+        chat = channels.whatsapp_address("971500000142")
+        t.contact_email = chat
+        for ago, text in (
+            (0.65, "Hi, good morning"),
+            (0.64, "Voice message: We have one forty high cube of shop shelving from Ningbo to Jebel Ali. Can you give me a rate please?"),
+            (0.62, "ready next week"),
+        ):  # fmt: skip
+            message = self.mail(t, text, hours=ago, source="whatsapp")
+            message.subject, message.to_emails = "", [channels.whatsapp_address("97145550100")]
         t = self.thread("Rate sheet for next month", person=p["Skybridge"], category="other", hours=50, state="done", needs_reply=False, unread=False,
                         priority="low", summary="General air rate sheet for next month.")  # fmt: skip
         self.mail(
@@ -821,6 +836,27 @@ def _let_the_agents_work(demo: _Demo) -> None:
     db.expire_all()
     quoting.rate_buyer(db)
     quoting.price_builder(db)
+    _bill_the_customers(demo)
+
+
+def _bill_the_customers(demo: _Demo) -> None:
+    """Delivered jobs: the older ones paid, one late, and the newest prepared by the agent."""
+    db, actor = demo.db, Actor.user(demo.owner)
+    done = db.scalars(select(Shipment).where(Shipment.status == "delivered").order_by(Shipment.delivered_at)).all()
+    done = [x for x in done if x.quote and x.quote.sell_total and x.customer]
+    for n, shipment in enumerate(done[:-1]):
+        row = receivables.prepare(db, shipment=shipment, actor=actor)
+        receivables.issue(db, row, actor)
+        since = shipment.delivered_at + timedelta(days=1)
+        row.issued_on, row.due_on = since.date(), since.date() + timedelta(days=30)
+        row.sent_at = row.created_at = since
+        if row.due_on < demo.today and n % 5 != 2:
+            row.status, row.paid_on = "paid", row.due_on - timedelta(days=n % 6)
+    if done:
+        done[-1].delivered_at = demo.now - timedelta(days=1)
+    db.flush()
+    receivables.prepare_due(db)
+    receivables.chase(db, after_days=3, repeat_days=7, max_reminders=3)
 
 
 def _second_client(db: Session, owner: User, partners: dict[str, Partner]) -> None:

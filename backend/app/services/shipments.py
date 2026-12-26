@@ -1276,7 +1276,7 @@ def to_row(db: Session, shipment: Shipment) -> s.ShipmentRow:
 
 
 def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
-    from app.services import carriers, disruptions, invoices
+    from app.services import carriers, disruptions, invoices, receivables
 
     company = settings_store.company(db)
     bills = invoices.for_shipment(db, shipment.id)
@@ -1329,6 +1329,8 @@ def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
         ],
         files=[files.to_out(db, f) for f in papers],
         invoices=[invoices.to_row(b) for b in bills],
+        customer_invoices=[receivables.to_row(i) for i in receivables.for_shipment(db, shipment.id)],
+        profit=receivables.profit(db, shipment),
         cutoffs=cutoffs.to_out(shipment),
         tracking_url=refs.tracking_url(shipment),
         tracking=carriers.to_out(db, shipment),

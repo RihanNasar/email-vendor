@@ -3,6 +3,25 @@
 Everything here is set up by an owner or admin under **Settings, Connections**. Keys are stored encrypted and never
 shown again.
 
+## A mailbox at Microsoft 365 or Outlook.com
+
+People sign in at Microsoft, under **Settings, Mailbox**. No password is typed or kept here, and it works where a company
+has switched IMAP and SMTP off, because mail is read and sent through Microsoft Graph (`mail/microsoft.py`).
+
+Whoever runs the server does this once, for all clients:
+
+1. At [entra.microsoft.com](https://entra.microsoft.com), *App registrations, New registration*. Accounts: *any organizational
+   directory and personal Microsoft accounts*.
+2. Redirect URI, type **Web**: `<PUBLIC_APP_URL>/connect/microsoft`.
+3. *API permissions*, Microsoft Graph, **delegated**: `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `Mail.ReadWrite.Shared`,
+   `Mail.Send.Shared`, `offline_access`.
+4. *Certificates & secrets, New client secret*. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`. Note when the secret
+   runs out: from that day no Microsoft mailbox works until there is a new one.
+5. Get the app *publisher verified*. Without it most companies only let their IT team approve it. The screen makes a link for them.
+
+For an address several people share, sign in as someone with *Full Access* and *Send As* for it, and fill in the shared address.
+The sign-in lasts as long as it is used. A changed password or a removed account ends it, and the screen then says so.
+
 ## Shipping lines
 
 Purser asks the line about each open sea shipment every four hours (change it under Agents, *Carrier tracking*). It looks
@@ -70,9 +89,14 @@ Make a key and send it as `Authorization: Bearer pur_...`. The full description 
 | `POST /api/v1/system/shipments/{ref}/milestones` | `{"code": "departed", "done_at": "..."}` |
 | `GET /api/v1/system/invoices?status=approved` | Bills that may be paid |
 | `POST /api/v1/system/invoices/{id}/paid` | Only for a bill a person approved |
+| `GET /api/v1/system/customer-invoices?updated_since=` | Your own invoices to customers, for the books. Drafts are left out |
+| `POST /api/v1/system/customer-invoices/{number}/paid` | `{"paid_on": "2027-02-03"}`. Ends the reminders |
 | `POST /api/v1/system/invoices/edi` | A file, and `vendor_email`. For what you receive over AS2 or a network |
 
 A key cannot send mail, set a price or approve a bill.
+
+Invoices to customers are a normal PDF. They are not reported to a tax authority: where e-invoicing is the law (Saudi Arabia's
+ZATCA, India's IRN, Italy's SdI and others), issue the legal invoice from your accounting system and mark it as paid here.
 
 ## CargoWise
 
@@ -109,7 +133,29 @@ X12 210 and 310, and EDIFACT INVOIC. They are read from email attachments, from 
 Each bill in a file finds its own shipment by B/L, booking or container. Credit notes are pointed out and left to a person.
 Purser does not speak AS2 or SFTP itself.
 
-## Slack and WhatsApp
+## WhatsApp as an inbox
+
+`services/whatsapp.py`, through WhatsApp Business (Cloud API). Under **Settings, Connections, Connect a number**.
+
+1. Make an app at [developers.facebook.com](https://developers.facebook.com/apps) with the product WhatsApp and add your number.
+2. Fill in here: the phone number ID, a permanent access token of a system user (`whatsapp_business_messaging`,
+   `whatsapp_business_management`) and the app secret.
+3. You get an address and a verify token. Fill them in at Meta under *WhatsApp, Configuration*, and subscribe to `messages`. The
+   system user's app also has to be subscribed to the WhatsApp Business account, which Meta's own setup does.
+4. Send the number a message, then press *Test*.
+
+What it does: each message becomes part of a conversation in the inbox. Files come along. Voice messages are written out when AI
+is on (`AI_TRANSCRIBE_MODEL`, empty switches it off). People send one thought in several messages, so it is read once they have been
+quiet for twelve seconds. A customer or vendor is recognised by their phone number, which has to be on file **with** its country code.
+
+- **24 hours.** WhatsApp takes free text only within a day of the other side's last message. After that a template is used, when you
+  have filled one in: approved by Meta, with exactly one gap, `{{1}}`. Without it the message fails and says why.
+- **Vendors who prefer it.** Set *Write to them by* on the vendor. Rate requests, reminders and questions then go to their phone.
+- **A price is never guessed onto a request.** With several open, the vendor has to answer the right message or name the Q- number.
+- **The same rules as mail.** Drafts wait for a person, there is an undo window, and prices never leave by themselves.
+- If the number is also used in the WhatsApp Business app, subscribe to `smb_message_echoes` to see here what was written there.
+
+## Slack and WhatsApp alerts
 
 Both start with the four things that need a person: a problem, a delay of two days or more, free time running out, and a
 bill that does not match. Alerts more than a day old are dropped.

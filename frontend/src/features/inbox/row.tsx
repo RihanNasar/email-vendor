@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
-import { ShieldAlert } from "lucide-react";
+import { MessageCircle, ShieldAlert } from "lucide-react";
+import { showAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtDateTime, fmtWhen } from "@/lib/format";
 import { Checkbox, Deadline } from "@/ui";
@@ -10,7 +11,7 @@ import type { Row, View } from "./use-inbox";
 interface Props { row: Row; view: View; to: string; current: boolean; picked: boolean; picking: boolean; onPick?: (id: number, range: boolean) => void }
 
 export const ListRow = memo(function ListRow({ row, view, to, current, picked, picking, onPick }: Props) {
-  const who = row.contact_name || row.contact_email || "Unknown sender";
+  const who = row.contact_name || (row.contact_email && showAddress(row.contact_email)) || "Unknown sender";
   const company = row.customer?.name ?? row.partner?.company;
   const waitingOnUs = row.needs_reply && row.reply_due_at && row.state === "open";
   return (
@@ -26,7 +27,7 @@ export const ListRow = memo(function ListRow({ row, view, to, current, picked, p
         {row.unread && !picked && !picking && <span aria-hidden className={cn("absolute left-4 top-[23px] size-1.5 rounded-full bg-action", onPick && "group-hover:opacity-0 [@media(pointer:coarse)]:top-10")} />}
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate", row.unread && "font-semibold")}>
-            {row.unread && <span className="sr-only">Unread. </span>}{company ?? who}
+            {row.unread && <span className="sr-only">Unread. </span>}{company ?? who}{row.channel === "whatsapp" && <MessageCircle className="ml-1.5 inline size-3.5 align-[-2px] text-muted" aria-label="on WhatsApp" />}
           </span>
           {waitingOnUs
             ? <Deadline at={row.reply_due_at} className="text-xs" />
