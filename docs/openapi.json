@@ -5558,6 +5558,211 @@
     }
    }
   },
+  "/api/v1/shipments/sheet": {
+   "get": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Download Sheet",
+    "description": "An Excel file that can be changed and read back in.",
+    "operationId": "download_sheet_api_v1_shipments_sheet_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "view",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "active",
+        "all"
+       ],
+       "type": "string",
+       "default": "active",
+       "title": "View"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Read Sheet",
+    "description": "Shows what would change. Nothing is saved yet.",
+    "operationId": "read_sheet_api_v1_shipments_sheet_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_read_sheet_api_v1_shipments_sheet_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/sheet/{file_id}/preview": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Read Sheet Again",
+    "operationId": "read_sheet_again_api_v1_shipments_sheet__file_id__preview_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "File Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobSheetChoice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/sheet/{file_id}/apply": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Take Sheet Over",
+    "operationId": "take_sheet_over_api_v1_shipments_sheet__file_id__apply_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "file_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "File Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobSheetChoice"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobSheetResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/shipments/{shipment_id}": {
    "get": {
     "tags": [
@@ -9019,6 +9224,21 @@
      "file"
     ],
     "title": "Body_public_tracking_file_api_v1_public_track__token__files_post"
+   },
+   "Body_read_sheet_api_v1_shipments_sheet_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_read_sheet_api_v1_shipments_sheet_post"
    },
    "Body_upload_edi_api_v1_invoices_edi_post": {
     "properties": {
@@ -13181,6 +13401,330 @@
     ],
     "title": "InvoiceRow"
    },
+   "JobSheetChoice": {
+    "properties": {
+     "tab": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tab"
+     },
+     "columns": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Columns"
+     },
+     "day_first": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day First"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "JobSheetChoice",
+    "description": "What a person set right after looking. Left out: as it was recognised."
+   },
+   "JobSheetColumn": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "letter": {
+      "type": "string",
+      "title": "Letter"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "examples": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Examples"
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "letter",
+     "title",
+     "field",
+     "examples"
+    ],
+    "title": "JobSheetColumn"
+   },
+   "JobSheetField": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label"
+    ],
+    "title": "JobSheetField"
+   },
+   "JobSheetOut": {
+    "properties": {
+     "file_id": {
+      "type": "integer",
+      "title": "File Id"
+     },
+     "filename": {
+      "type": "string",
+      "title": "Filename"
+     },
+     "tabs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tabs"
+     },
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetColumn"
+      },
+      "type": "array",
+      "title": "Columns"
+     },
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetField"
+      },
+      "type": "array",
+      "title": "Fields"
+     },
+     "day_first": {
+      "type": "boolean",
+      "title": "Day First"
+     },
+     "dates_sure": {
+      "type": "boolean",
+      "title": "Dates Sure"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "new": {
+      "type": "integer",
+      "title": "New"
+     },
+     "changed": {
+      "type": "integer",
+      "title": "Changed"
+     },
+     "same": {
+      "type": "integer",
+      "title": "Same"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "more": {
+      "type": "integer",
+      "title": "More"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file_id",
+     "filename",
+     "tabs",
+     "tab",
+     "columns",
+     "fields",
+     "day_first",
+     "dates_sure",
+     "problem",
+     "new",
+     "changed",
+     "same",
+     "skipped",
+     "rows",
+     "more"
+    ],
+    "title": "JobSheetOut"
+   },
+   "JobSheetResult": {
+    "properties": {
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "updated": {
+      "type": "integer",
+      "title": "Updated"
+     },
+     "same": {
+      "type": "integer",
+      "title": "Same"
+     },
+     "skipped": {
+      "items": {
+       "$ref": "#/components/schemas/JobSheetSkipped"
+      },
+      "type": "array",
+      "title": "Skipped"
+     },
+     "left": {
+      "type": "integer",
+      "title": "Left"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "updated",
+     "same",
+     "skipped",
+     "left"
+    ],
+    "title": "JobSheetResult"
+   },
+   "JobSheetRow": {
+    "properties": {
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "new",
+       "changed",
+       "same",
+       "skipped"
+      ],
+      "title": "Action"
+     },
+     "ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ref"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "says": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Says"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "row",
+     "action",
+     "ref",
+     "title",
+     "says",
+     "notes"
+    ],
+    "title": "JobSheetRow"
+   },
+   "JobSheetSkipped": {
+    "properties": {
+     "row": {
+      "type": "integer",
+      "title": "Row"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why"
+     }
+    },
+    "type": "object",
+    "required": [
+     "row",
+     "title",
+     "why"
+    ],
+    "title": "JobSheetSkipped"
+   },
    "LabelIn": {
     "properties": {
      "name": {
@@ -13626,6 +14170,10 @@
       "type": "integer",
       "title": "Pending Approvals"
      },
+     "has_shipments": {
+      "type": "boolean",
+      "title": "Has Shipments"
+     },
      "has_data": {
       "type": "boolean",
       "title": "Has Data"
@@ -13644,6 +14192,7 @@
      "ai_enabled",
      "mailbox_connected",
      "pending_approvals",
+     "has_shipments",
      "has_data"
     ],
     "title": "MeOut"

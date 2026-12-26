@@ -47,6 +47,7 @@ def test_everything_that_belongs_to_a_client_is_marked_as_such():
 def test_the_rival_finds_nothing_through_any_route(two, db):
     full, rival = two
     connections.create_key(db, "TMS", True, SYSTEM)
+    db.add(m.File(filename="jobs.csv", data=b"Job No,From,To\nJ-1001,A,B\n", source="job_sheet"))
     db.commit()
     ids = {"ref": db.scalar(select(func.max(m.Shipment.ref)))}
     machine = TestClient(app)
@@ -57,7 +58,7 @@ def test_the_rival_finds_nothing_through_any_route(two, db):
         "thread_id": m.Thread, "item_id": m.OutboxItem, "quote_id": m.Quote, "partner_id": m.Partner, "customer_id": m.Customer,
         "shipment_id": m.Shipment, "invoice_id": m.Invoice, "label_id": m.Label, "template_id": m.Template, "offer_id": m.Offer,
         "request_id": m.RateRequest, "milestone_id": m.Milestone, "slot_id": m.DocumentSlot, "document_id": m.DocumentSlot,
-        "sheet_id": m.RateSheet, "connection_id": m.Connection, "key_id": m.ApiKey,
+        "sheet_id": m.RateSheet, "connection_id": m.Connection, "key_id": m.ApiKey, "file_id": m.File,
     }.items():  # fmt: skip
         # Someone else's id that the rival cannot own by accident: it has no rows at all.
         ids[param] = db.scalar(select(func.max(model.id)))

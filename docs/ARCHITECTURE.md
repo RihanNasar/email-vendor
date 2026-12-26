@@ -71,6 +71,10 @@ raised itself.
 (`domain/channels.py`), so finding people, approving, undoing and the agents work as they do for mail. Only `mail/sender.py`
 knows the difference. What Meta tells us is kept in `Incoming` first and handled by the worker.
 
+`services/job_sheets.py` reads the Excel sheet a team keeps its jobs in, and makes one that can be read back. A cell counts only
+when a person changed it since last time (`Shipment.sheet_said`, or the hidden tab in our own download), so an old file never
+undoes what a shipping line said since. A job that is not certain is left out and named.
+
 `services/disruptions.py` finds trouble in mail with fixed rules. It marks the shipment and quotes the sentence; writing to
 anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one
 cell they are kept apart, so the reader reports them and never joins them.

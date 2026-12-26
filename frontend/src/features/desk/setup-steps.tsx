@@ -22,6 +22,10 @@ export function useSetup(me: S["MeOut"]): { steps: Step[]; ready: boolean } {
       text: "Requests, rates and documents sort themselves from the mail you already get. Nothing is sent without your say.", action: "Connect mailbox", to: "/settings/mailbox",
     },
     {
+      key: "sheet", title: "Bring in the jobs you have now", done: me.has_shipments, blocked: me.permissions.includes("shipments") ? undefined : "Someone from operations does this one.",
+      text: "Choose the Excel sheet you keep them in, as it is. You see what is read before anything is saved.", action: "Read the job sheet", to: "/shipments?sheet=1",
+    },
+    {
       key: "vendors", title: "Add your vendors", done: (vendors.data?.total ?? 0) > 0,
       text: "Carriers, truckers, brokers, suppliers. Import them from a CSV file or type in the first few.", action: "Add vendors", to: "/vendors",
     },

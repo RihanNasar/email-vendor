@@ -460,6 +460,8 @@ class Shipment(Owned, CargoFields, Timestamps, Base):
     sell_total: Mapped[Optional[float]] = mapped_column(Float)
     # {"si"|"vgm"|"cy": {"due_on", "due_time", "done_at", "source": "email"|"user", "evidence"}}, see services/cutoffs.py
     cutoffs: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
+    # What the team's own Excel sheet said last time, so only a cell somebody changed counts. services/job_sheets.py
+    sheet_said: Mapped[dict] = deferred(mapped_column(JSON, default=dict, server_default="{}", nullable=False))
     delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
     legacy_id: Mapped[Optional[int]] = mapped_column(Integer)

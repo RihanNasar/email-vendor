@@ -25,7 +25,7 @@ from app.core.security import (
 from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.events import Actor, record
-from app.domain.models import Membership, Partner, Thread, User, Workspace
+from app.domain.models import Membership, Partner, Shipment, Thread, User, Workspace
 from app.services import billing, insights, workspaces
 
 router = APIRouter()
@@ -142,6 +142,7 @@ def me(request: Request, user: User = Depends(current_user), db: Session = Depen
         ai_enabled=bool(settings.openai_api_key),
         mailbox_connected=settings_store.mailbox(db).connected,
         pending_approvals=insights.pending_approvals(db, permissions(user.role) or None),
+        has_shipments=bool(db.scalar(select(Shipment.id).limit(1))),
         has_data=bool(db.scalar(select(Thread.id).limit(1)) or db.scalar(select(Partner.id).limit(1))),
     )
 

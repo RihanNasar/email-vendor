@@ -1627,6 +1627,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shipments/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Sheet
+         * @description An Excel file that can be changed and read back in.
+         */
+        get: operations["download_sheet_api_v1_shipments_sheet_get"];
+        put?: never;
+        /**
+         * Read Sheet
+         * @description Shows what would change. Nothing is saved yet.
+         */
+        post: operations["read_sheet_api_v1_shipments_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/sheet/{file_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Sheet Again */
+        post: operations["read_sheet_again_api_v1_shipments_sheet__file_id__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/sheet/{file_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take Sheet Over */
+        post: operations["take_sheet_over_api_v1_shipments_sheet__file_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shipments/{shipment_id}": {
         parameters: {
             query?: never;
@@ -2776,6 +2834,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_read_sheet_api_v1_shipments_sheet_post */
+        Body_read_sheet_api_v1_shipments_sheet_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_upload_edi_api_v1_invoices_edi_post */
         Body_upload_edi_api_v1_invoices_edi_post: {
             /** Partner Id */
@@ -3813,6 +3879,113 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /**
+         * JobSheetChoice
+         * @description What a person set right after looking. Left out: as it was recognised.
+         */
+        JobSheetChoice: {
+            /** Tab */
+            tab?: string | null;
+            /** Columns */
+            columns?: {
+                [key: string]: string;
+            } | null;
+            /** Day First */
+            day_first?: boolean | null;
+        };
+        /** JobSheetColumn */
+        JobSheetColumn: {
+            /** Index */
+            index: number;
+            /** Letter */
+            letter: string;
+            /** Title */
+            title: string;
+            /** Field */
+            field: string | null;
+            /** Examples */
+            examples: string[];
+        };
+        /** JobSheetField */
+        JobSheetField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** JobSheetOut */
+        JobSheetOut: {
+            /** File Id */
+            file_id: number;
+            /** Filename */
+            filename: string;
+            /** Tabs */
+            tabs: string[];
+            /** Tab */
+            tab: string;
+            /** Columns */
+            columns: components["schemas"]["JobSheetColumn"][];
+            /** Fields */
+            fields: components["schemas"]["JobSheetField"][];
+            /** Day First */
+            day_first: boolean;
+            /** Dates Sure */
+            dates_sure: boolean;
+            /** Problem */
+            problem: string | null;
+            /** New */
+            new: number;
+            /** Changed */
+            changed: number;
+            /** Same */
+            same: number;
+            /** Skipped */
+            skipped: number;
+            /** Rows */
+            rows: components["schemas"]["JobSheetRow"][];
+            /** More */
+            more: number;
+        };
+        /** JobSheetResult */
+        JobSheetResult: {
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Same */
+            same: number;
+            /** Skipped */
+            skipped: components["schemas"]["JobSheetSkipped"][];
+            /** Left */
+            left: number;
+        };
+        /** JobSheetRow */
+        JobSheetRow: {
+            /** Row */
+            row: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "new" | "changed" | "same" | "skipped";
+            /** Ref */
+            ref: string | null;
+            /** Title */
+            title: string;
+            /** Says */
+            says: string[];
+            /** Notes */
+            notes: string[];
+        };
+        /** JobSheetSkipped */
+        JobSheetSkipped: {
+            /** Row */
+            row: number;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+        };
         /** LabelIn */
         LabelIn: {
             /** Name */
@@ -3981,6 +4154,8 @@ export interface components {
             mailbox_connected: boolean;
             /** Pending Approvals */
             pending_approvals: number;
+            /** Has Shipments */
+            has_shipments: boolean;
             /** Has Data */
             has_data: boolean;
         };
@@ -10355,6 +10530,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_sheet_api_v1_shipments_sheet_get: {
+        parameters: {
+            query?: {
+                view?: "active" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sheet_api_v1_shipments_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_sheet_api_v1_shipments_sheet_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sheet_again_api_v1_shipments_sheet__file_id__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobSheetChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_sheet_over_api_v1_shipments_sheet__file_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobSheetChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSheetResult"];
                 };
             };
             /** @description Validation Error */

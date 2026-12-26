@@ -1,15 +1,16 @@
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core import tenancy
-from app.core.db import get_db
+from app.core.db import get_db, utcnow
 from app.core.security import RateLimiter, current_user
 from app.domain import schemas as s
 from app.domain.events import Actor, history, record
 from app.domain.models import Customer, Partner, User
-from app.services import carriers, checks, customers, cutoffs, disruptions, files, shipments
+from app.domain.models import File as FileRow
+from app.services import carriers, checks, customers, cutoffs, disruptions, files, job_sheets, shipments
 
 router = APIRouter()
 # Each click is a call to somebody else's system, in the client's name.
@@ -62,6 +63,53 @@ def create_shipment(body: s.ShipmentIn, db: Session = Depends(get_db), user: Use
     )
     db.commit()
     return shipments.to_out(db, shipment)
+
+
+# --- The team's Excel sheet -------------------------------------------------------------------
+
+
+def _sheet(db: Session, file_id: int) -> FileRow:
+    row = db.get(FileRow, file_id)
+    if row is None or row.source != "job_sheet":
+        raise HTTPException(404, "That file is gone. Choose it again.")
+    return row
+
+
+@router.get("/shipments/sheet", response_class=Response)
+def download_sheet(
+    view: Literal["active", "all"] = "active", db: Session = Depends(get_db), user: User = Depends(current_user)
+):
+    """An Excel file that can be changed and read back in."""
+    return Response(
+        job_sheets.for_download(db, view),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="Shipments {utcnow():%Y-%m-%d}.xlsx"'},
+    )
+
+
+@router.post("/shipments/sheet", response_model=s.JobSheetOut)
+def read_sheet(file: UploadFile = File(), db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Shows what would change. Nothing is saved yet."""
+    row = files.store_upload(db, file, source="job_sheet")
+    out = job_sheets.preview(db, row)
+    db.commit()
+    return out
+
+
+@router.post("/shipments/sheet/{file_id}/preview", response_model=s.JobSheetOut)
+def read_sheet_again(
+    file_id: int, body: s.JobSheetChoice, db: Session = Depends(get_db), user: User = Depends(current_user)
+):
+    return job_sheets.preview(db, _sheet(db, file_id), body)
+
+
+@router.post("/shipments/sheet/{file_id}/apply", response_model=s.JobSheetResult)
+def take_sheet_over(
+    file_id: int, body: s.JobSheetChoice, db: Session = Depends(get_db), user: User = Depends(current_user)
+):
+    result = job_sheets.apply(db, _sheet(db, file_id), body, user)
+    db.commit()
+    return result
 
 
 @router.get("/shipments/{shipment_id}", response_model=s.ShipmentOut)

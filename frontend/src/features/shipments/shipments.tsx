@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, Plus, Ship, X } from "lucide-react";
+import { ChevronDown, FileSpreadsheet, Plus, Ship, X } from "lucide-react";
 import type { S } from "@/api/client";
 import { useCan } from "@/api/hooks";
 import { plural } from "@/lib/format";
@@ -9,6 +9,7 @@ import { RouteMap, shipmentLane } from "@/map";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button, buttonClass, Empty, ErrorState, Menu, MenuItem, PageBody, PageHeader, SearchBox, Segmented, Skeleton } from "@/ui";
 import { useShipments, type View } from "./data";
+import { downloadSheet, JobSheet } from "./job-sheet";
 import { NewShipment } from "./new-shipment";
 import { VoyagePlan } from "./voyage-plan";
 import { ShipmentBoard, ShipmentList } from "./shipment-table";
@@ -19,10 +20,10 @@ const PAGE = 100;
 const MOST = 500; // the most the API gives at once
 
 const NONE: Record<View, { title: string; text: string }> = {
-  active: { title: "No active shipments", text: "A shipment starts by itself when a quote is won. You can also add one by hand." },
+  active: { title: "No active shipments", text: "A shipment starts by itself when a quote is won. You can also bring in the Excel sheet you keep your jobs in, or add one by hand." },
   attention: { title: "Everything is on plan", text: "Shipments show up here when a step is late, free time is running out, documents are missing near arrival, or someone reports a problem." },
   delivered: { title: "Nothing delivered yet", text: "Finished shipments are kept here." },
-  all: { title: "No shipments yet", text: "A shipment starts by itself when a quote is won. You can also add one by hand." },
+  all: { title: "No shipments yet", text: "A shipment starts by itself when a quote is won. You can also bring in the Excel sheet you keep your jobs in, or add one by hand." },
 };
 
 export function Shipments() {
@@ -63,7 +64,13 @@ export function Shipments() {
   return (
     <>
       <PageHeader title="Shipments"
-        actions={canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}><span>New<span className="max-sm:hidden"> shipment</span></span></Button>}>
+        actions={<>
+          <Menu trigger={<Button icon={<FileSpreadsheet className="size-4" />}>Excel</Button>}>
+            {canEdit && <MenuItem onSelect={() => set({ sheet: "1" })}>Read your job sheet</MenuItem>}
+            <MenuItem onSelect={() => void downloadSheet("active")}>Download active shipments</MenuItem>
+            <MenuItem onSelect={() => void downloadSheet("all")}>Download all shipments</MenuItem>
+          </Menu>
+          {canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}><span>New<span className="max-sm:hidden"> shipment</span></span></Button>}</>}>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Which shipments" value={view} onChange={(v) => { setLimit(PAGE); set({ view: v === "active" ? null : v }); }}
             options={[{ value: "active", label: "Active" }, { value: "attention", label: "Needs attention" }, { value: "delivered", label: "Delivered" }, { value: "all", label: "All" }]} />
@@ -89,7 +96,7 @@ export function Shipments() {
             filtered
               ? <Empty icon={<Ship />} title="No shipment matches" action={<Button onClick={clear}>Clear the filter</Button>}>{q ? `Nothing found for "${q}" in this view.` : "Try another view."}</Empty>
               : <Empty icon={<Ship />} title={NONE[view].title}
-                  action={canEdit && (view === "active" || view === "all") && <><Button onClick={() => set({ new: "1" })}>New shipment</Button><Link to="/quotes" className={buttonClass("ghost")}>Open quotes</Link></>}>
+                  action={canEdit && (view === "active" || view === "all") && <><Button onClick={() => set({ sheet: "1" })}>Read your job sheet</Button><Button onClick={() => set({ new: "1" })}>New shipment</Button><Link to="/quotes" className={buttonClass("ghost")}>Open quotes</Link></>}>
                   {NONE[view].text}
                 </Empty>
           ) : (
@@ -108,6 +115,7 @@ export function Shipments() {
             </>
           )}
       </PageBody>
+      <JobSheet open={canEdit && params.get("sheet") === "1"} onOpenChange={(open) => { if (!open) set({ sheet: null }, true); }} />
       <NewShipment open={creating} onOpenChange={(open) => { if (!open) set({ new: null }, true); }} />
     </>
   );

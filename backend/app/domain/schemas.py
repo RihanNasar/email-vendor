@@ -766,6 +766,68 @@ class ShipmentPatch(In):
     special_instructions: Optional[str] = None
 
 
+class JobSheetChoice(In):
+    """What a person set right after looking. Left out: as it was recognised."""
+
+    tab: Optional[str] = Field(None, max_length=100)
+    columns: Optional[dict[int, str]] = None  # column number -> field, only the ones that count
+    day_first: Optional[bool] = None
+
+
+class JobSheetColumn(BaseModel):
+    index: int
+    letter: str
+    title: str
+    field: Optional[str]
+    examples: list[str]
+
+
+class JobSheetField(BaseModel):
+    key: str
+    label: str
+
+
+class JobSheetRow(BaseModel):
+    row: int
+    action: Literal["new", "changed", "same", "skipped"]
+    ref: Optional[str]
+    title: str
+    says: list[str]  # "Arrival: 12 Jan 2027 → 15 Jan 2027"
+    notes: list[str]
+
+
+class JobSheetOut(BaseModel):
+    file_id: int
+    filename: str
+    tabs: list[str]
+    tab: str
+    columns: list[JobSheetColumn]
+    fields: list[JobSheetField]
+    day_first: bool
+    dates_sure: bool  # false: 05/02 could be either, and a person should say
+    problem: Optional[str]  # has to be put right before anything can be taken over
+    new: int
+    changed: int
+    same: int
+    skipped: int
+    rows: list[JobSheetRow]  # not the ones that stay the same
+    more: int
+
+
+class JobSheetSkipped(BaseModel):
+    row: int
+    title: str
+    why: str
+
+
+class JobSheetResult(BaseModel):
+    created: int
+    updated: int
+    same: int
+    skipped: list[JobSheetSkipped]
+    left: int  # more than fits in one go: ask again with the same choice
+
+
 # --- Invoices ---------------------------------------------------------------------------
 
 
@@ -1738,6 +1800,7 @@ class MeOut(BaseModel):
     ai_enabled: bool
     mailbox_connected: bool
     pending_approvals: int
+    has_shipments: bool
     has_data: bool
 
 
