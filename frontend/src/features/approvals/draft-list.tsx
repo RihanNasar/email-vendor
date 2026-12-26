@@ -1,4 +1,5 @@
 import { AlertTriangle, Bot, PenLine, UserRoundSearch } from "lucide-react";
+import { showAddresses } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtDateTime, fmtWhen } from "@/lib/format";
 import { OUTBOX_KIND } from "@/lib/labels";
@@ -38,7 +39,7 @@ function DraftRow({ item, current, opened, onOpen, named }: { item: Item; curren
           {item.status === "scheduled" ? <span className="num shrink-0 text-xs font-medium text-transit">{left ? `${left}s` : "now"}</span>
             : <time dateTime={when} title={fmtDateTime(when)} className="num shrink-0 text-xs text-muted">{fmtWhen(when)}</time>}
         </span>
-        <span className="mt-0.5 block truncate text-sm text-muted">{item.to_emails.join(", ")}</span>
+        <span className="mt-0.5 block truncate text-sm text-muted">{showAddresses(item.to_emails)}</span>
         <span className="mt-1 flex items-center gap-2 text-xs text-muted">
           <span>{OUTBOX_KIND[item.kind]}{named && `, ${item.author === "user" ? "by your team" : author(item.author)}`}</span>
           {item.quote && <Ref className="text-xs text-ink">{item.quote.ref}</Ref>}

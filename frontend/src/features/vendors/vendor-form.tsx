@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useAction, useCompany } from "@/api/hooks";
+import { numberIn, readAddress } from "@/lib/address";
 import { CURRENCIES, MODE, PARTNER_KIND } from "@/lib/labels";
 import { Button, Checkbox, Field, IconButton, Input, Select, Textarea } from "@/ui";
 import { FormDrawer, FormSection } from "./form-drawer";
@@ -11,11 +12,13 @@ type Values = Required<S["PartnerIn"]>;
 
 const blank = (currency: string): Values => ({
   company: "", email: "", contact_name: "", phone: "", address: "", kind: "forwarder", modes: [], lanes: [], currency, payment_terms_days: null,
-  rating: null, preferred: false, active: true, license_number: "", erp_code: "", license_expires_on: null, insurance_expires_on: null, notes: "",
+  rating: null, preferred: false, active: true, license_number: "", erp_code: "", write_to: "email", license_expires_on: null, insurance_expires_on: null, notes: "",
 });
 
 const fromVendor = (v: S["PartnerOut"]): Values => ({
+  ...blank(v.currency),
   ...Object.fromEntries(Object.keys(blank(v.currency)).map((k) => [k, v[k as keyof Values] ?? blank(v.currency)[k as keyof Values]])),
+  email: numberIn(v.email) ? "" : v.email,
 } as Values);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -42,13 +45,17 @@ export function VendorForm({ vendor, onClose, onSaved }: { vendor?: S["PartnerOu
     onDone: (v) => { onSaved?.(v); onClose(); },
   });
 
+  const chat = form.write_to === "whatsapp";
+  // A trucker with only a phone is a vendor too.
+  const noEmail = chat && !(form.email ?? "").trim();
   const errors = {
+    phone: chat && !numberIn(readAddress(form.phone ?? "")) ? "Add the number with its country code, like +971" : undefined,
     company: form.company.trim() ? undefined : "Enter the company name",
-    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? "Enter a full email address" : save.error instanceof ApiError && save.error.status === 409 ? save.error.message : undefined,
+    email: noEmail ? undefined : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email ?? "").trim()) ? "Enter a full email address" : save.error instanceof ApiError && save.error.status === 409 ? save.error.message : undefined,
   };
   const submit = () => {
     setTried(true);
-    if (form.company.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) save.mutate();
+    if (form.company.trim() && !errors.phone && (noEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((form.email ?? "").trim()))) save.mutate();
   };
   const setLane = (i: number, patch: Partial<S["Lane"]>) => set({ lanes: form.lanes.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const currencies = CURRENCIES.includes(form.currency) ? CURRENCIES : [form.currency, ...CURRENCIES];
@@ -57,10 +64,11 @@ export function VendorForm({ vendor, onClose, onSaved }: { vendor?: S["PartnerOu
     <FormDrawer open onClose={onClose} title={vendor ? `Edit ${vendor.company}` : "Add a vendor"} dirty={!same(form, start)} onSave={submit} saving={save.isPending} action={vendor ? "Save changes" : "Add vendor"}>
       <div className="space-y-4">
         <Field label="Company" error={tried ? errors.company : undefined}><Input autoFocus value={form.company} onChange={(e) => set({ company: e.target.value })} /></Field>
-        <Field label="Email" error={tried ? errors.email : undefined} hint="Rate requests go here"><Input type="email" value={form.email} onChange={(e) => { save.reset(); set({ email: e.target.value }); }} /></Field>
+        <Field label="Write to them by" hint={chat ? "Rate requests and reminders go to their phone. Queries about bills go by email, when there is one." : undefined}><Select value={form.write_to} onChange={(e) => set({ write_to: e.target.value as Values["write_to"] })}><option value="email">Email</option><option value="whatsapp">WhatsApp</option></Select></Field>
+        <Field label="Email" optional={chat} error={tried ? errors.email : undefined} hint={chat ? undefined : "Rate requests go here"}><Input type="email" value={form.email ?? ""} onChange={(e) => { save.reset(); set({ email: e.target.value }); }} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Contact" optional><Input value={form.contact_name ?? ""} onChange={(e) => set({ contact_name: e.target.value })} /></Field>
-          <Field label="Phone" optional><Input type="tel" value={form.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} /></Field>
+          <Field label="Phone" optional={!chat} error={tried ? errors.phone : undefined}><Input type="tel" value={form.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} /></Field>
         </div>
       </div>
 

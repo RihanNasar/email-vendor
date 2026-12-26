@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Mail, MapPin, MoreHorizontal, Pencil, Phone, Power, Star, StarOff, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, Mail, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Power, Star, StarOff, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
+import { numberIn } from "@/lib/address";
 import { fmtDate, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
 import { Aside, Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, History, IconButton, Menu, MenuItem, MenuSeparator, ModeIcon, PageBody, PageHeader, Panel, Skeleton, SkeletonRows, Tag, Textarea } from "@/ui";
@@ -106,7 +107,8 @@ function Contact({ vendor: v }: { vendor: Vendor }) {
         <h2>Contact</h2>
         <ul className="space-y-2 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
           {v.contact_name && <li className="flex gap-2.5"><UserRound aria-hidden />{v.contact_name}</li>}
-          <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${v.email}`} className="min-w-0 break-all link">{v.email}</a></li>
+          {!numberIn(v.email) && <li className="flex gap-2.5"><Mail aria-hidden /><a href={`mailto:${v.email}`} className="min-w-0 break-all link">{v.email}</a></li>}
+          {v.write_to === "whatsapp" && <li className="flex gap-2.5"><MessageCircle aria-hidden />Written to on WhatsApp</li>}
           {v.phone && <li className="flex gap-2.5"><Phone aria-hidden /><a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className="num link">{v.phone}</a></li>}
           {v.address && <li className="flex gap-2.5"><MapPin aria-hidden /><span className="whitespace-pre-line">{v.address}</span></li>}
         </ul>

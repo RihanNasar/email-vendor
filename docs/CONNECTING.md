@@ -128,7 +128,29 @@ X12 210 and 310, and EDIFACT INVOIC. They are read from email attachments, from 
 Each bill in a file finds its own shipment by B/L, booking or container. Credit notes are pointed out and left to a person.
 Purser does not speak AS2 or SFTP itself.
 
-## Slack and WhatsApp
+## WhatsApp as an inbox
+
+`services/whatsapp.py`, through WhatsApp Business (Cloud API). Under **Settings, Connections, Connect a number**.
+
+1. Make an app at [developers.facebook.com](https://developers.facebook.com/apps) with the product WhatsApp and add your number.
+2. Fill in here: the phone number ID, a permanent access token of a system user (`whatsapp_business_messaging`,
+   `whatsapp_business_management`) and the app secret.
+3. You get an address and a verify token. Fill them in at Meta under *WhatsApp, Configuration*, and subscribe to `messages`. The
+   system user's app also has to be subscribed to the WhatsApp Business account, which Meta's own setup does.
+4. Send the number a message, then press *Test*.
+
+What it does: each message becomes part of a conversation in the inbox. Files come along. Voice messages are written out when AI
+is on (`AI_TRANSCRIBE_MODEL`, empty switches it off). People send one thought in several messages, so it is read once they have been
+quiet for twelve seconds. A customer or vendor is recognised by their phone number, which has to be on file **with** its country code.
+
+- **24 hours.** WhatsApp takes free text only within a day of the other side's last message. After that a template is used, when you
+  have filled one in: approved by Meta, with exactly one gap, `{{1}}`. Without it the message fails and says why.
+- **Vendors who prefer it.** Set *Write to them by* on the vendor. Rate requests, reminders and questions then go to their phone.
+- **A price is never guessed onto a request.** With several open, the vendor has to answer the right message or name the Q- number.
+- **The same rules as mail.** Drafts wait for a person, there is an undo window, and prices never leave by themselves.
+- If the number is also used in the WhatsApp Business app, subscribe to `smb_message_echoes` to see here what was written there.
+
+## Slack and WhatsApp alerts
 
 Both start with the four things that need a person: a problem, a delay of two days or more, free time running out, and a
 bill that does not match. Alerts more than a day old are dropped.

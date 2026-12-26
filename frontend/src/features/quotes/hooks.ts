@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { toast } from "sonner";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useRefresh } from "@/api/hooks";
+import { showAddress } from "@/lib/address";
 import { plural } from "@/lib/format";
 
 export type Quote = S["QuoteOut"];
@@ -67,7 +68,7 @@ export function useQuoteMailToast(quoteId: number) {
       return;
     }
     const wait = Math.max(0, Math.min(...items.map((i) => new Date(i.send_at!).getTime())) - Date.now());
-    toast(items.length === 1 ? `Sending to ${items[0].to_emails[0]}` : `Sending to ${plural(items.length, "vendor")}`, {
+    toast(items.length === 1 ? `Sending to ${showAddress(items[0].to_emails[0])}` : `Sending to ${plural(items.length, "vendor")}`, {
       duration: Math.max(wait, 2000),
       action: {
         label: "Undo",

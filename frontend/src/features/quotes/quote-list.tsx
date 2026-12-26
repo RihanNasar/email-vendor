@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import type { S } from "@/api/client";
+import { showAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtMoney } from "@/lib/format";
 import { QUOTE_STAGE } from "@/lib/labels";
@@ -9,7 +10,7 @@ import { nextStep, type NextStep } from "./next-step";
 
 type Row = S["QuoteRow"];
 
-export const customerOf = (row: Pick<Row, "customer" | "contact_name" | "contact_email">) => row.customer?.name ?? row.contact_name ?? row.contact_email ?? "No customer yet";
+export const customerOf = (row: Pick<Row, "customer" | "contact_name" | "contact_email">) => row.customer?.name ?? row.contact_name ?? (row.contact_email && showAddress(row.contact_email)) ?? "No customer yet";
 
 /** The one line that says what to do. Yellow only when it is ours to do. */
 export function StepText({ step, className, wrap }: { step: NextStep; className?: string; wrap?: boolean }) {

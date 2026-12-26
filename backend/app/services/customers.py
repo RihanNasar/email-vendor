@@ -7,8 +7,8 @@ from fastapi import HTTPException
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.domain import channels, settings_store
 from app.domain import schemas as s
-from app.domain import settings_store
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import Customer, Quote, Shipment, Thread
 from app.services import checks
@@ -20,6 +20,7 @@ FREE_MAIL = {
     *("live.co.uk", "msn.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "pm.me"),
     *("gmx.com", "gmx.de", "gmx.net", "web.de", "mail.com", "mail.ru", "yandex.com", "yandex.ru", "zoho.com"),
     *("zohomail.com", "qq.com", "163.com", "126.com", "sina.com", "foxmail.com", "aliyun.com", "naver.com"),
+    channels.WHATSAPP,
     *("hanmail.net", "daum.net", "rediffmail.com", "fastmail.com", "hey.com", "tutanota.com", "libero.it"),
     *(
         "orange.fr",
@@ -63,7 +64,16 @@ def _is_our_own(db: Session, email: str) -> bool:
     return email == ours or (company_domain(ours) is not None and company_domain(ours) == company_domain(email))
 
 
+def with_number(db: Session, model: type, number: str) -> Any:
+    """The one customer or vendor with this phone number, country code included. None when two have it."""
+    known = db.execute(select(model.id, model.phone).where(model.phone.is_not(None)).order_by(model.id)).all()
+    ids = [row_id for row_id, phone in known if channels.digits(phone) == number]
+    return db.get(model, ids[0]) if len(ids) == 1 else None
+
+
 def find_by_email(db: Session, email: str) -> Optional[Customer]:
+    if number := channels.number_in(email):
+        return with_number(db, Customer, number)
     return db.scalar(select(Customer).where(func.lower(Customer.email) == email.lower()).order_by(Customer.id).limit(1))
 
 
@@ -79,15 +89,19 @@ def resolve(db: Session, *, email: str, name: Optional[str] = None) -> Optional[
         found = db.scalar(select(Customer).where(func.lower(Customer.domain) == domain).order_by(Customer.id).limit(1))
         if found:
             return found
+    number = channels.number_in(email)
     person = (name or "").strip() or None
     if person and "@" in person:  # mail clients often put the address where the name goes
         person = None
     values = checks.fit(
         Customer,
         {
-            "name": name_from_domain(domain) if domain else person or _title(email.split("@")[0]) or email,
+            "name": name_from_domain(domain)
+            if domain
+            else person or (f"+{number}" if number else _title(email.split("@")[0]) or email),
             "contact_name": person,
-            "email": email,
+            "email": None if number else email,
+            "phone": f"+{number}" if number else None,
             "domain": domain,
         },
         truncate=True,
@@ -95,7 +109,7 @@ def resolve(db: Session, *, email: str, name: Optional[str] = None) -> Optional[
     customer = Customer(**values)
     db.add(customer)
     db.flush()
-    record(db, "customer", customer.id, "created", f"Added {customer.name} from {email}", SYSTEM)
+    record(db, "customer", customer.id, "created", f"Added {customer.name} from {channels.shown(email)}", SYSTEM)
     return customer
 
 

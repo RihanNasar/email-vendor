@@ -9754,6 +9754,19 @@
       ],
       "title": "Token"
      },
+     "app_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Secret"
+     },
      "to_numbers": {
       "anyOf": [
        {
@@ -10053,6 +10066,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -10080,6 +10094,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -10187,6 +10202,50 @@
        }
       ],
       "title": "Language"
+     },
+     "hook_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hook Path"
+     },
+     "verify_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verify Token"
+     },
+     "own_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Own Number"
+     },
+     "heard_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heard At"
      },
      "provider": {
       "anyOf": [
@@ -10456,6 +10515,7 @@
        "webhook",
        "slack",
        "whatsapp",
+       "whatsapp_inbox",
        "carrier",
        "cargowise",
        "sap"
@@ -10563,6 +10623,50 @@
        }
       ],
       "title": "Language"
+     },
+     "hook_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hook Path"
+     },
+     "verify_token": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Verify Token"
+     },
+     "own_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Own Number"
+     },
+     "heard_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Heard At"
      },
      "provider": {
       "anyOf": [
@@ -10929,6 +11033,19 @@
        }
       ],
       "title": "Token"
+     },
+     "app_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "App Secret"
      },
      "to_numbers": {
       "anyOf": [
@@ -14833,9 +14950,16 @@
       "title": "Company"
      },
      "email": {
-      "type": "string",
-      "maxLength": 255,
-      "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$",
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Email"
      },
      "contact_name": {
@@ -14973,6 +15097,15 @@
       ],
       "title": "Erp Code"
      },
+     "write_to": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Write To",
+      "default": "email"
+     },
      "license_expires_on": {
       "anyOf": [
        {
@@ -15012,8 +15145,7 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
-     "company",
-     "email"
+     "company"
     ],
     "title": "PartnerIn"
    },
@@ -15196,6 +15328,14 @@
       ],
       "title": "Erp Code"
      },
+     "write_to": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Write To"
+     },
      "notes": {
       "anyOf": [
        {
@@ -15239,6 +15379,7 @@
      "payment_terms_days",
      "license_number",
      "erp_code",
+     "write_to",
      "notes",
      "portal_url",
      "created_at"
@@ -15443,6 +15584,21 @@
        }
       ],
       "title": "Erp Code"
+     },
+     "write_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "email",
+         "whatsapp"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Write To"
      },
      "license_expires_on": {
       "anyOf": [
@@ -24059,6 +24215,14 @@
       ],
       "title": "Contact Email"
      },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Channel"
+     },
      "message_count": {
       "type": "integer",
       "title": "Message Count"
@@ -24182,6 +24346,17 @@
       ],
       "title": "Ai Confidence"
      },
+     "whatsapp_until": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp Until"
+     },
      "messages": {
       "items": {
        "$ref": "#/components/schemas/MessageOut"
@@ -24217,6 +24392,7 @@
      "preview",
      "contact_name",
      "contact_email",
+     "channel",
      "message_count",
      "has_files",
      "warnings",
@@ -24231,6 +24407,7 @@
      "shipment",
      "ai_reason",
      "ai_confidence",
+     "whatsapp_until",
      "messages",
      "outbox",
      "events"
@@ -24486,6 +24663,14 @@
       ],
       "title": "Contact Email"
      },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "whatsapp"
+      ],
+      "title": "Channel"
+     },
      "message_count": {
       "type": "integer",
       "title": "Message Count"
@@ -24601,6 +24786,7 @@
      "preview",
      "contact_name",
      "contact_email",
+     "channel",
      "message_count",
      "has_files",
      "warnings",

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.automation import config as agent_config
 from app.automation import quoting
 from app.core.db import utcnow
-from app.domain import outbox
+from app.domain import channels, outbox
 from app.domain.events import Actor, record
 from app.domain.models import Event, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread
 from app.mail import sender
@@ -93,7 +93,7 @@ def rate_chaser(db: Session) -> None:
             kind="rate_reminder",
             title=f"Remind {r.partner.company}: {r.quote.ref}",
             reason=f"No answer for {_hours(silent.total_seconds() / 3600)}",
-            to=[r.partner.email],
+            to=[channels.address_of(r.partner)],
             subject=subject,
             body=body,
             quote=r.quote,
@@ -378,7 +378,7 @@ def vendor_chaser(db: Session) -> None:
             kind="vendor_request",
             title=f"Ask {shipment.partner.company}: {shipment.ref}",
             reason="; ".join(what),
-            to=[shipment.partner.email],
+            to=[channels.address_of(shipment.partner)],
             subject=subject,
             body=body,
             shipment=shipment,

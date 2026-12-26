@@ -3014,6 +3014,8 @@ export interface components {
             phone_number_id?: string | null;
             /** Token */
             token?: string | null;
+            /** App Secret */
+            app_secret?: string | null;
             /** To Numbers */
             to_numbers?: string[] | null;
             /** Template */
@@ -3064,7 +3066,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+            kind: "webhook" | "slack" | "whatsapp" | "whatsapp_inbox" | "carrier" | "cargowise" | "sap";
         };
         /** ConnectionMade */
         ConnectionMade: {
@@ -3074,7 +3076,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+            kind: "webhook" | "slack" | "whatsapp" | "whatsapp_inbox" | "carrier" | "cargowise" | "sap";
             /** Name */
             name: string;
             /** Active */
@@ -3093,6 +3095,14 @@ export interface components {
             template?: string | null;
             /** Language */
             language?: string | null;
+            /** Hook Path */
+            hook_path?: string | null;
+            /** Verify Token */
+            verify_token?: string | null;
+            /** Own Number */
+            own_number?: string | null;
+            /** Heard At */
+            heard_at?: string | null;
             /** Provider */
             provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
             /** Carrier */
@@ -3150,7 +3160,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+            kind: "webhook" | "slack" | "whatsapp" | "whatsapp_inbox" | "carrier" | "cargowise" | "sap";
             /** Name */
             name: string;
             /** Active */
@@ -3169,6 +3179,14 @@ export interface components {
             template?: string | null;
             /** Language */
             language?: string | null;
+            /** Hook Path */
+            hook_path?: string | null;
+            /** Verify Token */
+            verify_token?: string | null;
+            /** Own Number */
+            own_number?: string | null;
+            /** Heard At */
+            heard_at?: string | null;
             /** Provider */
             provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
             /** Carrier */
@@ -3237,6 +3255,8 @@ export interface components {
             phone_number_id?: string | null;
             /** Token */
             token?: string | null;
+            /** App Secret */
+            app_secret?: string | null;
             /** To Numbers */
             to_numbers?: string[] | null;
             /** Template */
@@ -4313,7 +4333,7 @@ export interface components {
             /** Company */
             company: string;
             /** Email */
-            email: string;
+            email?: string | null;
             /** Contact Name */
             contact_name?: string | null;
             /** Phone */
@@ -4359,6 +4379,12 @@ export interface components {
             license_number?: string | null;
             /** Erp Code */
             erp_code?: string | null;
+            /**
+             * Write To
+             * @default email
+             * @enum {string}
+             */
+            write_to: "email" | "whatsapp";
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -4415,6 +4441,11 @@ export interface components {
             license_number: string | null;
             /** Erp Code */
             erp_code: string | null;
+            /**
+             * Write To
+             * @enum {string}
+             */
+            write_to: "email" | "whatsapp";
             /** Notes */
             notes: string | null;
             /** Portal Url */
@@ -4454,6 +4485,8 @@ export interface components {
             license_number?: string | null;
             /** Erp Code */
             erp_code?: string | null;
+            /** Write To */
+            write_to?: ("email" | "whatsapp") | null;
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -6521,6 +6554,11 @@ export interface components {
             contact_name: string | null;
             /** Contact Email */
             contact_email: string | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp";
             /** Message Count */
             message_count: number;
             /** Has Files */
@@ -6543,6 +6581,8 @@ export interface components {
             ai_reason: string | null;
             /** Ai Confidence */
             ai_confidence: number | null;
+            /** Whatsapp Until */
+            whatsapp_until: string | null;
             /** Messages */
             messages: components["schemas"]["MessageOut"][];
             /** Outbox */
@@ -6608,6 +6648,11 @@ export interface components {
             contact_name: string | null;
             /** Contact Email */
             contact_email: string | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp";
             /** Message Count */
             message_count: number;
             /** Has Files */

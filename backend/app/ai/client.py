@@ -251,6 +251,32 @@ def complete_json(
     )
 
 
+TRANSCRIBE_USD_PER_MINUTE = 0.003
+_VOICE_BYTES_PER_MINUTE = (
+    150_000  # a WhatsApp voice message. Only to keep the budget honest, the bill may differ a little
+)
+
+
+def transcribe(db: Session, data: bytes, filename: str) -> Optional[str]:
+    """What somebody says in a voice message, in their own language. None on any failure."""
+    model = settings.ai_transcribe_model
+    if not enabled() or not model or time.monotonic() < _paused_until or over_budget(db):
+        return None
+    call = AICall(operation="transcribe", model=model[:60], ok=False)
+    text = None
+    try:
+        answer = _get_client().audio.transcriptions.create(model=model, file=(filename, data))
+        text = (getattr(answer, "text", "") or "").strip() or None
+        call.cost_usd = round(len(data) / _VOICE_BYTES_PER_MINUTE * TRANSCRIBE_USD_PER_MINUTE, 6)
+        call.ok = True
+    except Exception as exc:
+        # Not every server that knows the models also knows this, so it says nothing about the rest being down.
+        call.error = type(exc).__name__
+        log.warning("Could not write out a voice message: %s", call.error)
+    db.add(call)
+    return text
+
+
 def complete_text(
     db: Session, *, operation: str, system: str, user: str, thread_id: Optional[int] = None
 ) -> Optional[str]:

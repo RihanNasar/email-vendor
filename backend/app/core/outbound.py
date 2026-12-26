@@ -86,6 +86,7 @@ def request(
     content: Optional[bytes] = None,
     data: Optional[Mapping[str, str]] = None,
     timeout: float = 20,
+    limit: int = MAX_ANSWER,
 ) -> Answer:
     """Any answer is returned, also a refusal. Raises Unreachable when there is none."""
     try:
@@ -113,7 +114,7 @@ def request(
             body = bytearray()
             for chunk in response.iter_bytes():
                 body += chunk
-                if len(body) > MAX_ANSWER:
+                if len(body) > limit:
                     raise Unreachable(f"The answer from {host} is too large", response.status_code)
             return Answer(response.status_code, response.headers, bytes(body))
     except httpx.TimeoutException:

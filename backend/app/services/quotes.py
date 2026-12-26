@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import to_naive_utc, utcnow
-from app.domain import outbox, refs, settings_store
+from app.domain import channels, outbox, refs, settings_store
 from app.domain import schemas as s
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import Customer, Event, Offer, OutboxItem, Partner, Quote, RateRequest, Thread, User
@@ -487,7 +487,7 @@ def request_rates(
             kind="rate_request",
             title=f"Rate request {quote.ref} to {partner.company}",
             reason=(reasons or {}).get(partner_id),
-            to=[partner.email],
+            to=[channels.address_of(partner)],
             subject=subject,
             body=body,
             quote=quote,
@@ -540,7 +540,7 @@ def remind(db: Session, request: RateRequest, user: User) -> None:
         author="user",
         kind="rate_reminder",
         title=f"Reminder {quote.ref} to {partner.company}",
-        to=[partner.email],
+        to=[channels.address_of(partner)],
         subject=subject,
         body=body,
         quote=quote,
@@ -867,7 +867,9 @@ def send_quote(db: Session, quote: Quote, message: Optional[str], user: User) ->
         quote=quote,
         user=user,
     )
-    text = f"Sending the price of {money(quote.sell_currency, quote.sell_total)} to {quote.contact_email}"
+    text = (
+        f"Sending the price of {money(quote.sell_currency, quote.sell_total)} to {channels.shown(quote.contact_email)}"
+    )
     record(db, "quote", quote.id, "price_queued", text, Actor.user(user), outbox_id=item.id)
     return item
 
@@ -927,7 +929,7 @@ def _notify_partners(db: Session, quote: Quote, told: Sequence[RateRequest], cho
             kind="outcome_notice",
             title=f"Tell {partner.company} about {quote.ref}: {'awarded' if won else 'not this time'}",
             reason=None if user else "The customer answered through their link",
-            to=[partner.email],
+            to=[channels.address_of(partner)],
             subject=subject,
             body=body,
             quote=quote,

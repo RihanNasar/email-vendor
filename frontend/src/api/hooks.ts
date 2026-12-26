@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError, call, client, type S } from "./client";
+import { showAddress } from "@/lib/address";
 
 export const keys = {
   me: ["me"] as const,
@@ -95,7 +96,7 @@ export function useSendToast() {
   return (item: S["OutboxOut"]) => {
     if (item.status !== "scheduled" || !item.send_at) return;
     const wait = Math.max(0, new Date(item.send_at).getTime() - Date.now());
-    toast(`Sending to ${item.to_emails[0]}${item.to_emails.length > 1 ? ` and ${item.to_emails.length - 1} more` : ""}`, {
+    toast(`Sending to ${showAddress(item.to_emails[0])}${item.to_emails.length > 1 ? ` and ${item.to_emails.length - 1} more` : ""}`, {
       duration: Math.max(wait, 2000),
       action: {
         label: "Undo",

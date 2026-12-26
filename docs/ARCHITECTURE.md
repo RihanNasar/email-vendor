@@ -39,7 +39,7 @@ can work for several companies.
 
 ## Rules that keep it safe
 
-1. **Every email goes through `domain/outbox.queue()`.** Nothing else touches SMTP. It decides whether a
+1. **Every email and WhatsApp message goes through `domain/outbox.queue()`.** Nothing else touches SMTP or sends to Meta. It decides whether a
    message waits for a person or gets an undo window.
 2. **Agents have a ceiling.** `automation/registry.py` lists the modes each may be given. Prices, rate
    requests and money disputes always wait for a person. The assistant has no way to act: it can suggest one of the
@@ -66,6 +66,10 @@ once. So a new kind of notice needs a topic, and nothing at the place where the 
 `services/carriers.py` asks shipping lines and keeps the answer in `Tracking`, apart from the shipment. It takes over only
 what the line changed since last time, only at the shipment's own origin and destination, and takes back only a problem it
 raised itself.
+
+`services/whatsapp.py` is a second inbox. Someone on WhatsApp has an address like `971501234567@whatsapp.invalid`
+(`domain/channels.py`), so finding people, approving, undoing and the agents work as they do for mail. Only `mail/sender.py`
+knows the difference. What Meta tells us is kept in `Incoming` first and handled by the worker.
 
 `services/disruptions.py` finds trouble in mail with fixed rules. It marks the shipment and quotes the sentence; writing to
 anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one

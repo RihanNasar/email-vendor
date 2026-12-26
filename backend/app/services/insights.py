@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.db import utcnow
 from app.core.roles import mail_out_of_reach
+from app.domain import channels, settings_store
 from app.domain import schemas as s
-from app.domain import settings_store
 from app.domain.models import (
     AICall,
     Customer,
@@ -142,9 +142,10 @@ def _suspicious_items(db: Session, now: datetime) -> list[s.DeskItem]:
             key=f"thread-{t.id}",
             group="overdue",
             severity="over",
-            title=f"Check a suspicious email from {t.contact_email or 'an unknown sender'}",
+            title=f"Check a suspicious {'email' if t.channel == 'email' else 'message'} from "
+            f"{channels.shown(t.contact_email or 'an unknown sender')}",
             detail=t.warnings[0].get("message") or t.subject,
-            party=t.contact_email,
+            party=channels.shown(t.contact_email) if t.contact_email else None,
             due_at=t.reply_due_at if t.reply_due_at and t.reply_due_at < now else None,
             action="Check",
             href=f"/inbox/{t.id}",

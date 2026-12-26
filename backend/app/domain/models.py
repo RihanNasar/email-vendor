@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, declared_attr, deferred, mapped_column, relationship
 
 from app.core.db import Base, utcnow
+from app.domain import channels
 
 
 def new_token() -> str:
@@ -137,6 +138,7 @@ class Partner(Owned, Timestamps, Base):
     contact_name: Mapped[Optional[str]] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), index=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50))
+    write_to: Mapped[str] = mapped_column(String(10), default="email", server_default="email")  # email|whatsapp
     address: Mapped[Optional[str]] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(30), default="other", index=True)
     modes: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -217,6 +219,11 @@ class Thread(Owned, Timestamps, Base):
     partner: Mapped[Optional[Partner]] = relationship()
     quote: Mapped[Optional["Quote"]] = relationship(foreign_keys=[quote_id])
     shipment: Mapped[Optional["Shipment"]] = relationship(foreign_keys=[shipment_id])
+
+    @property
+    def channel(self) -> str:
+        return channels.of(self.contact_email)
+
     messages: Mapped[list["Message"]] = relationship(
         back_populates="thread", order_by="Message.sent_at, Message.id", cascade="all, delete-orphan"
     )
@@ -239,7 +246,7 @@ class Message(Owned, Base):
     body_text: Mapped[str] = mapped_column(Text, default="")
     body_html: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
-    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|user|agent|paste|v1
+    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|whatsapp|user|agent|paste|v1
     legacy_id: Mapped[Optional[int]] = mapped_column(Integer, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -263,7 +270,7 @@ class File(Owned, Base):
     text: Mapped[Optional[str]] = deferred(mapped_column(Text))
     # Null for files from v1, which only ever lived in the mailbox.
     data: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary))
-    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|user|partner|customer|v1
+    source: Mapped[str] = mapped_column(String(20), default="mailbox")  # mailbox|whatsapp|user|partner|customer|v1
     message_id: Mapped[Optional[int]] = fk("messages.id")
     quote_id: Mapped[Optional[int]] = fk("quotes.id")
     shipment_id: Mapped[Optional[int]] = fk("shipments.id")
@@ -561,7 +568,9 @@ class Connection(Owned, Timestamps, Base):
 
     __tablename__ = "connections"
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(20), index=True)  # webhook|slack|whatsapp|carrier|cargowise|sap
+    kind: Mapped[str] = mapped_column(
+        String(20), index=True
+    )  # webhook|slack|whatsapp|whatsapp_inbox|carrier|cargowise|sap
     name: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # see domain/topics.py
@@ -589,6 +598,25 @@ class Delivery(Owned, Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Incoming(Owned, Base):
+    """What WhatsApp told us, written down before anything is done with it. See services/whatsapp.py."""
+
+    __tablename__ = "incoming"
+    __table_args__ = (UniqueConstraint("connection_id", "external_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[int] = fk("connections.id", cascade=True)
+    external_id: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(20))  # message|echo|failed
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    # pending -> stored (in a conversation, not read yet) -> done, or failed
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    message_id: Mapped[Optional[int]] = fk("messages.id")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 

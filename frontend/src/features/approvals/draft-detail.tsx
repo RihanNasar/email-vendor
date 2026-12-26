@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Bot, Check, PenLine, RotateCcw, Send, ShieldAlert, Undo2, UserRoundSearch, X } from "lucide-react";
 import { useCan, useMayDecide } from "@/api/hooks";
+import { showAddress, showAddresses } from "@/lib/address";
 import { fmtAgo, fmtDateTime } from "@/lib/format";
 import { OUTBOX_KIND } from "@/lib/labels";
 import { Button, FileChip, IconButton, Kbd, Ref, Route, Tag } from "@/ui";
@@ -58,7 +59,7 @@ export function DraftDetail({ item, actions, editing, onEdit, onBack, onReuse, l
             ) : (
               <>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b border-line py-3">
-                  <Line label="To">{item.to_emails.join(", ")}</Line>
+                  <Line label="To">{showAddresses(item.to_emails)}</Line>
                   {item.cc_emails.length > 0 && <Line label="Cc">{item.cc_emails.join(", ")}</Line>}
                   {item.bcc_emails.length > 0 && <Line label="Bcc">{item.bcc_emails.join(", ")}</Line>}
                   <Line label="Subject"><span className="font-semibold">{item.subject}</span></Line>
@@ -117,7 +118,7 @@ function Answering({ id }: { id: number }) {
         <Link to={`/inbox/${id}`} className="shrink-0 text-sm link">Open conversation</Link>
       </div>
       {data.warnings.length > 0 && <div className="mb-3"><Notice tone="over" icon={<ShieldAlert />}>{data.warnings[0].message} Call them on a number you already have before you act.</Notice></div>}
-      <p className="text-sm text-muted">{last.from_name || last.from_email}, {fmtAgo(last.sent_at)}</p>
+      <p className="text-sm text-muted">{last.from_name || showAddress(last.from_email)}, {fmtAgo(last.sent_at)}</p>
       <p className="mt-1 line-clamp-[12] max-w-[72ch] whitespace-pre-wrap break-words border-l-2 border-line pl-3 leading-relaxed">{splitQuoted(last.body_text).own}</p>
     </section>
   );

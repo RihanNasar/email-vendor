@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { call, client } from "@/api/client";
 import { useCompany } from "@/api/hooks";
+import { showAddress } from "@/lib/address";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { Button, Dialog, Field, Route, Textarea } from "@/ui";
 import { type Quote, useQuoteAction, useQuoteMailToast } from "./hooks";
@@ -27,10 +28,10 @@ export function SendQuoteDialog({ quote, onClose }: { quote: Quote; onClose: () 
   });
   const offer = quote.offers.find((o) => o.id === quote.selected_offer_id);
   const margin = marginOf(quote.sell_total, quote.cost_total);
-  const stop = !quote.contact_email ? "Add the customer's email address in the request first." : offer?.needs_review ? `Check the offer from ${offer.partner.company} first. AI read it from an email.` : null;
+  const stop = !quote.contact_email ? "Add the customer's email address or WhatsApp number in the request first." : offer?.needs_review ? `Check the offer from ${offer.partner.company} first. AI read it from their message.` : null;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !send.isPending && onClose()} size="xl" title={`Send ${quote.ref} to the customer`} description={quote.contact_email ? `To ${quote.contact_name ? `${quote.contact_name}, ` : ""}${quote.contact_email}` : undefined}
+    <Dialog open onOpenChange={(open) => !open && !send.isPending && onClose()} size="xl" title={`Send ${quote.ref} to the customer`} description={quote.contact_email ? `To ${quote.contact_name ? `${quote.contact_name}, ` : ""}${showAddress(quote.contact_email)}` : undefined}
       footer={
         <>
           {stop && <p role="alert" className="mr-auto text-sm text-flag-text">{stop}</p>}
@@ -41,7 +42,7 @@ export function SendQuoteDialog({ quote, onClose }: { quote: Quote; onClose: () 
       <div className="grid gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-3">
           {margin?.level === "loss" && <p className="rounded-sm bg-over-soft px-3 py-2 text-sm font-medium text-over">This price is {fmtMoney(Math.abs(margin.amount), quote.sell_currency)} below the vendor's cost.</p>}
-          <Field label="Email" hint="Sent exactly as written here. If you take the link out, it is added at the end."><Textarea rows={14} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
+          <Field label="Message" hint="Sent exactly as written here. If you take the link out, it is added at the end."><Textarea rows={14} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
         </div>
         <section aria-label="What the customer sees" className="self-start">
           <h3 className="mb-1.5 font-sans text-sm font-medium">On their page</h3>

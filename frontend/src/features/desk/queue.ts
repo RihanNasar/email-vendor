@@ -1,5 +1,6 @@
 /** Everything waiting for a person, in one line, whatever kind of thing it is. */
 import type { S } from "@/api/client";
+import { showAddress } from "@/lib/address";
 
 export type Kind = "thread" | "draft" | "invoice" | "quote" | "shipment" | "vendor" | "rates";
 export interface Job {
@@ -34,7 +35,7 @@ export function buildQueue(items: S["DeskItem"][], drafts: S["OutboxOut"][]): Se
     return at ? [{ ...at, key: i.key, title: i.title, detail: i.detail, party: i.party ?? null, due_at: i.due_at ?? null, severity: i.severity, action: i.action, href: i.href }] : [];
   });
   const letters = drafts.map((d): Job => ({
-    key: `draft-${d.id}`, kind: "draft", id: d.id, title: d.title, detail: d.reason || d.subject, party: d.to_emails[0] ?? null,
+    key: `draft-${d.id}`, kind: "draft", id: d.id, title: d.title, detail: d.reason || d.subject, party: d.to_emails[0] ? showAddress(d.to_emails[0]) : null,
     due_at: null, severity: "soon", action: "Read and send", href: `/approvals?id=${d.id}`,
   }));
   const sections: Section[] = [

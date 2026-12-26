@@ -22,6 +22,7 @@ from app.api import (
     rates,
     shipments,
     system,
+    whatsapp,
 )
 from app.api import settings as settings_api
 from app.core.config import settings
@@ -86,6 +87,7 @@ for module, permission in (
     )
 app.include_router(billing.hook, prefix="/api/v1", tags=["billing"])
 app.include_router(billing.website, prefix="/api/v1", tags=["website"])
+app.include_router(whatsapp.hook, prefix="/api/v1", tags=["whatsapp"])
 app.include_router(system.router, prefix="/api/v1", tags=["system"])
 app.include_router(public.router, prefix="/api/v1", tags=["public"], dependencies=[Depends(public_access)])
 

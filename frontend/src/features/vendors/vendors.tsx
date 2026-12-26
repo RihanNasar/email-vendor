@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileUp, Plus, Star, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
+import { showAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtPct, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
@@ -123,7 +124,7 @@ function VendorTable({ rows, sort, onSort, canEdit }: { rows: Row[]; sort: Sort;
                   <PreferredStar vendor={v} canEdit={canEdit} />
                   <span className="min-w-0 max-w-[220px] leading-tight">
                     <Link to={`/vendors/${v.id}`} className="block truncate text-base font-medium hover:underline">{v.company}</Link>
-                    <span className="block truncate text-muted">{v.contact_name || v.email}</span>
+                    <span className="block truncate text-muted">{v.contact_name || showAddress(v.email)}</span>
                   </span>
                 </div>
               </td>

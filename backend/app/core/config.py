@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     openai_base_url: Optional[str] = None
     ai_model: str = "gpt-4o-mini"
     ai_timeout_seconds: float = 45
+    # Writes out voice messages from WhatsApp. Empty: they stay a file to listen to.
+    ai_transcribe_model: str = "gpt-4o-mini-transcribe"
 
     # Mailbox defaults. Values saved in the UI win over these.
     smtp_server: str = "smtp.gmail.com"

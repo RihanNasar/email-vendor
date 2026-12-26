@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FilePlus2, Link2, Mail, Phone } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useCan, useCompany } from "@/api/hooks";
+import { numberIn, showAddress } from "@/lib/address";
 import { fmtDate, fmtHours, fmtMoney, fmtPct, plural } from "@/lib/format";
 import { DOC_TYPE, PARTNER_KIND, SHIPMENT_STATUS } from "@/lib/labels";
 import { Button, CopyButton, ContainerNo, History, MilestoneRail, Ref, Route, Skeleton, Tag } from "@/ui";
@@ -46,7 +47,7 @@ export function ContextPanel({ thread, onEvidence, onStartQuote, startingQuote, 
         </Section>
       )}
       {thread.customer ? <CustomerSection id={thread.customer.id} /> : thread.partner ? <VendorSection id={thread.partner.id} /> : (
-        <Section title={thread.contact_name || "Unknown sender"}><p className="break-all text-sm text-muted">{thread.contact_email}</p><p className="mt-1 text-sm text-muted">Not a customer or vendor on file yet.</p></Section>
+        <Section title={thread.contact_name || "Unknown sender"}><p className="break-all text-sm text-muted">{thread.contact_email && showAddress(thread.contact_email)}</p><p className="mt-1 text-sm text-muted">Not a customer or vendor on file yet.</p></Section>
       )}
       <Section title="History"><History events={[...thread.events].reverse()} /></Section>
     </>
@@ -80,7 +81,7 @@ function ShipmentSection({ id }: { id: number }) {
 
 const Contact = ({ email, phone }: { email?: string | null; phone?: string | null }) => (
   <div className="mb-3 space-y-1 text-sm">
-    {email && <p className="flex items-center gap-2"><Mail className="size-3.5 shrink-0 text-muted" aria-hidden /><span className="min-w-0 truncate">{email}</span></p>}
+    {email && !numberIn(email) && <p className="flex items-center gap-2"><Mail className="size-3.5 shrink-0 text-muted" aria-hidden /><span className="min-w-0 truncate">{email}</span></p>}
     {/* The number on file, not one from the mail: the one to call when something looks wrong. */}
     {phone && <p className="flex items-center gap-2"><Phone className="size-3.5 shrink-0 text-muted" aria-hidden /><a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="num link">{phone}</a></p>}
   </div>

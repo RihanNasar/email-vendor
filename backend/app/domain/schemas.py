@@ -99,7 +99,7 @@ ProblemKind = Literal[
     "documents",
     "other",
 ]
-ConnectionKind = Literal["webhook", "slack", "whatsapp", "carrier", "cargowise", "sap"]
+ConnectionKind = Literal["webhook", "slack", "whatsapp", "whatsapp_inbox", "carrier", "cargowise", "sap"]
 Topic = Literal[
     "shipment.problem",
     "shipment.solved",
@@ -894,6 +894,7 @@ class PartnerOut(PartnerRow):
     payment_terms_days: Optional[int]
     license_number: Optional[str]
     erp_code: Optional[str]
+    write_to: Literal["email", "whatsapp"]
     notes: Optional[str]
     portal_url: str
     created_at: Utc
@@ -901,7 +902,7 @@ class PartnerOut(PartnerRow):
 
 class PartnerIn(In):
     company: str = Field(min_length=1, max_length=255)
-    email: Email
+    email: Optional[Email] = None  # may only be missing for a vendor who is written to on WhatsApp
     contact_name: Optional[str] = None
     phone: Optional[str] = None
     address: Optional[str] = None
@@ -915,6 +916,7 @@ class PartnerIn(In):
     active: bool = True
     license_number: Optional[str] = None
     erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
+    write_to: Literal["email", "whatsapp"] = "email"
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -936,6 +938,7 @@ class PartnerPatch(In):
     active: Optional[bool] = None
     license_number: Optional[str] = None
     erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
+    write_to: Optional[Literal["email", "whatsapp"]] = None
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -1126,6 +1129,7 @@ class ThreadRow(Out):
     preview: Optional[str]
     contact_name: Optional[str]
     contact_email: Optional[str]
+    channel: Literal["email", "whatsapp"]
     message_count: int
     has_files: bool
     warnings: list[ThreadWarning]
@@ -1183,6 +1187,7 @@ class OutboxOut(Out):
 class ThreadOut(ThreadRow):
     ai_reason: Optional[str]
     ai_confidence: Optional[float]
+    whatsapp_until: Optional[Utc]  # until then WhatsApp takes free text from us, after that only a template
     messages: list[MessageOut]
     outbox: list[OutboxOut]  # drafts and mail on its way, for this thread
     events: list[EventOut]
@@ -1440,6 +1445,7 @@ class ConnectionPatch(In):
     # WhatsApp Business (Cloud API)
     phone_number_id: Optional[str] = Field(None, pattern=r"^\d{5,20}$")
     token: Optional[Secret] = None
+    app_secret: Optional[Secret] = None  # as an inbox: proves that a message comes from them
     to_numbers: Optional[list[Annotated[str, Field(pattern=r"^\+?\d{7,15}$")]]] = Field(None, max_length=10)
     template: Optional[str] = Field(None, pattern=r"^[a-z0-9_]{1,512}$")
     language: Optional[str] = Field(None, pattern=r"^[a-z]{2,3}(_[A-Z]{2})?$")
@@ -1491,6 +1497,11 @@ class ConnectionOut(BaseModel):
     to_numbers: Optional[list[str]] = None
     template: Optional[str] = None
     language: Optional[str] = None
+    # WhatsApp as an inbox: what to fill in at Meta, and what we learned from them
+    hook_path: Optional[str] = None
+    verify_token: Optional[str] = None
+    own_number: Optional[str] = None
+    heard_at: Optional[str] = None
     provider: Optional[Literal["maersk", "hapag", "cma", "dcsa"]] = None
     carrier: Optional[str] = None
     scac: Optional[str] = None

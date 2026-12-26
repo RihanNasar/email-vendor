@@ -16,7 +16,7 @@ from app.automation import config as agent_config
 from app.automation.registry import AGENTS, ALWAYS_ASK_KINDS
 from app.core import tenancy
 from app.core.db import utcnow
-from app.domain import plans, settings_store
+from app.domain import channels, plans, settings_store
 from app.domain.events import Actor, record
 from app.domain.models import (
     Customer,
@@ -36,6 +36,12 @@ from app.domain.models import (
 def is_known_recipient(db: Session, address: str) -> bool:
     """Have they written to us, or have we mailed them, or did someone add them by hand?"""
     address = address.lower()
+    if number := channels.number_in(address):
+        for model in (Partner, Customer):
+            if any(
+                channels.digits(p) == number for p in db.scalars(select(model.phone).where(model.phone.is_not(None)))
+            ):
+                return True
     for model, column in ((Message, Message.from_email), (Partner, Partner.email), (Customer, Customer.email)):
         if db.scalar(select(model.id).where(func.lower(column) == address).limit(1)):
             return True
@@ -94,6 +100,8 @@ def queue(
     to = [a.strip() for a in to if a and a.strip()]
     if not to:
         raise ValueError("An email needs at least one recipient")
+    cc, bcc = list(cc), list(bcc)
+    channels.check(to, cc, bcc)
     if dedupe_key and db.scalar(select(OutboxItem.id).where(OutboxItem.dedupe_key == dedupe_key)):
         return None
 

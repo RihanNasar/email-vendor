@@ -1,4 +1,5 @@
 /** Reading mail text: quoted history, links, and finding the words a value was read from. */
+import { readAddress } from "@/lib/address";
 
 const REPLY_HEADERS = [
   /^\s*On\b.{4,200}\bwrote:\s*$/i,
@@ -66,7 +67,7 @@ export const isEmail = (value: string) => EMAIL.test(value) && value.length <= 2
 export function parseAddresses(text: string): string[] {
   return text
     .split(/[,;\n\t]+/)
-    .map((part) => (/<([^<>]+)>/.exec(part)?.[1] ?? part).trim())
+    .map((part) => readAddress(/<([^<>]+)>/.exec(part)?.[1] ?? part))
     .flatMap((part) => (isEmail(part) ? [part] : part.split(/\s+/)))
     .filter(Boolean);
 }

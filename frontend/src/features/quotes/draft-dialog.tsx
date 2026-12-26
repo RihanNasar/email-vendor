@@ -2,18 +2,19 @@ import { useState } from "react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useSendToast } from "@/api/hooks";
 import { Button, Dialog, Field, Input, Textarea } from "@/ui";
+import { typeAddress } from "@/lib/address";
+import { parseAddresses } from "@/features/inbox/text";
 
-const splitEmails = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
 
 /** A drafted mail to read, change and send. Closing keeps it waiting on Today. */
 export function DraftDialog({ draft, onClose, title = "Ask the customer" }: { draft: S["OutboxOut"]; onClose: () => void; title?: string }) {
-  const [to, setTo] = useState(draft.to_emails.join(", "));
+  const [to, setTo] = useState(draft.to_emails.map(typeAddress).join(", "));
   const [subject, setSubject] = useState(draft.subject);
   const [body, setBody] = useState(draft.body);
   const sendToast = useSendToast();
   const path = { item_id: draft.id };
-  const changed = to !== draft.to_emails.join(", ") || subject !== draft.subject || body !== draft.body;
-  const saveDraft = () => (changed ? call(client.PATCH("/api/v1/outbox/{item_id}", { params: { path }, body: { to: splitEmails(to), subject, body } })) : Promise.resolve(draft));
+  const changed = to !== draft.to_emails.map(typeAddress).join(", ") || subject !== draft.subject || body !== draft.body;
+  const saveDraft = () => (changed ? call(client.PATCH("/api/v1/outbox/{item_id}", { params: { path }, body: { to: parseAddresses(to), subject, body } })) : Promise.resolve(draft));
 
   const refresh = [keys.outbox, keys.quotes, keys.threads];
   const send = useAction<void, S["OutboxOut"]>({
@@ -30,7 +31,7 @@ export function DraftDialog({ draft, onClose, title = "Ask the customer" }: { dr
         <>
           <Button variant="ghost" className="mr-auto" loading={discard.isPending} disabled={busy} onClick={() => discard.mutate()}>Discard</Button>
           <Button loading={keep.isPending} disabled={busy} onClick={() => keep.mutate()}>Keep as draft</Button>
-          <Button variant="primary" loading={send.isPending} disabled={busy || !body.trim() || !splitEmails(to).length} onClick={() => send.mutate()}>Send email</Button>
+          <Button variant="primary" loading={send.isPending} disabled={busy || !body.trim() || !parseAddresses(to).length} onClick={() => send.mutate()}>Send</Button>
         </>
       }>
       <div className="space-y-3">
