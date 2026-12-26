@@ -52,6 +52,8 @@ def machine(
         wrong_key_limiter.check(client_ip(request))
         raise HTTPException(401, "This key is not valid. Make one in Settings, Connections.")
     key_limiter.check(str(key.id))
+    if not plans.has(db.get(Workspace, key.workspace_id), "integrations"):
+        raise HTTPException(402, "The API is not part of this plan")
     if request.method not in ("GET", "HEAD"):
         if not key.can_write:
             raise HTTPException(403, "This key can only read")

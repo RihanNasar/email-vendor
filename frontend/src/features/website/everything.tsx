@@ -30,7 +30,7 @@ export function Everything() {
       <div key={title} aria-live="polite" className="unbox rounded-lg bg-panel p-6 shadow-relief md:p-9">
         <h3 className="text-2xl">{title}</h3><p className="mt-1 text-muted lg:hidden">{ABOUT[at]}</p>
         <ul className="mt-5 divide-y divide-line">{items.map((x) => <li key={x} className="flex gap-3 py-3 text-md"><Check className="mt-1 size-4 shrink-0" aria-hidden />{x}</li>)}</ul>
-        {title === "Rates and bills" && <p className="mt-4 text-sm text-muted">Rate sheets come with the Team plan.</p>}
+        {title === "Rates and bills" && <p className="mt-4 text-sm text-muted">Rate sheets come with Autopilot and Fleet.</p>}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import type { S } from "@/api/client";
 import { Logo } from "@/app/shell";
 import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
-import { fmtMoney, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { setSite } from "@/lib/theme";
 import { buttonClass } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
@@ -46,9 +46,8 @@ export function Landing() {
     : size === "lg" ? <a href="#help" className={buttonClass("primary", size, className)}>See how it helps</a> : null;
   const places: Place[] = [
     { id: "day", label: "Your day", short: "Turn the clock" }, { id: "features", label: "Features", short: "Seven areas" }, { id: "play", label: "Play", short: "Find the mistake" }, { id: "crew", label: "Who decides", short: "Pull the lever" },
-    { id: "connects", label: "Connections", short: "What you use" }, ...(p.plans.length ? [{ id: "pricing", label: "Pricing", short: "Per company" }] : []), { id: "ask", label: "Questions", short: "Pull a tag" },
+    { id: "connects", label: "Connections", short: "What you use" }, ...(p.plans.length ? [{ id: "pricing", label: "Pricing", short: "Three plans" }] : []), { id: "ask", label: "Questions", short: "Pull a tag" },
   ];
-  const each = p.plans.flatMap((x) => (x.people ? [Math.round(x.month / x.people)] : [])).sort((a, b) => a - b).map((n) => fmtMoney(n, p.currency, { cents: false })).join(" to ");
   const wrap = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
   const months = Math.min(...p.plans.map(freeMonths));
   return (
@@ -118,13 +117,13 @@ export function Landing() {
 
         {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-            <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">One price for the company</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Not per person: a full team pays {each} each. Colleagues who only look are free.</p></div>
+            <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">Three plans, one price each</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Choose the one that fits your desk today. Change it whenever you like.</p></div>
             <div className="flex items-center gap-3"><IntervalPick value={interval} onChange={setInterval} />{months > 0 && <span className="text-sm text-muted">{plural(months, "month")} free by the year</span>}</div>
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            {p.plans.map((x) => <PlanCard key={x.key} plan={x} interval={interval} currency={p.currency} lifted={x.key === "team"}>{start({ plan: x.key, className: "w-full" })}</PlanCard>)}
+          <div className="mt-10 grid gap-5 lg:grid-cols-3">
+            {p.plans.map((x) => <PlanCard key={x.key} plan={x} interval={interval} currency={p.currency} lifted>{start({ plan: x.key, className: "w-full" })}</PlanCard>)}
           </div>
-          <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.at(-1)?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{(call || mail) && <> More people, or your own server? <a href="#talk" className="link text-ink">Talk to us</a>.</>}</p>
+          <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.find((x) => x.key === "team")?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{(call || mail) && <> Something else, or your own server? <a href="#talk" className="link text-ink">Talk to us</a>.</>}</p>
         </section>}
 
         <section id="ask" aria-labelledby="ask-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-28`}>
@@ -135,7 +134,7 @@ export function Landing() {
 
         {(call || mail) && <section id="talk" aria-labelledby="talk-title" className={`${wrap} scroll-mt-24 pb-14 md:pb-20`}>
           <div className="grid items-end gap-x-12 gap-y-8 rounded-lg bg-ink p-7 text-ground md:grid-cols-[minmax(0,1fr)_auto] md:p-12">
-            <div><h2 id="talk-title" className="text-[30px] leading-[1.1] md:text-[46px]">Talk to a person</h2><p className="mt-3 max-w-[48ch] text-lg text-ground/70">Ask about prices, a bigger team or your own setup. Or bring last month's carrier bills, and we look at them together.</p></div>
+            <div><h2 id="talk-title" className="text-[30px] leading-[1.1] md:text-[46px]">Talk to a person</h2><p className="mt-3 max-w-[48ch] text-lg text-ground/70">Ask about prices or your own setup. Or bring last month's carrier bills, and we look at them together.</p></div>
             <div className="flex flex-col gap-3">
               {call && <a href={call} className="num flex min-h-14 items-center gap-3 whitespace-nowrap rounded-full bg-panel px-5 font-head text-lg sm:px-7 text-ink transition-colors hover:bg-sunken md:text-2xl"><Phone className="size-5" aria-hidden />{p.contact_phone}</a>}
               {mail && <a href={mail} className="link self-center">{p.contact_email}</a>}

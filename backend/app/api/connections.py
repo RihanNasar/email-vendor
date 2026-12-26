@@ -11,7 +11,7 @@ from app.domain import schemas as s
 from app.domain import topics
 from app.domain.events import Actor
 from app.domain.models import ApiKey, Connection, User
-from app.services import connections
+from app.services import billing, connections
 
 router = APIRouter()
 test_limiter = RateLimiter(limit=20, seconds=300)
@@ -30,6 +30,8 @@ def list_connections(db: Session = Depends(get_db), user: User = Depends(allowed
 @router.post("/connections", response_model=s.ConnectionMade)
 def add_connection(body: s.ConnectionIn, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))):
     """For another system the answer holds the signing secret, this once."""
+    if body.kind not in topics.CHAT:
+        billing.need(db, "integrations")
     row = connections.save(db, None, body.model_dump(exclude_unset=True), Actor.user(user))
     db.commit()
     secret = connections.unlock(db, row).get("signing_secret")
@@ -41,6 +43,8 @@ def change_connection(
     connection_id: int, body: s.ConnectionPatch, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))
 ):
     row = connections.get(db, connection_id)
+    if body.active and row.kind not in topics.CHAT:
+        billing.need(db, "integrations")
     connections.save(db, row, body.model_dump(exclude_unset=True), Actor.user(user))
     db.commit()
     return connections.to_out(db, row)
@@ -83,6 +87,7 @@ def list_keys(db: Session = Depends(get_db), user: User = Depends(allowed("manag
 
 @router.post("/api-keys", response_model=s.ApiKeyMade)
 def make_key(body: s.ApiKeyIn, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))):
+    billing.need(db, "integrations")
     row, key = connections.create_key(db, body.name, body.can_write, Actor.user(user))
     db.commit()
     return s.ApiKeyMade(**s.ApiKeyOut.model_validate(row).model_dump(), key=key)

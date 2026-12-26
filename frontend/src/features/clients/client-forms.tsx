@@ -44,7 +44,7 @@ export function AddClient({ onClose }: { onClose: () => void }) {
 
 export function EditClient({ item, onClose }: { item: S["WorkspaceOut"]; onClose: () => void }) {
   const [form, setForm] = useState({ name: item.name, ai: item.ai_budget_usd == null ? "" : String(item.ai_budget_usd), note: item.note ?? "", plan: item.plan });
-  const byCard = item.plan === "starter" || item.plan === "team";
+  const byCard = item.plan === "starter" || item.plan === "team" || item.plan === "fleet";
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const save = useAction({
     run: () => call(client.PATCH("/api/v1/platform/workspaces/{workspace_id}", { params: { path: { workspace_id: item.id } }, body: { name: form.name.trim(), ai_budget_usd: budget(form.ai), note: form.note.trim() || null, ...(!byCard && form.plan !== item.plan ? { plan: form.plan as "managed" | "trial" } : {}) } })),

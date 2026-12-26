@@ -5,7 +5,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app.domain.models import Connection, Delivery, Event, Invoice
+from app.core import tenancy
+from app.domain import plans
+from app.domain.models import Connection, Delivery, Event, Invoice, Workspace
+
+# Alerts for people. Every other kind of connection is an integration, and not in every plan.
+CHAT = ("slack", "whatsapp")
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -77,6 +82,8 @@ def announce(db: "Session", event: Event) -> None:
     listening = select(Connection.id, Connection.topics).where(
         Connection.active.is_(True), Connection.kind != "carrier"
     )
+    if not plans.has(db.get(Workspace, tenancy.required(db)), "integrations"):
+        listening = listening.where(Connection.kind.in_(CHAT))
     rows = [
         Delivery(connection_id=connection_id, event_id=event.id, topic=topic)
         for connection_id, wanted in db.execute(listening).all()

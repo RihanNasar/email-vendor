@@ -1689,7 +1689,7 @@ class WorkspaceChoice(BaseModel):
 
 
 class PlanStanding(BaseModel):
-    key: Literal["managed", "trial", "starter", "team"]
+    key: Literal["managed", "trial", "starter", "team", "fleet"]
     name: str
     ended: bool  # view only until they choose a plan
     trial_days_left: Optional[int]
@@ -1740,7 +1740,7 @@ class WorkspacePatch(In):
 class WorkspaceOut(BaseModel):
     id: int
     name: str
-    plan: Literal["managed", "trial", "starter", "team"]
+    plan: Literal["managed", "trial", "starter", "team", "fleet"]
     trial_ends_at: Optional[Utc]
     subscription_status: Optional[str]
     active: bool
@@ -1764,7 +1764,7 @@ class WorkspaceCreated(WorkspaceOut):
 
 # --- Plans, sign-up and payment --------------------------------------------------------------
 
-PlanKey = Literal["starter", "team"]
+PlanKey = Literal["starter", "team", "fleet"]
 Interval = Literal["month", "year"]
 
 
@@ -1774,7 +1774,6 @@ class PlanOut(BaseModel):
     about: str
     month: int  # whole units of the currency
     year: int
-    people: Optional[int]
     points: list[str]
 
 

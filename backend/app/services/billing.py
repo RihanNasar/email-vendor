@@ -303,7 +303,6 @@ def offer() -> list[s.PlanOut]:
             about=p.about,
             month=p.month,
             year=p.year,
-            people=p.people,
             points=list(p.points),
         )
         for p in (plans.PLANS[k] for k in plans.FOR_SALE)

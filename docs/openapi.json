@@ -8645,7 +8645,8 @@
        "managed",
        "trial",
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Key"
      },
@@ -15520,7 +15521,8 @@
       "type": "string",
       "enum": [
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Plan"
      },
@@ -15547,7 +15549,8 @@
       "type": "string",
       "enum": [
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Key"
      },
@@ -15567,17 +15570,6 @@
       "type": "integer",
       "title": "Year"
      },
-     "people": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "People"
-     },
      "points": {
       "items": {
        "type": "string"
@@ -15593,7 +15585,6 @@
      "about",
      "month",
      "year",
-     "people",
      "points"
     ],
     "title": "PlanOut"
@@ -15606,7 +15597,8 @@
        "managed",
        "trial",
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Key"
      },
@@ -22311,7 +22303,8 @@
       "type": "string",
       "enum": [
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Plan"
      },
@@ -22357,7 +22350,8 @@
       "type": "string",
       "enum": [
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Plan",
       "default": "team"
@@ -24983,7 +24977,8 @@
        "managed",
        "trial",
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Plan"
      },
@@ -25209,7 +25204,8 @@
        "managed",
        "trial",
        "starter",
-       "team"
+       "team",
+       "fleet"
       ],
       "title": "Plan"
      },

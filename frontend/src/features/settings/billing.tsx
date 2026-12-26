@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { IntervalPick, PlanCard, type Interval } from "@/features/website/plans";
-import { fmtDate, plural } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { Button, Confirm, ErrorState, Skeleton } from "@/ui";
 import { Locked, OWNER_ONLY, Section } from "./parts";
 
@@ -48,14 +48,13 @@ function Loaded({ billing: b }: { billing: Billing }) {
   const { mutate } = check;
   useEffect(() => { if (!back || asked.current) return; asked.current = true; setParams({}, { replace: true }); mutate(); }, [back, mutate, setParams]);
 
-  const paying = (b.key === "starter" || b.key === "team") && !b.ended;
+  const paying = (b.key === "starter" || b.key === "team" || b.key === "fleet") && !b.ended;
   return (
     <Section title="Plan">
       {!canEdit && <Locked>{OWNER_ONLY}</Locked>}
       <div className="relief px-6 py-6 md:px-8">
         <h3 className="text-xl">{b.name}</h3>
         <p className="mt-1.5 max-w-prose text-muted">{standing(b)}</p>
-        <p className="mt-3">{plural(b.people, "person", "people")}{b.people_limit != null && ` of ${b.people_limit}`} <span className="text-muted">who can change things</span></p>
         {canEdit && (b.has_invoices || paying) && (
           <div className="mt-5 flex flex-wrap gap-2">
             {b.has_invoices && b.card_payment && <Button loading={portal.isPending} onClick={() => portal.mutate()}>Card and invoices</Button>}
@@ -66,7 +65,7 @@ function Loaded({ billing: b }: { billing: Billing }) {
       {b.key !== "managed" && (
         <>
           <div className="mb-5 mt-10 flex flex-wrap items-center justify-between gap-3"><h3 className="text-xl">{paying ? "Change your plan" : "Choose a plan"}</h3><IntervalPick value={interval} onChange={setInterval} /></div>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 xl:grid-cols-3">
             {b.plans.map((p) => {
               const here = paying && p.key === b.key && interval === b.interval;
               return (
