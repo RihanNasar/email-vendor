@@ -1,1 +1,1 @@
-declare const __PREVIEW__: boolean;
+declare const __WEBSITE__: boolean;

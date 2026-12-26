@@ -5,8 +5,8 @@ import path from "path";
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  // Vercel sets this for the build of a branch. See website/landing.tsx.
-  define: { __PREVIEW__: JSON.stringify(process.env.VERCEL_ENV === "preview") },
+  // Vercel hosts our own website, so there the page always shows. See website/landing.tsx.
+  define: { __WEBSITE__: JSON.stringify(Boolean(process.env.VERCEL_ENV)) },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

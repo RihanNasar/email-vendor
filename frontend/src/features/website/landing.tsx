@@ -26,15 +26,17 @@ export function Landing() {
   useEffect(() => { document.title = `${NAME}, for freight forwarders`; return () => { document.title = NAME; }; }, []);
   // On a private install there is nothing to sell: go to the door.
   const open = plans.data && (plans.data.signup_open || plans.data.contact_email);
-  if (!__PREVIEW__ && !open && (plans.isError || plans.data)) return <Navigate to="/sign-in" replace />;
-  if (!__PREVIEW__ && !plans.data) return <div className="min-h-dvh" />;
-  // The preview of a branch often has no backend that knows the plans. It shows the page all the same, without prices.
+  if (!__WEBSITE__ && !open && (plans.isError || plans.data)) return <Navigate to="/sign-in" replace />;
+  if (!__WEBSITE__ && !plans.data) return <div className="min-h-dvh" />;
+  // Our own website shows without a backend too: no prices then, and no door that leads nowhere.
+  const door = Boolean(plans.data);
   const p = open ? plans.data! : NOTHING_FOR_SALE;
   const mail = p.contact_email ? `mailto:${p.contact_email}` : undefined;
   const start = ({ size = "lg", className, plan = "team" }: { size?: "md" | "lg"; className?: string; plan?: string } = {}) => p.signup_open
     ? <Link to={`/sign-up?plan=${plan}&pay=${interval}`} className={buttonClass("primary", size, className)}>Try it free{size === "lg" && <ArrowRight className="size-4" aria-hidden />}</Link>
     : mail ? <a href={mail} className={buttonClass("primary", size, className)}>Write to us</a>
-    : <Link to="/sign-in" className={buttonClass("primary", size, className)}>Sign in</Link>;
+    : door ? <Link to="/sign-in" className={buttonClass("primary", size, className)}>Sign in</Link>
+    : size === "lg" ? <a href="#help" className={buttonClass("primary", size, className)}>See how it helps</a> : null;
   const wrap = "mx-auto w-full max-w-[1180px] px-5 md:px-10";
   const months = Math.min(...p.plans.map(freeMonths));
   return (
@@ -126,7 +128,7 @@ export function Landing() {
           <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" focus={[0.62, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[320px] md:-mt-[13vw] md:aspect-[2400/1000] md:h-auto" />
         </section>
       </main>
-      <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><Logo className="mr-auto text-ink" /><Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>
+      <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><Logo className="mr-auto text-ink" />{door && <Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>}{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>
     </div>
   );
 }
