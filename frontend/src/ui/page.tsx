@@ -27,7 +27,7 @@ export function Tag({ tone = "neutral", children, className, icon }: { tone?: To
 /** The head of a page: its name, one quiet line, what you can do. Room above it is part of the design. */
 export function PageHeader({ title, meta, actions, children }: { title: ReactNode; meta?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
-    <header className="mx-auto w-full max-w-[1120px] px-5 pb-4 pt-8 md:px-10 md:pb-6 md:pt-16">
+    <header className="mx-auto w-full max-w-[1280px] px-5 pb-4 pt-6 md:px-10 md:pb-6 md:pt-9">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-40">
           <h1 className="break-words text-[32px] leading-[38px] md:text-3xl">{title}</h1>
@@ -35,13 +35,13 @@ export function PageHeader({ title, meta, actions, children }: { title: ReactNod
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {children && <div className="mt-6 md:mt-10">{children}</div>}
+      {children && <div className="mt-6 md:mt-7">{children}</div>}
     </header>
   );
 }
 
 export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-[1120px] px-5 pb-20 pt-2 md:px-10 md:pb-28", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[1280px] px-5 pb-20 pt-2 md:px-10 md:pb-24", className)}>{children}</div>;
 }
 
 const InFold = createContext(false);
@@ -89,8 +89,30 @@ export const Aside = ({ children, className, label }: { children: ReactNode; cla
   <aside aria-label={label} className={cn("min-w-0 divide-y divide-line self-start [&>*]:py-5 [&_h2]:mb-2 [&_h2]:text-lg", className)}>{children}</aside>
 );
 
-/** Nothing to show. Say why, and offer the next step when there is one. */
-export function Empty({ title, children, action, icon, className }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode; className?: string }) {
+/** Nothing to show. Say why, and offer the next step when there is one. `example` is what it will look like: name, detail, state, figure. */
+export function Empty({ title, children, action, icon, className, example }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode; className?: string; example?: [string, string, string, string][] }) {
+  if (example)
+    return (
+      <div className={cn("grid items-center gap-x-14 gap-y-10 py-8 md:py-12 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)]", className)}>
+        <div>
+          {icon && <div className="mb-4 grid size-12 place-items-center rounded-full bg-sunken [&_svg]:size-5">{icon}</div>}
+          <p className="font-head text-2xl">{title}</p>
+          {children && <div className="mt-2 max-w-[44ch] text-md text-muted">{children}</div>}
+          {action && <div className="mt-6 flex flex-wrap gap-2">{action}</div>}
+        </div>
+        <figure className="min-w-0">
+          <figcaption className="pb-2 text-sm text-muted">An example of what you will see</figcaption>
+          <ul className="select-none divide-y divide-line rounded-md border border-dashed border-line px-5 opacity-75">
+            {example.map(([name, detail, state, figure]) => (
+              <li key={name + figure} className="flex items-center gap-4 py-3.5">
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium">{name}</span><span className="block truncate text-sm text-muted">{detail}</span></span>
+                <span className="hidden min-w-0 flex-1 truncate text-sm text-muted sm:block">{state}</span><span className="num shrink-0">{figure}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      </div>
+    );
   return (
     <div className={cn("mx-auto flex max-w-md flex-col items-center px-6 py-20 text-center", className)}>
       {icon && <div className="mb-3 text-edge [&_svg]:size-8 [&_svg]:stroke-[1.5]">{icon}</div>}

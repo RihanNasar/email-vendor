@@ -88,10 +88,10 @@ export function Shipments() {
           : !rows.length ? (
             filtered
               ? <Empty icon={<Ship />} title="No shipment matches" action={<Button onClick={clear}>Clear the filter</Button>}>{q ? `Nothing found for "${q}" in this view.` : "Try another view."}</Empty>
-              : <Empty icon={<Ship />} title={NONE[view].title}
+              : <div className="card"><Empty icon={<Ship />} title={NONE[view].title} example={[["Shanghai to Jeddah", "Najd Home, 2 containers", "Left on 28 December", "22 Jan"], ["Jebel Ali to Riyadh", "Verde Foods, by truck", "Out for delivery", "Today"], ["Hamburg to Jeddah", "Bluepeak Medical", "Free time ends in 3 days", "Arrived"]]}
                   action={canEdit && (view === "active" || view === "all") && <><Button onClick={() => set({ new: "1" })}>New shipment</Button><Link to="/quotes" className={buttonClass("ghost")}>Open quotes</Link></>}>
                   {NONE[view].text}
-                </Empty>
+                </Empty></div>
           ) : (
             <>
               {layout === "map" && <p className="mb-6 text-sm text-muted">Positions are worked out from the dates, not tracked live.</p>}

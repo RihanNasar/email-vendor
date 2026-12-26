@@ -36,7 +36,7 @@ export function useSetup(me: S["MeOut"]): { steps: Step[]; ready: boolean } {
 export function SetupSteps({ steps }: { steps: Step[] }) {
   const next = steps.find((s) => !s.done && !s.blocked);
   return (
-    <ol className="divide-y divide-line sheet">
+    <ol className="divide-y divide-line">
       {steps.map((step) => (
         <li key={step.key} className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4 sm:flex-nowrap sm:items-center ">
           <span aria-hidden className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-sm border-2 sm:mt-0", step.done ? "border-clear bg-clear-soft text-clear" : step === next ? "border-action" : "border-edge/50")}>

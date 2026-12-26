@@ -5,7 +5,7 @@ const KEY = "fp-theme";
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 
-const read = (): Theme => (localStorage.getItem(KEY) as Theme | null) ?? "system";
+const read = (): Theme => (localStorage.getItem(KEY) as Theme | null) ?? "light"; // white, unless somebody chooses otherwise
 let site = false;
 const apply = () => {
   document.documentElement.classList.toggle("dark", !site && (read() === "dark" || (read() === "system" && media.matches)));
@@ -16,8 +16,7 @@ export function setSite(on: boolean) { site = on; apply(); }
 media.addEventListener("change", apply);
 
 export function setTheme(theme: Theme) {
-  if (theme === "system") localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, theme);
+  localStorage.setItem(KEY, theme);
   apply();
   listeners.forEach((l) => l());
 }

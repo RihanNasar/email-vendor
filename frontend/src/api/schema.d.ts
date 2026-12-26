@@ -4699,6 +4699,8 @@ export interface components {
             currency: string;
             /** Contact Email */
             contact_email: string | null;
+            /** Contact Phone */
+            contact_phone: string | null;
             /** Plans */
             plans: components["schemas"]["PlanOut"][];
         };

@@ -5,7 +5,7 @@ import { DeskBank, DeskBill, DeskDemurrage, DeskMail, DeskQuote, DeskTruck, Desk
 import { Sheets } from "./sheets";
 
 interface Problem { box: string; answer: string; text: string; view: ReactNode }
-const PROBLEMS: Problem[] = [
+export const PROBLEMS: Problem[] = [
   { box: "Quotes go out too late", answer: "The quote is ready when you sit down", text: "Your contract rates and every vendor's answer, side by side. Pick one and see the reply.", view: <DeskQuote /> },
   { box: "It's all buried in email", answer: "The mail fills in the form", text: "Touch a field to see which words it came from.", view: <DeskMail /> },
   { box: "The rate sheet is a bad scan", answer: "Send it as it is", text: "Whatever the carrier has sent you. Try the bad one.", view: <Sheets /> },
@@ -16,6 +16,9 @@ const PROBLEMS: Problem[] = [
   { box: "The carrier billed too much", answer: "Every line is held against your contract", text: "And the question to the carrier is already written.", view: <DeskBill /> },
 ];
 const HANG = 40, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Lets a link elsewhere on the page send for a box. */
+export const sendFor = (i: number) => { document.getElementById("help")?.scrollIntoView(); window.dispatchEvent(new CustomEvent("purser-box", { detail: i })); };
 
 export function Quay() {
   const yard = useRef<HTMLDivElement>(null), boxes = useRef<(HTMLButtonElement | null)[]>([]), run = useRef(0), begun = useRef(false);
@@ -41,6 +44,7 @@ export function Quay() {
     const seen = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) { seen.disconnect(); if (!begun.current) void fetch(0); } }, { threshold: 0.2 });
     seen.observe(el); return () => { seen.disconnect(); runs.current++; };
   }, [fetch]);
+  useEffect(() => { const on = (e: Event) => void fetch((e as CustomEvent<number>).detail); window.addEventListener("purser-box", on); return () => window.removeEventListener("purser-box", on); }, [fetch]);
   // A lifted box follows when the window changes its size.
   useEffect(() => { const back = () => { if (lifted) { const b = boxes.current[lifted.i], a = yard.current; if (b && a) { setTrolley((b.offsetLeft + b.offsetWidth / 2) / a.offsetWidth); setLifted({ i: lifted.i, up: b.offsetTop - HANG }); } } }; window.addEventListener("resize", back); return () => window.removeEventListener("resize", back); }, [lifted]);
 

@@ -10,7 +10,7 @@ has no WebGL, or the machine cannot keep up. A scene loads when it is near and r
 only while it is on the screen. On a slow machine it first does with less (`lighter` in `stage.ts`), and gives up last.
 With less motion asked for it starts paused, with a play button.
 
-The light is balanced so that open ground comes out as exactly the colour of the page. If `--ground` of `.site` changes in
+The light is balanced so that open ground comes out as exactly the colour of the page. If `--ground` changes in
 `index.css`, change `GROUND` in `kit.ts` too.
 
 The stills are the live scenes at second 0. To make them again, run the site in development, give the canvas the full

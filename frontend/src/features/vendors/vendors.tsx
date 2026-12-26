@@ -67,13 +67,13 @@ export function Vendors() {
         </div>
       </PageHeader>
       <PageBody>
-        <div className={cn("sheet overflow-hidden", list.isPlaceholderData && "opacity-60 transition-opacity")}>
+        <div className={cn("card", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (
               filtered
                 ? <Empty title="No vendors match" action={<Button onClick={() => set({ q: null, kind: null, show: null })}>Clear filters</Button>}>{show === "inactive" ? "Vendors you deactivate are kept here with their history." : "Try a shorter search or another kind."}</Empty>
-                : <Empty icon={<Truck />} title="No vendors yet" action={canEdit && <><Button variant="primary" onClick={() => set({ new: "1" })}>Add vendor</Button><Button onClick={() => set({ import: "1" })}>Import a spreadsheet</Button></>}>Add the carriers, forwarders, brokers and suppliers you ask for rates. Their scores build up as they answer.</Empty>
+                : <Empty icon={<Truck />} title="No vendors yet" example={[["Gulf Line", "Carrier, Shanghai to Jeddah", "Answers in 3 hours", "89"], ["Desert Haul", "Trucker, Jebel Ali to Riyadh", "Insurance ends in 18 days", "62"], ["Red Sea Clearance", "Customs broker, Jeddah", "Licence in date", "74"]]} action={canEdit && <><Button variant="primary" onClick={() => set({ new: "1" })}>Add vendor</Button><Button onClick={() => set({ import: "1" })}>Import a spreadsheet</Button></>}>Add the carriers, forwarders, brokers and suppliers you ask for rates. Their scores build up as they answer.</Empty>
             ) : (
               <>
                 <VendorTable rows={rows} sort={sort} onSort={onSort} canEdit={canEdit} />

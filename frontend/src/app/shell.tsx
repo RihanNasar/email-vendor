@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  BarChart3, Bot, Building2, CheckSquare, ChevronDown, FileText, Inbox, LogOut, Menu as MenuIcon, Monitor, Moon, Receipt, Search,
+  BarChart3, Bot, Building2, CheckSquare, ChevronDown, FileText, Inbox, LogOut, Menu as MenuIcon, Monitor, Moon, Plus, Receipt, Search,
   Settings, Ship, Sun, Sunrise, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { ShortcutSheet } from "./shortcut-sheet";
 
 interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
 
-/** Four places cover a normal day. */
+/** Four places cover a normal day. The rest stands behind them, or under More where there is no room. */
 const MAIN: Item[] = [
   { to: "/", label: "Today", icon: Sunrise, badge: "today", key: "1" },
   { to: "/inbox", label: "Inbox", icon: Inbox, badge: "inbox", key: "2" },
@@ -35,6 +35,13 @@ const APPROVALS: Item = { to: "/approvals", label: "Outgoing mail", icon: CheckS
 const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
 const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
+
+const ALSO = [...RECORDS, AGENTS];
+/** What people start by hand, from any page. */
+const START: [string, string, LucideIcon, "quotes" | "shipments" | "invoices" | "contacts"][] = [
+  ["Quote from a message", "/quotes?new=1", FileText, "quotes"], ["Shipment", "/shipments?new=1", Ship, "shipments"], ["Invoice", "/invoices?new=1", Receipt, "invoices"],
+  ["Vendor", "/vendors?new=1", Truck, "contacts"], ["Customer", "/customers?new=1", Building2, "contacts"],
+];
 
 /** Our mark is a signal flag on its mast, which is nearly a P. */
 export function Logo({ className }: { className?: string }) {
@@ -56,7 +63,7 @@ function useBadges() {
 }
 
 /** Only words. The one you are on is ink with a line under it. */
-const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-3 text-base transition-colors after:absolute after:inset-x-3 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
+const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-base transition-colors after:absolute after:inset-x-2.5 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
 
 function TopLink({ item, count }: { item: Item; count?: number }) {
   return (
@@ -131,7 +138,7 @@ function AccountMenu({ wide }: { wide?: boolean }) {
 function MoreMenu() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const all = [...RECORDS, AGENTS];
+  const all = ALSO;
   const here = all.find((r) => pathname.startsWith(r.to));
   return (
     <Menu align="start" trigger={<button type="button" className={topLink(Boolean(here))}>{here?.label ?? "More"}<ChevronDown className="size-3.5" aria-hidden /></button>}>
@@ -167,6 +174,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // Something opened on a phone needs the whole screen.
   const immersive = /^\/inbox\/\d+/.test(location.pathname) || (location.pathname === "/" && new URLSearchParams(location.search).has("do"));
+  const start = START.filter(([, , , needs]) => me?.permissions.includes(needs));
   const admin = me?.platform_admin && !me.support;
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -185,20 +193,28 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/settings/billing" className="rounded-sm font-medium underline underline-offset-[3px]">Choose a plan</NavLink>
         </div>
       )}
-      <header className="hidden h-[76px] shrink-0 items-center px-6 lg:flex xl:px-10">
-        <div className="flex-1"><NavLink to="/" className="inline-flex rounded-sm" aria-label={`${NAME}, go to today`}><Logo /></NavLink></div>
-        <nav aria-label="Main" className="flex items-center gap-1">
+      <header className="hidden h-[72px] shrink-0 items-center gap-5 border-b border-line bg-panel px-6 lg:flex xl:px-8">
+        <NavLink to="/" className="inline-flex shrink-0 rounded-sm" aria-label={`${NAME}, go to today`}><Logo /></NavLink>
+        <nav aria-label="Main" className="flex items-center xl:gap-0.5">
           {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
-          <MoreMenu />
+          <span aria-hidden className="mx-2 hidden h-5 w-px bg-line xl:block" />
+          <span className="hidden items-center xl:flex">{ALSO.map((i) => <TopLink key={i.to} item={i} />)}</span>
+          <span className="xl:hidden"><MoreMenu /></span>
         </nav>
-        <div className="flex flex-1 items-center justify-end gap-1">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           {me && !me.plan.ended && (me.plan.payment_failed || (me.plan.trial_days_left != null && me.plan.trial_days_left <= 7)) && (
             <NavLink to="/settings/billing" className={cn("mr-2 flex h-8 items-center rounded-full px-2 text-sm hover:text-ink", me.plan.payment_failed ? "text-over" : "text-muted")}>{me.plan.payment_failed ? "Payment failed" : me.plan.trial_days_left === 1 ? "Last day of your trial" : `${me.plan.trial_days_left} days left in your trial`}</NavLink>
           )}
           {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="mr-2 flex h-8 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" />Connect a mailbox</NavLink>
+            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="flex h-8 shrink-0 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" /><span className="min-[1600px]:hidden">No mailbox</span><span className="hidden min-[1600px]:inline">Connect a mailbox</span></NavLink>
           )}
-          <IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton>
+          <button type="button" onClick={() => setPalette(true)} className="hidden h-10 w-52 items-center gap-2.5 rounded-full border border-line bg-ground px-4 text-left text-muted transition-colors hover:border-edge hover:text-ink min-[1440px]:flex"><Search className="size-4" aria-hidden /><span className="flex-1">Search or ask</span><span className="text-xs">{mac ? "⌘ K" : "Ctrl K"}</span></button>
+          <span className="min-[1440px]:hidden"><IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton></span>
+          {start.length > 0 && (
+            <Menu trigger={<button type="button" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink pl-3.5 pr-4 text-ground transition-colors hover:bg-action-hover"><Plus className="size-4" aria-hidden />New</button>}>
+              {start.map(([label, to, Icon]) => <MenuItem key={to} icon={<Icon />} onSelect={() => navigate(to)}>{label}</MenuItem>)}
+            </Menu>
+          )}
           <AccountMenu />
         </div>
       </header>

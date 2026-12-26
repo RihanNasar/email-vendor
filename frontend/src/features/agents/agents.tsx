@@ -30,7 +30,7 @@ export function Agents() {
       <PageBody>
         <div className="min-w-0">
           <p className="mb-8 flex items-start gap-2.5 text-muted"><Hand className="mt-0.5 size-4 shrink-0 " aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
-          <div className="sheet">
+          <div className="card">
             {agents.isPending ? <SkeletonRows rows={8} /> : agents.isError ? <ErrorState error={agents.error} retry={() => void agents.refetch()} /> : (
               <ul className="divide-y divide-line">
                 {agents.data.map((a) => (

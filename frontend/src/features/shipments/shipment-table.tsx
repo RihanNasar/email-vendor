@@ -14,14 +14,14 @@ export function GroupTitle({ label, count, tone }: { label: string; count: numbe
 /** Where it goes, when it lands, what to do. One row for every size of screen. */
 export function ShipmentList({ rows, dim }: { rows: Row[]; dim?: boolean }) {
   return (
-    <div className={cn("space-y-10 transition-opacity", dim && "opacity-60")}>
+    <div className={cn("space-y-6 transition-opacity", dim && "opacity-60")}>
       {groupByDue(rows).map((group) => (
-        <section key={group.key} aria-label={group.label}>
-          <h2 className={cn("border-b border-line pb-3 text-base tracking-normal", group.tone ?? "text-muted")}>{group.label}</h2>
+        <section key={group.key} aria-label={group.label} className="card">
+          <h2 className={cn("border-b border-line pb-3 pt-3 text-base tracking-normal", group.tone ?? "text-muted")}>{group.label}</h2>
           <ul className="divide-y divide-line">
             {group.rows.map((s) => (
               <li key={s.id}>
-                <Link to={`/shipments/${s.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 rounded-sm py-5 transition-colors hover:bg-panel/70 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_130px]">
+                <Link to={`/shipments/${s.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 rounded-sm py-5 transition-colors hover:bg-ground md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_130px]">
                   <span className="min-w-0">
                     <Route from={s.origin} to={s.destination} className="text-md font-medium" />
                     <span className="block truncate text-sm text-muted">{who(s)}, {s.ref}</span>

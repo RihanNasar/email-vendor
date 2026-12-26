@@ -16375,6 +16375,17 @@
       ],
       "title": "Contact Email"
      },
+     "contact_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Phone"
+     },
      "plans": {
       "items": {
        "$ref": "#/components/schemas/PlanOut"
@@ -16389,6 +16400,7 @@
      "trial_days",
      "currency",
      "contact_email",
+     "contact_phone",
      "plans"
     ],
     "title": "PublicPlans"
