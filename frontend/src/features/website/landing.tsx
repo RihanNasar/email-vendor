@@ -53,12 +53,12 @@ export function Landing() {
 
       <main id="main">
         <section className="overflow-x-clip">
-          <div className={`${wrap} relative z-10 pt-12 md:pt-20`}>
+          <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-12 md:pt-20`}>
             <h1 className="text-[44px] leading-[1.02] md:text-[clamp(46px,5.9vw,84px)]">Your inbox does <br className="max-md:hidden" />the freight work. <span className="text-muted">You say yes.</span></h1>
             <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the check of the carrier's bill.</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, no card</p>}</div>
           </div>
-          <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" className="scene scene-top h-[400px] object-[46%_50%] md:-mt-[11vw] md:h-auto" />
+          <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
         </section>
 
         <section className={`${wrap} py-24 md:py-40`}>
@@ -71,7 +71,7 @@ export function Landing() {
         </section>
 
         <section className={`${wrap} grid items-center gap-x-10 gap-y-2 pb-24 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:pb-40`}>
-          <Scene name="stack" alt="A stack of white containers with a single red one pulled out" sizes="(min-width: 768px) 60vw, 100vw" className="scene scene-round -mx-5 md:-ml-[8vw] md:mr-0" />
+          <Scene name="stack" alt="A stack of white containers with a single red one coming out of it" sizes="(min-width: 768px) 60vw, 100vw" controls="bottom-0 right-0" className="scene-round -mx-5 aspect-[1440/1260] md:-ml-[8vw] md:mr-0" />
           <div>
             <h2 className="max-w-[12ch] text-[34px] leading-[1.1] md:text-[52px]">It finds the one that is wrong</h2>
             <p className="mt-5 max-w-[44ch] text-lg text-muted">Each line of a carrier's bill is held against the price you agreed. The one that is off comes forward, with the cell of the rate sheet it should have matched.</p>
@@ -113,12 +113,12 @@ export function Landing() {
         </section>
 
         <section className="overflow-x-clip">
-          <div className={`${wrap} relative z-10 pt-6 md:pt-16`}>
+          <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-6 md:pt-16`}>
             <h2 className="max-w-[16ch] text-[38px] leading-[1.06] md:text-[clamp(52px,5.6vw,80px)]">Start with last month's carrier bills</h2>
             <p className="mt-5 max-w-[46ch] text-lg text-muted">Add a rate sheet and a few invoices, and see whether they match what you agreed.</p>
             <div className="mt-8">{start()}</div>
           </div>
-          <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" className="scene scene-top h-[320px] object-[62%_50%] md:-mt-[13vw] md:h-auto" />
+          <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" focus={[0.62, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[320px] md:-mt-[13vw] md:aspect-[2400/1000] md:h-auto" />
         </section>
       </main>
       <footer className="border-t border-line"><div className={`${wrap} flex flex-wrap items-center gap-x-8 gap-y-3 py-8 text-sm text-muted`}><Logo className="mr-auto text-ink" /><Link to="/sign-in" className="rounded-sm hover:text-ink">Sign in</Link>{mail && <a href={mail} className="rounded-sm hover:text-ink">{p.contact_email}</a>}<Button variant="ghost" size="sm" onClick={() => window.scrollTo({ top: 0 })}>Back to top</Button></div></footer>

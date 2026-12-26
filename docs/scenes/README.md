@@ -1,10 +1,17 @@
-# The website's pictures
+# The website's 3D scenes
 
-White clay models of a port, a stack and a ship, drawn by `scene.js` in the exact colour of our ground so they lie on
-the page without an edge. Nothing is a photo or bought. The finished files are in
-`frontend/src/features/website/scenes`: each at full and half size, for the light and the dark page.
+Three white clay scenes, drawn live in the browser with three.js: a port, a stack of containers and a ship at sea.
+The code is in `frontend/src/features/website/live`. `kit.ts` has the colours and the container, `ship.ts` the ships and
+the water, `port.ts` and `others.ts` the scenes, `stage.ts` the light, camera and pointer. Every scene is one function
+of time, so it can be stopped, started or shown at any moment.
 
-To change one: in this folder run `npm i --no-save three@0.170.0`, serve it (`npx serve .`), open
-`/?scene=port&w=2400&h=1240&light=120` (add `&dark=1` for the dark page), wait, save the picture, and convert it to
-WebP at both sizes. More `light` means softer shadows and a longer wait. Sizes: port 2400 x 1240, stack 1440 x 1260,
-away 2400 x 1000.
+`scene.tsx` shows a still picture first and puts the live scene over it. The still stays when someone asks their device
+for less motion or less data, has no WebGL, or has a machine that cannot keep up. A scene loads when it is near and runs
+only while it is on the screen.
+
+The light is balanced so that open ground comes out as exactly the colour of the page. If `--ground` changes in
+`index.css`, change `GROUND` in `kit.ts` too.
+
+The stills are the live scenes at second 0. To make them again, run the site in development, give the canvas the full
+size (port 2400 x 1240, stack 1440 x 1260, away 2400 x 1000) and save what `canvas.seek(0)` returns, for the light and
+the dark page, as WebP at full and half size into `frontend/src/features/website/scenes`.
