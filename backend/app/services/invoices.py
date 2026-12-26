@@ -554,7 +554,7 @@ def dispute_email(db: Session, invoice: Invoice) -> tuple[str, str]:
 
     def source(f: dict) -> str:
         ref = f.get("rate_ref")
-        if not ref:
+        if not ref or ref["tab"] == "Added by hand":
             return ""
         paged = ref["cell"].startswith("line ")  # a PDF has pages and lines, not tabs and cells
         where = f"{ref['tab'].lower()}, {ref['cell']}" if paged else f"tab {ref['tab']}, cell {ref['cell']}"

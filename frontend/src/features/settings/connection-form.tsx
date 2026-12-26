@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { call, client, type S } from "@/api/client";
 import { useAction } from "@/api/hooks";
+import { BridgeFields, bridgeOf, type Bridge } from "./bridge-fields";
 import { Button, Checkbox, CopyButton, Dialog, Field, Fold, Input, Select } from "@/ui";
 
 export type Kind = S["ConnectionOut"]["kind"];
@@ -14,13 +15,15 @@ export const LINE: Record<Provider, { label: string; id?: string; key: string; h
   cma: { label: "CMA CGM", key: "API key", help: "Ask for Track & Trace on CMA CGM's API portal." },
   dcsa: { label: "Another line", key: "API key", help: "Works with any line that follows the DCSA Track & Trace standard and signs in with one key." },
 };
-const TITLE: Record<Kind, string> = { carrier: "Shipping line", slack: "Slack", whatsapp: "WhatsApp", webhook: "Your system" };
-const NAME: Record<Kind, string> = { carrier: "", slack: "Slack", whatsapp: "WhatsApp", webhook: "Our TMS" };
+const TITLE: Record<Kind, string> = { carrier: "Shipping line", slack: "Slack", whatsapp: "WhatsApp", webhook: "Your system", cargowise: "CargoWise", sap: "SAP" };
+const NAME: Record<Kind, string> = { carrier: "", slack: "Slack", whatsapp: "WhatsApp", webhook: "Our TMS", cargowise: "CargoWise", sap: "SAP" };
 
 interface Props { kind: Kind; saved?: S["ConnectionOut"]; onClose: () => void; onSecret: (value: string) => void }
 
 export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
-  const topics = useQuery({ queryKey: ["settings", "topics"], queryFn: () => call(client.GET("/api/v1/connections/topics")), enabled: kind !== "carrier" });
+  // CargoWise and SAP hear about what they can use. There is nothing to choose.
+  const fixed = kind === "cargowise" || kind === "sap";
+  const topics = useQuery({ queryKey: ["settings", "topics"], queryFn: () => call(client.GET("/api/v1/connections/topics")), enabled: kind !== "carrier" && !fixed });
   const [picked, setPicked] = useState<Topic[] | null>(saved?.topics ?? null);
   const [text, setText] = useState({
     name: saved?.name ?? NAME[kind], provider: (saved?.provider ?? "maersk") as Provider, carrier: saved?.carrier ?? "", scac: saved?.scac ?? "", header_name: saved?.header_name ?? "",
@@ -31,6 +34,7 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
   const bind = (key: Exclude<keyof typeof text, "provider">) => ({ value: text[key], onChange: (e: { target: { value: string } }) => set({ [key]: e.target.value }) });
   // Systems start with everything, a chat only with what needs a person.
   const chosen = picked ?? (topics.data ?? []).filter((t) => t.alert || kind === "webhook").map((t) => t.key);
+  const [bridge, setBridge] = useState<Bridge>(() => bridgeOf(saved));
   const line = LINE[text.provider];
   const own = kind === "carrier" && text.provider === "dcsa";
   const kept = saved ? "Saved. Leave empty to keep it" : undefined;
@@ -40,9 +44,10 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
       const filled = (value: string) => value.trim() || undefined;
       const body: S["ConnectionPatch"] = {
         name: text.name.trim() || (kind === "carrier" ? (own ? text.carrier.trim() : line.label) : NAME[kind]),
-        ...(kind !== "carrier" && { topics: chosen }),
-        ...((kind === "webhook" || kind === "slack" || own) && { url: filled(text.url) }),
+        ...(kind !== "carrier" && !fixed && { topics: chosen }),
+        ...((kind === "webhook" || kind === "slack" || fixed || own) && { url: filled(text.url) }),
         ...(kind === "webhook" && { header_name: text.header_name.trim(), header_value: filled(text.header_value) }),
+        ...(fixed && bridge),
         ...(kind === "whatsapp" && {
           phone_number_id: filled(text.phone_number_id), token: filled(text.token), template: filled(text.template), language: filled(text.language),
           to_numbers: text.to_numbers.split(/[,;\n]/).map((n) => n.replace(/[^\d+]/g, "")).filter(Boolean),
@@ -97,8 +102,9 @@ export function ConnectionDialog({ kind, saved, onClose, onSecret }: Props) {
             <Field label="Its value" optional><Input {...bind("header_value")} {...hidden} /></Field>
           </div>
         </>}
+        {fixed && <BridgeFields kind={kind} saved={saved} value={bridge} onChange={(patch) => setBridge((b) => ({ ...b, ...patch }))} url={bind("url")} />}
         <Field label="Name" optional><Input {...bind("name")} maxLength={120} placeholder={kind === "carrier" && !own ? line.label : undefined} /></Field>
-        {kind !== "carrier" && (kind === "webhook"
+        {kind !== "carrier" && !fixed && (kind === "webhook"
           ? <Fold title="What it hears about" note={`${chosen.length} of ${topics.data?.length ?? 0}`}><Topics all={topics.data} chosen={chosen} onChange={setPicked} /></Fold>
           : <fieldset><legend className="mb-2 text-sm font-medium">Tell us when</legend><Topics all={topics.data?.filter((t) => t.alert || chosen.includes(t.key) || t.key === "quote.won")} chosen={chosen} onChange={setPicked} /></fieldset>)}
       </form>

@@ -14,7 +14,7 @@ vendor bills are checked against the price that was agreed.
 - **Vendor links**: vendors answer rate requests, update shipments and send documents and invoices from a link. No account.
 - **Customer links**: customers accept or decline a quote and follow their shipment from a link.
 - **Shipments**: milestones, carrier cut-offs, document checklist, and a free-time clock that warns before demurrage starts.
-- **Rate sheets**: import a carrier's Excel, CSV or PDF as it is. Once a person approves it, new requests are priced from it,
+- **Rate sheets**: import a carrier's Excel, CSV, PDF, scan or photo as it is. Rows that are not clear wait for a person. Once a person approves it, new requests are priced from it,
   with every assumption spelled out. Read by rules, never by AI.
 - **Invoices**: every vendor bill is compared line by line with the agreed rate, or with the contract that held on the day
   the cargo left. Each difference points at the line on the bill and the cell in the rate sheet. EDI invoices (X12 210 and
@@ -23,7 +23,7 @@ vendor bills are checked against the price that was agreed.
   arrivals and dates follow by themselves, and cargo that stays behind is flagged.
 - **Problems on the way**: a sick driver, a closed road or cargo added late is noticed in the mail, or reported by the vendor on
   their page, and other vendors can be asked to take over.
-- **Connections**: a TMS or ERP hears about every change and can update shipments with a key. Slack and WhatsApp get only what
+- **Connections**: CargoWise and SAP S/4HANA are connected directly, and any other TMS or ERP hears about every change and can update shipments with a key. Slack and WhatsApp get only what
   needs a person. See [docs/CONNECTING.md](docs/CONNECTING.md).
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
 - **Agents**: sixteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
@@ -39,7 +39,7 @@ over the sorting and reading.
 
 ## Try it
 
-You need Python 3.11+, Node 22 and pnpm.
+You need Python 3.11+, Node 22 and pnpm, and `tesseract-ocr` to read scanned rate sheets.
 
 ```bash
 cd backend

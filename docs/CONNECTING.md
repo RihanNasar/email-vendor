@@ -53,8 +53,8 @@ expected = hmac.new(secret.encode(), f"{t}.".encode() + raw_body, hashlib.sha256
 ok = hmac.compare_digest(expected, v1)
 ```
 
-CargoWise, SAP and most TMS products do not take JSON of any shape. Put a small bridge in between, such as n8n, Make or
-your integration partner, that turns these messages into what they expect.
+CargoWise and SAP do not take this. They have connectors of their own, below, built into the backend. Nothing else has to
+run in between.
 
 ## Your TMS or ERP: asking and changing
 
@@ -73,6 +73,35 @@ Make a key and send it as `Authorization: Bearer pur_...`. The full description 
 | `POST /api/v1/system/invoices/edi` | A file, and `vendor_email`. For what you receive over AS2 or a network |
 
 A key cannot send mail, set a price or approve a bill.
+
+## CargoWise
+
+`services/cargowise.py`, in Universal XML over the HTTP eAdaptor.
+
+- **To CargoWise**: a `UniversalEvent` for each step that is done and each new departure or arrival date, on the shipment whose
+  CargoWise number is in *In your TMS* here. `DEP` and `ARV` are set. Other steps need the code your company uses.
+- **From CargoWise**: point its outbound eAdaptor to `<backend>/api/v1/system/cargowise`, with any user name and a key from
+  Settings as the password. `UniversalShipment` adds or updates a shipment (also inside a consol), `UniversalEvent` moves it.
+  Nothing we have is ever emptied, and what CargoWise told us is not told back.
+- CargoWise answers 200 even when it refuses. We read the answer, show the reason under Connections, and *Send again* repeats it.
+
+Vendor bills are not sent to CargoWise.
+
+## SAP S/4HANA
+
+`services/sap.py`, through SAP's own supplier invoice service, `API_SUPPLIERINVOICE_PROCESS_SRV`.
+
+- When a person approves a bill here it goes to SAP, **parked** unless you choose to post at once.
+- Each vendor needs its SAP number (*Number in your ERP*). Without it the bill waits under Connections and says so.
+- Before sending we ask SAP whether it has the bill already, so none is booked twice.
+- Every line goes to one G/L account and cost centre. With a tax code SAP works out the tax, and the vendor's own tax line is
+  left out.
+- That a bill is paid does not come back by itself: SAP can call `/system/invoices/{id}/paid`, or somebody marks it.
+
+The user needs the communication scenario or role for that service. An SAP inside your own network has to be reachable from
+this server: run Purser there with `ALLOW_PRIVATE_CONNECTIONS=true`, or let your SAP Cloud Connector or gateway publish it.
+
+Both were built without access to a live system. Try them against a test system first.
 
 ## EDI invoices
 

@@ -99,7 +99,7 @@ ProblemKind = Literal[
     "documents",
     "other",
 ]
-ConnectionKind = Literal["webhook", "slack", "whatsapp", "carrier"]
+ConnectionKind = Literal["webhook", "slack", "whatsapp", "carrier", "cargowise", "sap"]
 Topic = Literal[
     "shipment.problem",
     "shipment.solved",
@@ -893,6 +893,7 @@ class PartnerOut(PartnerRow):
     currency: Currency
     payment_terms_days: Optional[int]
     license_number: Optional[str]
+    erp_code: Optional[str]
     notes: Optional[str]
     portal_url: str
     created_at: Utc
@@ -913,6 +914,7 @@ class PartnerIn(In):
     preferred: bool = False
     active: bool = True
     license_number: Optional[str] = None
+    erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -933,6 +935,7 @@ class PartnerPatch(In):
     preferred: Optional[bool] = None
     active: Optional[bool] = None
     license_number: Optional[str] = None
+    erp_code: Optional[str] = Field(None, max_length=40)  # its number in your ERP, such as SAP
     license_expires_on: Optional[date] = None
     insurance_expires_on: Optional[date] = None
     notes: Optional[str] = None
@@ -947,7 +950,8 @@ class RateSheetRow(Out):
     valid_from: Optional[date]
     valid_until: Optional[date]
     ended: bool
-    lane_count: int
+    lane_count: int  # ready to use
+    check_count: int  # waiting for a person
     skipped_count: int
     activated_at: Optional[Utc]
     activated_by: Optional[str]
@@ -956,7 +960,7 @@ class RateSheetRow(Out):
 
 class RateCharge(BaseModel):
     label: str
-    amount: float
+    amount: Optional[float]  # null only in a row that is still to check
     per: Literal["container", "kg", "cbm", "shipment"]
     size: Optional[str] = None
     cell: str
@@ -969,6 +973,10 @@ class RateBreak(BaseModel):
 
 
 class RateLane(BaseModel):
+    index: int
+    check: Optional[str] = None  # why a person has to look at it. Until then it counts for nothing
+    out: bool = False  # left out by a person
+    by: Optional[str] = None  # who checked or added it
     tab: str
     row: int
     origin: str
@@ -989,6 +997,10 @@ class RateLane(BaseModel):
 
 
 class RateGeneral(BaseModel):
+    index: int
+    check: Optional[str] = None
+    out: bool = False
+    by: Optional[str] = None
     tab: str
     row: int
     currency: Optional[str]
@@ -1007,6 +1019,39 @@ class RateSheetOut(RateSheetRow):
     notes: list[str]
     skipped: list[RateSkipped]
     file: Optional[FileOut]
+
+
+class RateChargeIn(In):
+    label: str = Field(min_length=1, max_length=200)
+    amount: float = Field(gt=0, le=1e9, allow_inf_nan=False)
+    per: Literal["container", "kg", "cbm", "shipment"]
+
+
+class RateBreakIn(In):
+    from_kg: int = Field(ge=0, le=100_000)
+    amount: float = Field(gt=0, le=1e9, allow_inf_nan=False)
+
+
+class RateRowIn(In):
+    """One row put right, added (no index), or left out. tab and row have to match, so nobody edits another row by accident."""
+
+    index: Optional[int] = Field(None, ge=0)
+    tab: Optional[str] = None
+    row: Optional[int] = None
+    out: Optional[bool] = None
+    origin: Optional[str] = Field(None, max_length=120)
+    destination: Optional[str] = Field(None, max_length=120)
+    mode: Optional[Mode] = None
+    equipment: Optional[str] = Field(None, max_length=20)
+    currency: Optional[Currency] = None
+    charges: Annotated[list[RateChargeIn], Field(max_length=30)] = []
+    breaks: Annotated[list[RateBreakIn], Field(max_length=12)] = []
+    minimum: Optional[float] = Field(None, gt=0, le=1e9)
+    general: bool = False  # a charge for every lane
+
+
+class RateConfirmIn(In):
+    indexes: list[int] = Field(min_length=1, max_length=3000)
 
 
 class RateSheetPatch(In):
@@ -1359,6 +1404,11 @@ HeaderName = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]*$", max_length=60)]
 Secret = Annotated[str, Field(max_length=2000, pattern=r"^[\x20-\x7e]*$")]
 
 
+CargoWiseStep = Literal[
+    "picked_up", "departed", "arrived", "customs_cleared", "out_for_delivery", "delivered", "problem"
+]
+
+
 class ConnectionPatch(In):
     """Secrets are never sent back. Leave them out to keep what is saved."""
 
@@ -1382,11 +1432,33 @@ class ConnectionPatch(In):
     partner_id: Optional[int] = None
     client_id: Optional[Secret] = None
     client_secret: Optional[Secret] = None
+    # CargoWise and SAP
+    username: Optional[Secret] = None
+    password: Optional[Secret] = None
+    # CargoWise
+    enterprise: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,10}$")
+    server: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,10}$")
+    company: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,10}$")
+    target: Optional[Literal["ForwardingShipment", "ForwardingConsol", "CustomsDeclaration"]] = None
+    event_codes: Optional[dict[CargoWiseStep, Annotated[str, Field(pattern=r"^([A-Z0-9]{3})?$")]]] = None
+    # SAP
+    client: Optional[str] = Field(None, pattern=r"^(\d{3})?$")
+    company_code: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,4}$")
+    gl_account: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,10}$")
+    cost_center: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{0,10}$")
+    tax_code: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9]{0,2}$")
+    post: Optional[bool] = None  # false: SAP parks the bill, and somebody posts it there
 
 
 class ConnectionIn(ConnectionPatch):
     kind: ConnectionKind
     name: str = Field(min_length=1, max_length=120)
+
+
+class RefusedOut(BaseModel):
+    what: str
+    why: str
+    at: Utc
 
 
 class ConnectionOut(BaseModel):
@@ -1405,11 +1477,23 @@ class ConnectionOut(BaseModel):
     carrier: Optional[str] = None
     scac: Optional[str] = None
     partner_id: Optional[int] = None
+    enterprise: Optional[str] = None
+    server: Optional[str] = None
+    company: Optional[str] = None
+    target: Optional[str] = None
+    event_codes: Optional[dict[str, str]] = None
+    client: Optional[str] = None
+    company_code: Optional[str] = None
+    gl_account: Optional[str] = None
+    cost_center: Optional[str] = None
+    tax_code: Optional[str] = None
+    post: Optional[bool] = None
     last_ok_at: Optional[Utc]
     last_error: Optional[str]
     next_try_at: Optional[Utc]
     waiting: int  # messages still to go
     failed: int  # given up on, in the last 30 days
+    refused: list[RefusedOut]  # the latest of those
     created_at: Utc
 
 

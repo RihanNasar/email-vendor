@@ -28,7 +28,7 @@ from app.domain import schemas as s
 from app.domain import settings_store, topics
 from app.domain.events import Actor, record
 from app.domain.models import ApiKey, Connection, Delivery, Event, Invoice, Partner, Quote, Shipment
-from app.services import checks
+from app.services import cargowise, checks, sap
 
 log = logging.getLogger(__name__)
 
@@ -48,13 +48,21 @@ _CONFIG = {
     "slack": (),
     "whatsapp": ("phone_number_id", "to_numbers", "template", "language"),
     "carrier": ("provider", "carrier", "scac", "header_name", "partner_id"),
+    "cargowise": ("enterprise", "server", "company", "target", "event_codes"),
+    "sap": ("client", "company_code", "gl_account", "cost_center", "tax_code", "post"),
 }
 _SECRET = {
     "webhook": ("url", "header_value", "signing_secret"),
     "slack": ("url",),
     "whatsapp": ("token",),
     "carrier": ("url", "client_id", "client_secret"),
+    "cargowise": ("url", "username", "password"),
+    "sap": ("url", "username", "password"),
 }
+
+
+# These hear about what they can use, and nobody has to choose.
+FIXED = {"cargowise": cargowise.TOPICS, "sap": sap.TOPICS}
 
 
 # --- Setting them up --------------------------------------------------------------------------------
@@ -98,6 +106,10 @@ def _check(kind: str, config: dict[str, Any], hidden: dict[str, str], topics_: l
             host = outbound.check_url(url)
         except ValueError as exc:
             raise HTTPException(400, f"{exc}.") from None
+    if kind in FIXED:
+        need(url, "Fill in the address.")
+        {"cargowise": cargowise, "sap": sap}[kind].check_setup(config, hidden)
+        return
     if kind != "carrier":
         need(topics_, "Choose at least one thing to be told about.")
     if kind == "webhook":
@@ -145,6 +157,8 @@ def save(db: Session, connection: Optional[Connection], sent: dict[str, Any], ac
     config["host"] = _host(hidden.get("url"))
     if sent.get("topics") is not None:
         connection.topics = [t for t in topics.TOPICS if t in sent["topics"]]
+    if kind in FIXED:
+        connection.topics = list(FIXED[kind])
     if sent.get("name"):
         connection.name = sent["name"]
     _check(kind, config, hidden, connection.topics)
@@ -202,6 +216,18 @@ def to_out(db: Session, connection: Connection) -> s.ConnectionOut:
         next_try_at=connection.next_try_at if connection.failures else None,
         waiting=counts.get("pending", 0),
         failed=counts.get("failed", 0),
+        refused=[
+            s.RefusedOut(what=event.text, why=row.error or "", at=row.created_at)
+            for row, event in db.execute(
+                select(Delivery, Event)
+                .join(Event, Event.id == Delivery.event_id)
+                .where(Delivery.connection_id == connection.id, Delivery.status == "failed")
+                .order_by(Delivery.id.desc())
+                .limit(10)
+            )
+        ]
+        if counts.get("failed")
+        else [],
         created_at=connection.created_at,
     )
 
@@ -381,6 +407,14 @@ def _send(
         body = payload(db, event, topic)
         db.commit()
         return _to_system(hidden, connection.config, body) if body else None
+    if connection.kind == "cargowise":
+        xml = cargowise.message(db, connection.config, event)
+        db.commit()
+        return cargowise.send(hidden, xml) if xml else None
+    if connection.kind == "sap":
+        bill = sap.message(db, connection.config, event, utcnow().date())
+        db.commit()
+        return sap.send(hidden, connection.config, bill) if bill else None
     about = alert(db, event)
     db.commit()
     if about is None:
@@ -430,7 +464,7 @@ def _deliver(db: Session, connection: Connection, keep_going) -> int:
     for row in db.scalars(waiting).all():
         if not keep_going():
             break
-        if connection.kind != "webhook" and row.created_at < utcnow() - timedelta(hours=ALERT_HOURS):
+        if connection.kind in ("slack", "whatsapp") and row.created_at < utcnow() - timedelta(hours=ALERT_HOURS):
             row.status, row.error = "skipped", "Too old to be useful"
             db.commit()
             continue
@@ -441,6 +475,8 @@ def _deliver(db: Session, connection: Connection, keep_going) -> int:
                 problem, refused = _why(answer, host), _give_up(answer.status)
         except outbound.Unreachable as exc:
             problem = str(exc)
+        except cargowise.Refused as exc:
+            problem, refused = str(exc), True
         row.attempts += 1
         if problem is None:
             row.status, row.sent_at, row.error = "sent", utcnow(), None
@@ -471,6 +507,21 @@ def _deliver(db: Session, connection: Connection, keep_going) -> int:
     return sent
 
 
+def retry(db: Session, connection: Connection, actor: Actor) -> int:
+    """Once a person has put right what was wrong."""
+    again = db.execute(
+        update(Delivery)
+        .where(Delivery.connection_id == connection.id, Delivery.status == "failed")
+        .values(status="pending", attempts=0, error=None)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    connection.failures, connection.next_try_at, connection.last_error = 0, None, None
+    if again:
+        record(db, "workspace", 0, "settings", f"Sending {again} refused to {connection.name} again", actor)
+    db.flush()
+    return again
+
+
 def test(db: Session, connection: Connection) -> s.MailboxTest:
     """Really sends something, clearly marked as a test."""
     from app.services import carriers
@@ -479,6 +530,9 @@ def test(db: Session, connection: Connection) -> s.MailboxTest:
     host = connection.config.get("host") or _host(GRAPH)
     if connection.kind == "carrier":
         ok, message = carriers.try_out(db, connection, hidden)
+    elif connection.kind in FIXED:
+        db.commit()
+        ok, message = {"cargowise": cargowise, "sap": sap}[connection.kind].try_out(hidden, connection.config)
     else:
         db.commit()
         about = ("Test from Purser", "This connection works. Nothing is wrong with any shipment.", _link("/"))

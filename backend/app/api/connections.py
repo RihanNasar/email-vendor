@@ -59,6 +59,15 @@ def test_connection(connection_id: int, db: Session = Depends(get_db), user: Use
     return connections.test(db, connections.get(db, connection_id))
 
 
+@router.post("/connections/{connection_id}/retry", response_model=s.ConnectionOut)
+def retry_refused(connection_id: int, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))):
+    """Send what they refused once more."""
+    row = connections.get(db, connection_id)
+    connections.retry(db, row, Actor.user(user))
+    db.commit()
+    return connections.to_out(db, row)
+
+
 @router.post("/connections/{connection_id}/signing-secret", response_model=s.SigningSecret)
 def new_signing_secret(connection_id: int, db: Session = Depends(get_db), user: User = Depends(allowed("manage"))):
     """The old one stops working at once."""

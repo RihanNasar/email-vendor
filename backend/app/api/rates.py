@@ -59,3 +59,23 @@ def update_rate_sheet(
     rates.update(db, sheet, body.model_dump(exclude_unset=True), Actor.user(user))
     db.commit()
     return rates.to_out(db, rates.get(db, sheet_id))
+
+
+@router.put("/rate-sheets/{sheet_id}/row", response_model=s.RateSheetOut)
+def edit_rate_row(sheet_id: int, body: s.RateRowIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Put one row right, add one, or leave one out. Open invoices are checked again when the sheet is in use."""
+    billing.need(db, "contract_rates")
+    rates.edit_row(db, rates.get(db, sheet_id), body, Actor.user(user))
+    db.commit()
+    return rates.to_out(db, rates.get(db, sheet_id))
+
+
+@router.post("/rate-sheets/{sheet_id}/confirm", response_model=s.RateSheetOut)
+def confirm_rows(
+    sheet_id: int, body: s.RateConfirmIn, db: Session = Depends(get_db), user: User = Depends(current_user)
+):
+    """These rows are right as they were read."""
+    billing.need(db, "contract_rates")
+    rates.confirm(db, rates.get(db, sheet_id), body.indexes, Actor.user(user))
+    db.commit()
+    return rates.to_out(db, rates.get(db, sheet_id))

@@ -558,6 +558,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/{connection_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Refused
+         * @description Send what they refused once more.
+         */
+        post: operations["retry_refused_api_v1_connections__connection_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/{connection_id}/signing-secret": {
         parameters: {
             query?: never;
@@ -1473,6 +1493,46 @@ export interface paths {
         patch: operations["update_rate_sheet_api_v1_rate_sheets__sheet_id__patch"];
         trace?: never;
     };
+    "/api/v1/rate-sheets/{sheet_id}/row": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Rate Row
+         * @description Put one row right, add one, or leave one out. Open invoices are checked again when the sheet is in use.
+         */
+        put: operations["edit_rate_row_api_v1_rate_sheets__sheet_id__row_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-sheets/{sheet_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Rows
+         * @description These rows are right as they were read.
+         */
+        post: operations["confirm_rows_api_v1_rate_sheets__sheet_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -2177,6 +2237,28 @@ export interface paths {
          * @description X12 210 and 310, and EDIFACT INVOIC, for whoever receives them over AS2 or a network.
          */
         post: operations["hand_in_edi_api_v1_system_invoices_edi_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/cargowise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From Cargowise
+         * @description The address for CargoWise's outbound eAdaptor: UniversalShipment and UniversalEvent. Any user name, the key as password.
+         *
+         *     Answers in CargoWise's own form. A shipment that is new here is added; news about one we do not know is passed over.
+         */
+        post: operations["from_cargowise_api_v1_system_cargowise_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2913,11 +2995,39 @@ export interface components {
             client_id?: string | null;
             /** Client Secret */
             client_secret?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: ("ForwardingShipment" | "ForwardingConsol" | "CustomsDeclaration") | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier";
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
         };
         /** ConnectionMade */
         ConnectionMade: {
@@ -2927,7 +3037,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier";
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
             /** Name */
             name: string;
             /** Active */
@@ -2954,6 +3064,30 @@ export interface components {
             scac?: string | null;
             /** Partner Id */
             partner_id?: number | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
             /** Last Ok At */
             last_ok_at: string | null;
             /** Last Error */
@@ -2964,6 +3098,8 @@ export interface components {
             waiting: number;
             /** Failed */
             failed: number;
+            /** Refused */
+            refused: components["schemas"]["RefusedOut"][];
             /** Created At */
             created_at: string;
             /** Signing Secret */
@@ -2977,7 +3113,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "webhook" | "slack" | "whatsapp" | "carrier";
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
             /** Name */
             name: string;
             /** Active */
@@ -3004,6 +3140,30 @@ export interface components {
             scac?: string | null;
             /** Partner Id */
             partner_id?: number | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
             /** Last Ok At */
             last_ok_at: string | null;
             /** Last Error */
@@ -3014,6 +3174,8 @@ export interface components {
             waiting: number;
             /** Failed */
             failed: number;
+            /** Refused */
+            refused: components["schemas"]["RefusedOut"][];
             /** Created At */
             created_at: string;
         };
@@ -3056,6 +3218,34 @@ export interface components {
             client_id?: string | null;
             /** Client Secret */
             client_secret?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: ("ForwardingShipment" | "ForwardingConsol" | "CustomsDeclaration") | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
         };
         /** CustomerBrief */
         CustomerBrief: {
@@ -4102,6 +4292,8 @@ export interface components {
             active: boolean;
             /** License Number */
             license_number?: string | null;
+            /** Erp Code */
+            erp_code?: string | null;
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -4156,6 +4348,8 @@ export interface components {
             payment_terms_days: number | null;
             /** License Number */
             license_number: string | null;
+            /** Erp Code */
+            erp_code: string | null;
             /** Notes */
             notes: string | null;
             /** Portal Url */
@@ -4193,6 +4387,8 @@ export interface components {
             active?: boolean | null;
             /** License Number */
             license_number?: string | null;
+            /** Erp Code */
+            erp_code?: string | null;
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -5033,12 +5229,19 @@ export interface components {
             /** Cell */
             cell: string;
         };
+        /** RateBreakIn */
+        RateBreakIn: {
+            /** From Kg */
+            from_kg: number;
+            /** Amount */
+            amount: number;
+        };
         /** RateCharge */
         RateCharge: {
             /** Label */
             label: string;
             /** Amount */
-            amount: number;
+            amount: number | null;
             /**
              * Per
              * @enum {string}
@@ -5049,8 +5252,36 @@ export interface components {
             /** Cell */
             cell: string;
         };
+        /** RateChargeIn */
+        RateChargeIn: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Per
+             * @enum {string}
+             */
+            per: "container" | "kg" | "cbm" | "shipment";
+        };
+        /** RateConfirmIn */
+        RateConfirmIn: {
+            /** Indexes */
+            indexes: number[];
+        };
         /** RateGeneral */
         RateGeneral: {
+            /** Index */
+            index: number;
+            /** Check */
+            check?: string | null;
+            /**
+             * Out
+             * @default false
+             */
+            out: boolean;
+            /** By */
+            by?: string | null;
             /** Tab */
             tab: string;
             /** Row */
@@ -5062,6 +5293,17 @@ export interface components {
         };
         /** RateLane */
         RateLane: {
+            /** Index */
+            index: number;
+            /** Check */
+            check?: string | null;
+            /**
+             * Out
+             * @default false
+             */
+            out: boolean;
+            /** By */
+            by?: string | null;
             /** Tab */
             tab: string;
             /** Row */
@@ -5142,6 +5384,47 @@ export interface components {
             /** Needs Approval */
             needs_approval: boolean;
         };
+        /**
+         * RateRowIn
+         * @description One row put right, added (no index), or left out. tab and row have to match, so nobody edits another row by accident.
+         */
+        RateRowIn: {
+            /** Index */
+            index?: number | null;
+            /** Tab */
+            tab?: string | null;
+            /** Row */
+            row?: number | null;
+            /** Out */
+            out?: boolean | null;
+            /** Origin */
+            origin?: string | null;
+            /** Destination */
+            destination?: string | null;
+            /** Mode */
+            mode?: ("sea" | "air" | "road" | "rail") | null;
+            /** Equipment */
+            equipment?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Charges
+             * @default []
+             */
+            charges: components["schemas"]["RateChargeIn"][];
+            /**
+             * Breaks
+             * @default []
+             */
+            breaks: components["schemas"]["RateBreakIn"][];
+            /** Minimum */
+            minimum?: number | null;
+            /**
+             * General
+             * @default false
+             */
+            general: boolean;
+        };
         /** RateSheetOut */
         RateSheetOut: {
             /** Id */
@@ -5167,6 +5450,8 @@ export interface components {
             ended: boolean;
             /** Lane Count */
             lane_count: number;
+            /** Check Count */
+            check_count: number;
             /** Skipped Count */
             skipped_count: number;
             /** Activated At */
@@ -5219,6 +5504,8 @@ export interface components {
             ended: boolean;
             /** Lane Count */
             lane_count: number;
+            /** Check Count */
+            check_count: number;
             /** Skipped Count */
             skipped_count: number;
             /** Activated At */
@@ -5236,6 +5523,15 @@ export interface components {
             row: number;
             /** Why */
             why: string;
+        };
+        /** RefusedOut */
+        RefusedOut: {
+            /** What */
+            what: string;
+            /** Why */
+            why: string;
+            /** At */
+            at: string;
         };
         /** ReplacementIn */
         ReplacementIn: {
@@ -7697,6 +7993,37 @@ export interface operations {
             };
         };
     };
+    retry_refused_api_v1_connections__connection_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     new_signing_secret_api_v1_connections__connection_id__signing_secret_post: {
         parameters: {
             query?: never;
@@ -9593,6 +9920,76 @@ export interface operations {
             };
         };
     };
+    edit_rate_row_api_v1_rate_sheets__sheet_id__row_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateRowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_rows_api_v1_rate_sheets__sheet_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_customers_api_v1_customers_get: {
         parameters: {
             query?: {
@@ -11076,6 +11473,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    from_cargowise_api_v1_system_cargowise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

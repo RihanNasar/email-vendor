@@ -266,7 +266,7 @@ def _rate_sheets(db: Session, thread: Thread, partner: Partner, files: list[File
     if agent_config.mode(db, "rate_finder") == "off" or thread.warnings:
         return
     for file in files:
-        if sheet := rates.looks_like_rates(db, partner, file):
+        if sheet := rates.looks_like_rates(db, partner, file, subject=thread.subject):
             text = f"{file.filename} is a rate sheet with {sheet.lane_count} rates. Check it and take it into use."
             record(db, "thread", thread.id, "rate_sheet", text, Actor.agent("rate_finder"), sheet_id=sheet.id)
 

@@ -148,6 +148,7 @@ class Partner(Owned, Timestamps, Base):
     preferred: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     license_number: Mapped[Optional[str]] = mapped_column(String(100))
+    erp_code: Mapped[Optional[str]] = mapped_column(String(40))  # its number in the client's ERP
     license_expires_on: Mapped[Optional[date]] = mapped_column(Date)
     insurance_expires_on: Mapped[Optional[date]] = mapped_column(Date)
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -560,7 +561,7 @@ class Connection(Owned, Timestamps, Base):
 
     __tablename__ = "connections"
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(20), index=True)  # webhook|slack|whatsapp|carrier
+    kind: Mapped[str] = mapped_column(String(20), index=True)  # webhook|slack|whatsapp|carrier|cargowise|sap
     name: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # see domain/topics.py

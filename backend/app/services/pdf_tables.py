@@ -34,6 +34,7 @@ class Piece:
     right: float
     top: float
     bottom: float
+    sure: bool = True  # False: read off a picture, and it may be wrong
 
     @property
     def middle(self) -> float:
@@ -162,7 +163,7 @@ def _merge(lines: Sequence[list[Piece]]) -> list[Piece]:
     for piece in sorted((p for line in lines for p in line), key=lambda p: (p.left, p.top)):
         over = [r for r in result if min(r.right, piece.right) - max(r.left, piece.left) > 0]
         if not over:
-            result.append(Piece(piece.text, piece.left, piece.right, piece.top, piece.bottom))
+            result.append(Piece(piece.text, piece.left, piece.right, piece.top, piece.bottom, piece.sure))
             continue
         r = over[0]
         r.text = f"{r.text} {piece.text}" if piece.top >= r.top else f"{piece.text} {r.text}"
@@ -208,11 +209,11 @@ def _placed(spans: list[tuple[float, float]], line: list[Piece]) -> dict[int, li
         for word in words:
             at = p.text.index(word, at)
             left = p.left + at * width
-            piece = Piece(word, left, left + len(word) * width, p.top, p.bottom)
+            piece = Piece(word, left, left + len(word) * width, p.top, p.bottom, p.sure)
             column = _column(spans, piece.left, piece.right)
             if column in cells and cells[column][-1].top == p.top and cells[column][-1].right <= piece.left:
                 last = cells[column][-1]
-                cells[column][-1] = Piece(f"{last.text} {word}", last.left, piece.right, p.top, p.bottom)
+                cells[column][-1] = Piece(f"{last.text} {word}", last.left, piece.right, p.top, p.bottom, p.sure)
             else:
                 cells.setdefault(column, []).append(piece)
             at += len(word)
@@ -247,6 +248,14 @@ def _rest_of_heading(heads: list[Piece], line: list[Piece]) -> bool:
 
 
 Heading = Callable[[list[str]], list[int] | None]
+
+
+class Unsure(str):
+    """The text of a cell that was read off a picture and may be wrong."""
+
+
+def _marked(text: str, pieces: list[Piece]) -> str:
+    return text if all(p.sure for p in pieces) else Unsure(text)
 
 
 def grids(pages: list[Page], heading: Heading) -> list[tuple[str, list[list[str]]]]:
@@ -292,7 +301,7 @@ def grids(pages: list[Page], heading: Heading) -> list[tuple[str, list[list[str]
         for start, stop in zip(starts, starts[1:], strict=False):
             size, pieces, ends = heads[start]
             table = Table([(p.left, p.right) for p in pieces], ends)
-            grid[start] = [p.text for p in pieces]
+            grid[start] = [_marked(p.text, [p]) for p in pieces]
             blocks.append((start + size, stop, table))
         for start, stop, columns in blocks:
             _fill(grid, page, start, stop, columns)
@@ -332,9 +341,10 @@ def _fill(grid: list[list[str]], page: Page, start: int, stop: int, table: Table
             continue
         row = [""] * len(table.spans)
         for column, pieces in cells.items():
-            row[column] = _join(pieces)
+            row[column] = _marked(_join(pieces), pieces)
         for column in table.ends:
             band = _band(page.rules, table.spans[column], line[0].middle)
             if band and (column, band) in merged:
-                row[column] = " ".join(p.text for p in sorted(merged[column, band], key=lambda p: (p.top, p.left)))
+                pieces = sorted(merged[column, band], key=lambda p: (p.top, p.left))
+                row[column] = _marked(" ".join(p.text for p in pieces), pieces)
         grid[i] = row

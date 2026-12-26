@@ -71,6 +71,9 @@ raised itself.
 anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one
 cell they are kept apart, so the reader reports them and never joins them.
 
+Scanned sheets are read by Tesseract on this server (`services/scans.py`), three times, and a figure is sure only when two
+readings agree. A row that is not certain has `check` set, and `rates.usable()` keeps it out of every price until a person confirms it.
+
 ## Conventions
 
 - Datetimes in the database are naive UTC (`core.db.utcnow()`). Incoming aware datetimes are converted with

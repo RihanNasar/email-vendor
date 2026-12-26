@@ -11,7 +11,7 @@ type Values = Required<S["PartnerIn"]>;
 
 const blank = (currency: string): Values => ({
   company: "", email: "", contact_name: "", phone: "", address: "", kind: "forwarder", modes: [], lanes: [], currency, payment_terms_days: null,
-  rating: null, preferred: false, active: true, license_number: "", license_expires_on: null, insurance_expires_on: null, notes: "",
+  rating: null, preferred: false, active: true, license_number: "", erp_code: "", license_expires_on: null, insurance_expires_on: null, notes: "",
 });
 
 const fromVendor = (v: S["PartnerOut"]): Values => ({
@@ -97,6 +97,7 @@ export function VendorForm({ vendor, onClose, onSaved }: { vendor?: S["PartnerOu
       </FormSection>
 
       <FormSection title="Licence and insurance" hint="We warn you 30 days before either runs out.">
+        <Field label="Number in your ERP" optional hint="Such as the SAP supplier number. Approved bills are booked on it."><Input value={form.erp_code ?? ""} maxLength={40} className="font-ref" onChange={(e) => set({ erp_code: e.target.value })} /></Field>
         <Field label="Licence number" optional><Input value={form.license_number ?? ""} onChange={(e) => set({ license_number: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Licence expires" optional><Input type="date" value={form.license_expires_on ?? ""} onChange={(e) => set({ license_expires_on: e.target.value || null })} /></Field>

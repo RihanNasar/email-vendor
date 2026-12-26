@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Table2 } from "lucide-react";
+import { Plus, Table2 } from "lucide-react";
 import { ApiError, call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { cn } from "@/lib/cn";
@@ -10,6 +10,8 @@ import { fmtDate, fmtMoney, plural } from "@/lib/format";
 import { MODE } from "@/lib/labels";
 import { Button, buttonClass, Empty, ErrorState, Field, FileChip, Fold, Input, PageBody, PageHeader, SearchBox, Skeleton } from "@/ui";
 import { rowText } from "./link";
+import { RowDialog, type RowIn } from "./row-dialog";
+import { ToCheck } from "./to-check";
 import { SheetState } from "./vendor-sheets";
 
 type Sheet = S["RateSheetOut"];
@@ -29,26 +31,46 @@ export function RatesPage({ id: given }: { id?: number }) {
 function Loaded({ sheet }: { sheet: Sheet }) {
   // Somebody followed a figure here: its row comes first.
   const pointed = useSearchParams()[0].has("row");
+  const canEdit = useCan("contacts") && sheet.status !== "retired";
+  const [editing, setEditing] = useState<{ lane?: Lane; charge?: Sheet["general"][number]; general?: boolean } | null>(null);
+  const save = useAction({
+    run: (body: RowIn) => call(client.PUT("/api/v1/rate-sheets/{sheet_id}/row", { params: { path: { sheet_id: sheet.id } }, body })),
+    refresh: [keys.rates, keys.desk, keys.invoices, keys.partners], success: (_, body) => (body.out ? "Left out" : "Saved"), onDone: () => setEditing(null),
+  });
+  const all = useAction({
+    run: (indexes: number[]) => call(client.POST("/api/v1/rate-sheets/{sheet_id}/confirm", { params: { path: { sheet_id: sheet.id } }, body: { indexes } })),
+    refresh: [keys.rates, keys.desk, keys.invoices, keys.partners], success: "Checked, thank you",
+  });
+  const lanes = <Lanes sheet={sheet} onChange={canEdit ? (lane) => setEditing({ lane }) : undefined} onAdd={canEdit ? () => setEditing({}) : undefined} />;
+  const general = sheet.general.filter((g) => !g.check && !g.out);
+  const out = sheet.rows.filter((r) => r.out);
   return (
     <>
       <PageHeader title={`Rates from ${sheet.partner.company}`} meta={<><SheetState sheet={sheet} /><span>{plural(sheet.lane_count, "rate")}</span><Link to={`/vendors/${sheet.partner.id}`} className="link">About this vendor</Link></>} />
       <PageBody>
-        {pointed ? <><Lanes sheet={sheet} /><div className="h-10" /><Decide sheet={sheet} /></> : <><Decide sheet={sheet} /><Lanes sheet={sheet} /></>}
+        {pointed ? <>{lanes}<div className="h-10" /><Decide sheet={sheet} /></> : <><Decide sheet={sheet} />{canEdit && <ToCheck sheet={sheet} busy={save.isPending ? (save.variables?.index ?? null) : null} onSave={(body) => save.mutate(body)} onChange={setEditing} onAll={(indexes) => all.mutate(indexes)} allBusy={all.isPending} />}{lanes}</>}
         <div className="mt-10 border-t border-line">
           {sheet.skipped.length > 0 && (
-            <Fold title="Not understood, so not used" note={sheet.skipped.length}>
+            <Fold title="Not a price, so left out" note={sheet.skipped.length}>
               <ul className="space-y-2">{sheet.skipped.map((x, i) => <li key={i} className="flex gap-4"><span className="num w-40 shrink-0 truncate text-muted">{rowText(x.tab, x.row)}</span><span className="min-w-0 break-words">{x.why}</span></li>)}</ul>
             </Fold>
           )}
-          {sheet.general.length > 0 && (
-            <Fold title="Charges for every lane" note={sheet.general.length}>
+          {out.length > 0 && (
+            <Fold title="Left out by you" note={out.length}>
+              <ul className="divide-y divide-line">{out.map((r) => <li key={r.index} className="flex items-center justify-between gap-4 py-2.5"><span>{r.origin || "?"} to {r.destination || "?"} <span className="num text-sm text-muted">{rowText(r.tab, r.row)}</span></span>{canEdit && <Button size="sm" variant="ghost" onClick={() => save.mutate({ general: false, index: r.index, tab: r.tab, row: r.row, out: false, charges: [], breaks: [] })}>Take it back</Button>}</li>)}</ul>
+            </Fold>
+          )}
+          {(general.length > 0 || canEdit) && (
+            <Fold title="Charges for every lane" note={general.length || "None"}>
               <p className="mb-3 text-muted">Allowed on their bills up to these amounts. Not added to your quotes by themselves, but each quote mentions them.</p>
-              <ul className="divide-y divide-line">{sheet.general.flatMap((g) => g.charges.map((c) => <li key={g.tab + c.cell} className="flex justify-between gap-4 py-2.5"><span>{c.label}</span><span className="num shrink-0">{fmtMoney(c.amount, g.currency ?? "")} {PER[c.per]}</span></li>))}</ul>
+              <ul className="divide-y divide-line">{general.flatMap((g) => g.charges.map((c) => <li key={g.tab + c.cell} className="flex justify-between gap-4 py-2.5"><span>{c.label}</span><span className="num shrink-0">{fmtMoney(c.amount, g.currency ?? "")} {PER[c.per]}</span></li>))}</ul>
+              {canEdit && <Button size="sm" className="mt-3" icon={<Plus className="size-3.5" />} onClick={() => setEditing({ general: true })}>Add a charge</Button>}
             </Fold>
           )}
           {sheet.notes.length > 0 && <Fold title="Small print" note={sheet.notes.length}><ul className="space-y-2">{sheet.notes.map((n) => <li key={n} className="break-words">{n}</li>)}</ul></Fold>}
         </div>
       </PageBody>
+      {editing && <RowDialog sheet={sheet} lane={editing.lane} charge={editing.charge} general={editing.general || Boolean(editing.charge)} pending={save.isPending} onSave={(body) => save.mutate(body)} onClose={() => setEditing(null)} />}
     </>
   );
 }
@@ -84,7 +106,8 @@ function Decide({ sheet }: { sheet: Sheet }) {
   );
 }
 
-function Lanes({ sheet }: { sheet: Sheet }) {
+function Lanes({ sheet, onChange, onAdd }: { sheet: Sheet; onChange?: (lane: Lane) => void; onAdd?: () => void }) {
+  const usable = useMemo(() => sheet.rows.filter((r) => !r.check && !r.out), [sheet.rows]);
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState("");
   const row = Number(params.get("row")) || null, tab = params.get("tab");
@@ -93,26 +116,27 @@ function Lanes({ sheet }: { sheet: Sheet }) {
   const shown = useMemo(() => {
     if (pointed) return sheet.rows.filter((r) => r.row === row && r.tab === tab);
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return sheet.rows.filter((r) => { const text = `${r.origin} ${r.destination} ${r.equipment ?? ""} ${r.tab}`.toLowerCase(); return words.every((w) => text.includes(w)); });
-  }, [sheet.rows, q, row, tab, pointed]);
+    return usable.filter((r) => { const text = `${r.origin} ${r.destination} ${r.equipment ?? ""} ${r.tab}`.toLowerCase(); return words.every((w) => text.includes(w)); });
+  }, [sheet.rows, usable, q, row, tab, pointed]);
   const all = () => setParams((now) => { const p = new URLSearchParams(now); p.delete("row"); p.delete("tab"); return p; }, { replace: true });
   return (
     <section aria-label="Rates">
       {extra && <div className="mb-6 rounded-md bg-panel px-5 py-4" role="status"><p className="text-sm text-muted">{rowText(extra.tab, extra.row)}</p>{extra.charges.map((c) => <p key={c.cell} className="text-md">{c.label}: <span className="num font-medium">{fmtMoney(c.amount, extra.currency ?? "")}</span> {PER[c.per]}</p>)}</div>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         {pointed ? <p>{rowText(tab ?? "", row)}. <button type="button" className="link" onClick={all}>Show every rate</button></p> : <SearchBox value={q} onChange={setQ} placeholder="Search by port or container" className="w-full sm:w-72" />}
+        {onAdd && <Button size="sm" icon={<Plus className="size-3.5" />} onClick={onAdd}>Add a rate</Button>}
       </div>
       <ul className="divide-y divide-line border-t border-line">
-        {shown.slice(0, MOST).map((r) => <LaneRow key={`${r.tab}${r.row}${r.origin}${r.destination}${r.equipment}${r.charges[0]?.cell ?? ""}`} lane={r} open={pointed} />)}
+        {shown.slice(0, MOST).map((r) => <LaneRow key={r.index} lane={r} open={pointed} onChange={onChange} />)}
       </ul>
-      {!shown.length && <p className="py-10 text-center text-muted">No rate matches that.</p>}
+      {!shown.length && <p className="py-10 text-center text-muted">{usable.length ? "No rate matches that." : "No rate is ready to use yet."}</p>}
       {shown.length > MOST && <p className="mt-4 text-sm text-muted">The first {MOST} of {shown.length}. Search to see the others.</p>}
     </section>
   );
 }
 
-function LaneRow({ lane: r, open }: { lane: Lane; open: boolean }) {
-  const money = (n: number) => fmtMoney(n, r.currency ?? "");
+function LaneRow({ lane: r, open, onChange }: { lane: Lane; open: boolean; onChange?: (lane: Lane) => void }) {
+  const money = (n: number | null) => fmtMoney(n, r.currency ?? "");
   const extras = r.charges.filter((c) => c.label !== "Freight");
   const freight = r.charges.find((c) => c.label === "Freight");
   const facts = [r.transit_days != null && `${r.transit_days} days`, r.free_days != null && `${r.free_days} free days`, r.valid_until && `until ${fmtDate(r.valid_until)}`, r.carrier].filter(Boolean).join(", ");
@@ -125,7 +149,7 @@ function LaneRow({ lane: r, open }: { lane: Lane; open: boolean }) {
         {extras.length > 0 && <p className="text-sm text-muted">Plus {extras.map((c) => `${c.label} ${money(c.amount)}${c.per === r.unit ? "" : ` ${PER[c.per]}`}`).join(", ")}</p>}
         {r.remarks && <p className="text-sm text-flag-text">{r.remarks}</p>}
       </div>
-      <p className="num text-sm text-muted md:text-right">{rowText(r.tab, r.row)}</p>
+      <p className="num text-sm text-muted md:text-right">{rowText(r.tab, r.row)}{r.by && <span className="block">checked by {r.by}</span>}{onChange && <button type="button" className="link mt-0.5 block md:ml-auto" onClick={() => onChange(r)}>Change</button>}</p>
     </li>
   );
 }

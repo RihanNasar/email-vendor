@@ -7,10 +7,11 @@ somebody approved here has been paid.
 
 import base64
 import json
+import zlib
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi import File as FormFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import and_, func, or_, select
@@ -21,20 +22,32 @@ from app.core.security import RateLimiter, client_ip
 from app.domain import plans
 from app.domain import schemas as s
 from app.domain.events import Actor
-from app.domain.models import ApiKey, Invoice, Partner, Shipment, Workspace
-from app.services import connections, customers, edi_invoices, files, invoices, partners, shipments
+from app.domain.models import ApiKey, Connection, Invoice, Partner, Shipment, Workspace
+from app.services import cargowise, connections, customers, edi_invoices, files, invoices, partners, shipments
 
 _bearer = HTTPBearer(auto_error=False)
 key_limiter = RateLimiter(limit=300, seconds=60)
 wrong_key_limiter = RateLimiter(limit=20, seconds=300)
 
 
+def _given(request: Request) -> str:
+    """Bearer, or the password of a Basic login: CargoWise and many others only know user name and password."""
+    kind, _, value = request.headers.get("authorization", "").partition(" ")
+    if kind.lower() == "basic":
+        try:
+            return base64.b64decode(value).decode().partition(":")[2]
+        except ValueError:
+            return ""
+    return value.strip() if kind.lower() == "bearer" else ""
+
+
 def machine(
     request: Request,
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
+    _: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),  # so the API description says it needs one
     db: Session = Depends(get_db),
 ) -> ApiKey:
-    key = connections.key_owner(db, credentials.credentials) if credentials else None
+    given = _given(request)
+    key = connections.key_owner(db, given) if given else None
     if key is None:
         wrong_key_limiter.check(client_ip(request))
         raise HTTPException(401, "This key is not valid. Make one in Settings, Connections.")
@@ -230,3 +243,49 @@ def hand_in_edi(
     else:
         db.rollback()
     return s.SystemEdiResult(invoices=[connections.system_invoice(i) for i in added], left_out=left_out)
+
+
+async def _body(request: Request) -> bytes:
+    """Read before the database is touched, and never more than we are willing to hold."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > cargowise.MAX_BYTES:
+            raise HTTPException(413, "The message is too large")
+    if request.headers.get("content-encoding", "").lower() == "gzip":
+        opened = zlib.decompressobj(31)
+        try:
+            data = opened.decompress(bytes(data), cargowise.MAX_BYTES)
+        except zlib.error:
+            raise HTTPException(400, "The message is not valid gzip") from None
+        if opened.unconsumed_tail:
+            raise HTTPException(413, "The message is too large")
+    return bytes(data)
+
+
+@router.post("/cargowise", response_class=Response)
+def from_cargowise(
+    body: bytes = Depends(_body), db: Session = Depends(get_db), key: ApiKey = Depends(machine)
+) -> Response:
+    """The address for CargoWise's outbound eAdaptor: UniversalShipment and UniversalEvent. Any user name, the key as password.
+
+    Answers in CargoWise's own form. A shipment that is new here is added; news about one we do not know is passed over."""
+
+    def answer(status: str, log: str) -> Response:
+        return Response(cargowise.response(status, log), media_type="application/xml")
+
+    setup = db.scalar(select(Connection).where(Connection.kind == "cargowise").order_by(Connection.id).limit(1))
+    try:
+        found = cargowise.read(body, setup.config if setup else {})
+    except ValueError as exc:
+        return answer("ERR", str(exc))
+    log, failed = [], False
+    for item in found:
+        try:
+            with db.begin_nested():
+                log.append(f"{item.key}: {cargowise.take_in(db, item, _actor(key))}")
+        except HTTPException as exc:
+            failed = True
+            log.append(f"{item.key}: not taken over. {exc.detail}")
+    db.commit()
+    return answer("ERR" if failed else "PRS", "\n".join(log) or "Nothing in it for us")

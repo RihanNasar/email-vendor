@@ -29,6 +29,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check app tests
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr  # reads scanned rate sheets
       - run: pytest -q
         env:
           TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres

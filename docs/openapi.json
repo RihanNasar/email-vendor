@@ -1646,6 +1646,54 @@
     }
    }
   },
+  "/api/v1/connections/{connection_id}/retry": {
+   "post": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Retry Refused",
+    "description": "Send what they refused once more.",
+    "operationId": "retry_refused_api_v1_connections__connection_id__retry_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "connection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Connection Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/connections/{connection_id}/signing-secret": {
    "post": {
     "tags": [
@@ -4895,6 +4943,122 @@
     }
    }
   },
+  "/api/v1/rate-sheets/{sheet_id}/row": {
+   "put": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "Edit Rate Row",
+    "description": "Put one row right, add one, or leave one out. Open invoices are checked again when the sheet is in use.",
+    "operationId": "edit_rate_row_api_v1_rate_sheets__sheet_id__row_put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sheet_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Sheet Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateRowIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/rate-sheets/{sheet_id}/confirm": {
+   "post": {
+    "tags": [
+     "rates"
+    ],
+    "summary": "Confirm Rows",
+    "description": "These rows are right as they were read.",
+    "operationId": "confirm_rows_api_v1_rate_sheets__sheet_id__confirm_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "sheet_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Sheet Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RateConfirmIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RateSheetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/customers": {
    "get": {
     "tags": [
@@ -7436,6 +7600,26 @@
     ]
    }
   },
+  "/api/v1/system/cargowise": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "From Cargowise",
+    "description": "The address for CargoWise's outbound eAdaptor: UniversalShipment and UniversalEvent. Any user name, the key as password.\n\nAnswers in CargoWise's own form. A shipment that is new here is added; news about one we do not know is passed over.",
+    "operationId": "from_cargowise_api_v1_system_cargowise_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/public/rate/{token}": {
    "get": {
     "tags": [
@@ -9595,13 +9779,190 @@
       ],
       "title": "Client Secret"
      },
+     "username": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "enterprise": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enterprise"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "ForwardingShipment",
+         "ForwardingConsol",
+         "CustomsDeclaration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "event_codes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string",
+         "pattern": "^([A-Z0-9]{3})?$"
+        },
+        "propertyNames": {
+         "enum": [
+          "picked_up",
+          "departed",
+          "arrived",
+          "customs_cleared",
+          "out_for_delivery",
+          "delivered",
+          "problem"
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Codes"
+     },
+     "client": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(\\d{3})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client"
+     },
+     "company_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,4}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Code"
+     },
+     "gl_account": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gl Account"
+     },
+     "cost_center": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Center"
+     },
+     "tax_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,2}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Code"
+     },
+     "post": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Post"
+     },
      "kind": {
       "type": "string",
       "enum": [
        "webhook",
        "slack",
        "whatsapp",
-       "carrier"
+       "carrier",
+       "cargowise",
+       "sap"
       ],
       "title": "Kind"
      }
@@ -9626,7 +9987,9 @@
        "webhook",
        "slack",
        "whatsapp",
-       "carrier"
+       "carrier",
+       "cargowise",
+       "sap"
       ],
       "title": "Kind"
      },
@@ -9782,6 +10145,130 @@
       ],
       "title": "Partner Id"
      },
+     "enterprise": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enterprise"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "event_codes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Codes"
+     },
+     "client": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client"
+     },
+     "company_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Code"
+     },
+     "gl_account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gl Account"
+     },
+     "cost_center": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Center"
+     },
+     "tax_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Code"
+     },
+     "post": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Post"
+     },
      "last_ok_at": {
       "anyOf": [
        {
@@ -9822,6 +10309,13 @@
      "failed": {
       "type": "integer",
       "title": "Failed"
+     },
+     "refused": {
+      "items": {
+       "$ref": "#/components/schemas/RefusedOut"
+      },
+      "type": "array",
+      "title": "Refused"
      },
      "created_at": {
       "type": "string",
@@ -9851,6 +10345,7 @@
      "next_try_at",
      "waiting",
      "failed",
+     "refused",
      "created_at",
      "signing_secret"
     ],
@@ -9868,7 +10363,9 @@
        "webhook",
        "slack",
        "whatsapp",
-       "carrier"
+       "carrier",
+       "cargowise",
+       "sap"
       ],
       "title": "Kind"
      },
@@ -10024,6 +10521,130 @@
       ],
       "title": "Partner Id"
      },
+     "enterprise": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enterprise"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "event_codes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Codes"
+     },
+     "client": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client"
+     },
+     "company_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Code"
+     },
+     "gl_account": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gl Account"
+     },
+     "cost_center": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Center"
+     },
+     "tax_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Code"
+     },
+     "post": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Post"
+     },
      "last_ok_at": {
       "anyOf": [
        {
@@ -10065,6 +10686,13 @@
       "type": "integer",
       "title": "Failed"
      },
+     "refused": {
+      "items": {
+       "$ref": "#/components/schemas/RefusedOut"
+      },
+      "type": "array",
+      "title": "Refused"
+     },
      "created_at": {
       "type": "string",
       "title": "Created At"
@@ -10082,6 +10710,7 @@
      "next_try_at",
      "waiting",
      "failed",
+     "refused",
      "created_at"
     ],
     "title": "ConnectionOut"
@@ -10325,6 +10954,181 @@
        }
       ],
       "title": "Client Secret"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "enterprise": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Enterprise"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "ForwardingShipment",
+         "ForwardingConsol",
+         "CustomsDeclaration"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "event_codes": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string",
+         "pattern": "^([A-Z0-9]{3})?$"
+        },
+        "propertyNames": {
+         "enum": [
+          "picked_up",
+          "departed",
+          "arrived",
+          "customs_cleared",
+          "out_for_delivery",
+          "delivered",
+          "problem"
+         ]
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Codes"
+     },
+     "client": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(\\d{3})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client"
+     },
+     "company_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,4}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company Code"
+     },
+     "gl_account": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gl Account"
+     },
+     "cost_center": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{0,10}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Center"
+     },
+     "tax_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]{0,2}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tax Code"
+     },
+     "post": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Post"
      }
     },
     "additionalProperties": false,
@@ -13977,6 +14781,18 @@
       ],
       "title": "License Number"
      },
+     "erp_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Erp Code"
+     },
      "license_expires_on": {
       "anyOf": [
        {
@@ -14189,6 +15005,17 @@
       ],
       "title": "License Number"
      },
+     "erp_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Erp Code"
+     },
      "notes": {
       "anyOf": [
        {
@@ -14231,6 +15058,7 @@
      "currency",
      "payment_terms_days",
      "license_number",
+     "erp_code",
      "notes",
      "portal_url",
      "created_at"
@@ -14423,6 +15251,18 @@
        }
       ],
       "title": "License Number"
+     },
+     "erp_code": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Erp Code"
      },
      "license_expires_on": {
       "anyOf": [
@@ -17826,6 +18666,29 @@
     ],
     "title": "RateBreak"
    },
+   "RateBreakIn": {
+    "properties": {
+     "from_kg": {
+      "type": "integer",
+      "maximum": 100000.0,
+      "minimum": 0.0,
+      "title": "From Kg"
+     },
+     "amount": {
+      "type": "number",
+      "maximum": 1000000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Amount"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "from_kg",
+     "amount"
+    ],
+    "title": "RateBreakIn"
+   },
    "RateCharge": {
     "properties": {
      "label": {
@@ -17833,7 +18696,14 @@
       "title": "Label"
      },
      "amount": {
-      "type": "number",
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Amount"
      },
      "per": {
@@ -17871,8 +18741,92 @@
     ],
     "title": "RateCharge"
    },
+   "RateChargeIn": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "amount": {
+      "type": "number",
+      "maximum": 1000000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Amount"
+     },
+     "per": {
+      "type": "string",
+      "enum": [
+       "container",
+       "kg",
+       "cbm",
+       "shipment"
+      ],
+      "title": "Per"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "label",
+     "amount",
+     "per"
+    ],
+    "title": "RateChargeIn"
+   },
+   "RateConfirmIn": {
+    "properties": {
+     "indexes": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 3000,
+      "minItems": 1,
+      "title": "Indexes"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "indexes"
+    ],
+    "title": "RateConfirmIn"
+   },
    "RateGeneral": {
     "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check"
+     },
+     "out": {
+      "type": "boolean",
+      "title": "Out",
+      "default": false
+     },
+     "by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By"
+     },
      "tab": {
       "type": "string",
       "title": "Tab"
@@ -17902,6 +18856,7 @@
     },
     "type": "object",
     "required": [
+     "index",
      "tab",
      "row",
      "currency",
@@ -17911,6 +18866,37 @@
    },
    "RateLane": {
     "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "check": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Check"
+     },
+     "out": {
+      "type": "boolean",
+      "title": "Out",
+      "default": false
+     },
+     "by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By"
+     },
      "tab": {
       "type": "string",
       "title": "Tab"
@@ -18066,6 +19052,7 @@
     },
     "type": "object",
     "required": [
+     "index",
      "tab",
      "row",
      "origin",
@@ -18242,6 +19229,160 @@
     ],
     "title": "RateRequestOut"
    },
+   "RateRowIn": {
+    "properties": {
+     "index": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Index"
+     },
+     "tab": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tab"
+     },
+     "row": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Row"
+     },
+     "out": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Out"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin"
+     },
+     "destination": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Destination"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "sea",
+         "air",
+         "road",
+         "rail"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "equipment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Z]{3}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "charges": {
+      "items": {
+       "$ref": "#/components/schemas/RateChargeIn"
+      },
+      "type": "array",
+      "maxItems": 30,
+      "title": "Charges",
+      "default": []
+     },
+     "breaks": {
+      "items": {
+       "$ref": "#/components/schemas/RateBreakIn"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "title": "Breaks",
+      "default": []
+     },
+     "minimum": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000000000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Minimum"
+     },
+     "general": {
+      "type": "boolean",
+      "title": "General",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "RateRowIn",
+    "description": "One row put right, added (no index), or left out. tab and row have to match, so nobody edits another row by accident."
+   },
    "RateSheetOut": {
     "properties": {
      "id": {
@@ -18303,6 +19444,10 @@
      "lane_count": {
       "type": "integer",
       "title": "Lane Count"
+     },
+     "check_count": {
+      "type": "integer",
+      "title": "Check Count"
      },
      "skipped_count": {
       "type": "integer",
@@ -18384,6 +19529,7 @@
      "valid_until",
      "ended",
      "lane_count",
+     "check_count",
      "skipped_count",
      "activated_at",
      "activated_by",
@@ -18504,6 +19650,10 @@
       "type": "integer",
       "title": "Lane Count"
      },
+     "check_count": {
+      "type": "integer",
+      "title": "Check Count"
+     },
      "skipped_count": {
       "type": "integer",
       "title": "Skipped Count"
@@ -18546,6 +19696,7 @@
      "valid_until",
      "ended",
      "lane_count",
+     "check_count",
      "skipped_count",
      "activated_at",
      "activated_by",
@@ -18575,6 +19726,29 @@
      "why"
     ],
     "title": "RateSkipped"
+   },
+   "RefusedOut": {
+    "properties": {
+     "what": {
+      "type": "string",
+      "title": "What"
+     },
+     "why": {
+      "type": "string",
+      "title": "Why"
+     },
+     "at": {
+      "type": "string",
+      "title": "At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "what",
+     "why",
+     "at"
+    ],
+    "title": "RefusedOut"
    },
    "ReplacementIn": {
     "properties": {

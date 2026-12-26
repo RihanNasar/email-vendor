@@ -94,7 +94,8 @@ def test_a_messy_workbook():
 def test_what_was_not_understood_is_said():
     r = rate_reader.read(SEA, "q1.xlsx")
     said = " | ".join(x["why"] for x in r.skipped)
-    assert "Agent code" in said and '"call us" is not a price' in said and "12 to 18" in said
+    assert "Agent code" in said and '"call us" is not a price' in said
+    assert [g["check"] for g in r.general if g["charges"][0]["label"] == "ISPS"] == ['"12 to 18" is not one amount']
     assert any("hidden" in n for n in r.notes) and any("Non-stackable" in n for n in r.notes)
     assert min(c["amount"] for x in r.rows for c in x["charges"]) > 1  # nothing from the hidden tab
 
@@ -332,7 +333,7 @@ def test_upload_check_and_use(client, db):
     assert used["status"] == "active" and used["activated_by"]
     assert used["activated_at"].endswith("Z") and "+" not in used["activated_at"]
     assert [x["id"] for x in client.get(f"{API}/rate-sheets", params={"partner_id": who.id}).json()] == [out["id"]]
-    bad = client.post(f"{API}/partners/{who.id}/rate-sheets", files={"file": ("a.png", b"\x89PNG x")})
+    bad = client.post(f"{API}/partners/{who.id}/rate-sheets", files={"file": ("a.bin", b"\x00\x01 x")})
     assert bad.status_code == 400 and "Excel" in bad.json()["detail"]
     assert db.query(m.File).count() == 1
 

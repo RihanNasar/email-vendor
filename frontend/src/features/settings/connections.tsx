@@ -15,7 +15,7 @@ export const CONNECTIONS = ["settings", "connections"];
 const GROUPS: { title: string; intro: string; icon: LucideIcon; kinds: Kind[]; add: { kind: Kind; label: string }[] }[] = [
   { title: "Shipping lines", intro: "They tell us when cargo leaves and arrives, so nobody has to look it up. You need a key from the line's developer site.", icon: Ship, kinds: ["carrier"], add: [{ kind: "carrier", label: "Add a line" }] },
   { title: "Alerts", intro: "Only what needs a person: a problem, a delay, free time running out, a bill that is wrong.", icon: Bell, kinds: ["slack", "whatsapp"], add: [{ kind: "slack", label: "Slack" }, { kind: "whatsapp", label: "WhatsApp" }] },
-  { title: "Your TMS or ERP", intro: "Every change goes to an address in your own system, signed and in order. It is tried again for two days when your system is down.", icon: Server, kinds: ["webhook"], add: [{ kind: "webhook", label: "Add a system" }] },
+  { title: "Your TMS or ERP", intro: "CargoWise and SAP are connected directly. Any other system can be sent every change. When yours is down we try again for two days.", icon: Server, kinds: ["cargowise", "sap", "webhook"], add: [{ kind: "cargowise", label: "CargoWise" }, { kind: "sap", label: "SAP" }, { kind: "webhook", label: "Other" }] },
 ];
 
 export function ConnectionSettings() {
@@ -56,6 +56,8 @@ function Loaded() {
 function about(c: Connection): string {
   if (c.kind === "carrier") return c.carrier || (c.provider ? LINE[c.provider].label : "");
   if (c.kind === "whatsapp") return `WhatsApp to ${c.to_numbers?.join(", ") ?? "nobody"}`;
+  if (c.kind === "cargowise") return `CargoWise at ${c.host}. Steps and dates of shipments`;
+  if (c.kind === "sap") return `SAP at ${c.host}. Approved bills, ${c.post ? "posted" : "parked"}`;
   return c.kind === "slack" ? "Slack" : (c.host ?? "");
 }
 
@@ -65,6 +67,7 @@ function ConnectionRow({ connection: c, onEdit, onSecret }: { connection: Connec
   const refresh = [CONNECTIONS];
   const change = useAction({ run: (body: S["ConnectionPatch"]) => call(client.PATCH("/api/v1/connections/{connection_id}", { params: { path }, body })), refresh, success: (_, body) => (body.active ? "Switched on" : "Switched off") });
   const test = useAction({ run: () => call(client.POST("/api/v1/connections/{connection_id}/test", { params: { path } })), refresh });
+  const retry = useAction({ run: () => call(client.POST("/api/v1/connections/{connection_id}/retry", { params: { path } })), refresh, success: "Sending them again" });
   const renew = useAction({ run: () => call(client.POST("/api/v1/connections/{connection_id}/signing-secret", { params: { path } })), onDone: (r) => onSecret(r.signing_secret) });
   const remove = useAction({ run: () => call(client.DELETE("/api/v1/connections/{connection_id}", { params: { path } })), refresh, success: "Removed", onDone: () => setRemoving(false) });
   const facts = [about(c), c.last_ok_at ? `last worked ${fmtAgo(c.last_ok_at)}` : c.active && "not used yet", c.waiting > 0 && `${plural(c.waiting, "message")} waiting`, c.failed > 0 && `${c.failed} refused`].filter(Boolean).join(", ");
@@ -86,6 +89,12 @@ function ConnectionRow({ connection: c, onEdit, onSecret }: { connection: Connec
           <MenuItem danger onSelect={() => setRemoving(true)}>Remove</MenuItem>
         </Menu>
       </div>
+      {c.refused.length > 0 && (
+        <div className="mt-3 rounded bg-sunken px-4 py-3 text-sm">
+          <div className="flex items-center justify-between gap-3"><p className="font-medium">Not taken by {c.name}</p><Button size="sm" loading={retry.isPending} onClick={() => retry.mutate()}>Send again</Button></div>
+          <ul className="mt-1 space-y-1.5">{c.refused.map((r, i) => <li key={i} className="break-words">{r.what}<span className="block text-over">{r.why}</span></li>)}</ul>
+        </div>
+      )}
       <Confirm open={removing} onOpenChange={setRemoving} title={`Remove ${c.name}?`} action="Remove" pending={remove.isPending} onConfirm={() => remove.mutate()}>
         Its key is deleted, and messages still waiting are not sent. To pause it, switch it off instead.
       </Confirm>
