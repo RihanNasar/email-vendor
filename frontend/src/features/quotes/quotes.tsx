@@ -6,7 +6,8 @@ import { keys, useCan, useMe } from "@/api/hooks";
 import type { S } from "@/api/client";
 import { QUOTE_STAGE } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, Field, PageBody, PageHeader, Popover, SearchBox, Segmented, Select, SkeletonRows } from "@/ui";
+import { Button, Empty, ErrorState, Figures, Field, PageBody, PageHeader, Popover, SearchBox, Segmented, Select, SkeletonRows } from "@/ui";
+import type { Figure } from "@/ui/page";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuotes } from "./hooks";
 import { NewQuoteDialog } from "./new-quote";
@@ -57,7 +58,6 @@ export function Quotes() {
   const rows = (quotes.data?.items ?? [])
     .filter((r) => !kind || r.kind === kind)
     .filter((r) => !who || (who === "none" ? !r.owner : who === "act" ? nextStep(r).kind === "act" : r.owner?.id === me?.user.id));
-  const waitingOn = (who: "act") => rows.filter((r) => ACTIVE.includes(r.stage) && nextStep(r).kind === who).length;
   const shown = rows.filter((r) => board || inStage(r, stage)).sort(COMPARE[sort] ?? COMPARE.due);
   const filtered = Boolean(q || kind || who || customerId || stage !== "active");
   const clear = () => { setText(""); set({ q: null, kind: null, who: null, customer: null, stage: null }); };
@@ -66,13 +66,22 @@ export function Quotes() {
   // The stages in between are columns on the board; a link that names one still works.
   const options = ([["active", "Active"], ...(stage !== "active" && ACTIVE.includes(stage as Row["stage"]) ? [[stage, QUOTE_STAGE[stage as Row["stage"]].label]] : []), ["won", "Won"], ["lost", "Lost"], ["all", "All"]] as [StageFilter, string][])
     .map(([value, label]) => ({ value, label }));
+  // Counted over everything, so they stand still while the list below is narrowed.
+  const every = quotes.data?.items ?? [], live = every.filter((r) => ACTIVE.includes(r.stage)), ours = live.filter((r) => nextStep(r).kind === "act").length;
+  const won = every.filter((r) => r.stage === "won"), lost = every.filter((r) => r.stage === "lost"), decided = won.length + lost.length;
+  const figures: Figure[] = [
+    { label: "Need you", value: ours, note: who === "act" ? "Press to see all again" : "Press to see only these", tone: ours ? "flag" : undefined, onClick: () => set({ who: who === "act" ? null : "act" }) },
+    { label: "Waiting for vendors", value: live.filter((r) => !r.sent_at && r.asked_count > r.offer_count).length, note: "Asked, not all answered" },
+    { label: "With the customer", value: live.filter((r) => r.sent_at).length, note: "Sent, no answer yet" },
+    { label: "Won so far", value: decided ? `${won.length} of ${decided}` : "–", note: "Of the ones decided", onClick: () => set({ stage: "won" }) },
+  ];
   const narrowed = [who, kind, sort !== "due"].filter(Boolean).length;
 
   return (
     <>
       <PageHeader
         title="Quotes"
-        meta={quotes.data ? <span>{waitingOn("act")} need you</span> : <span>Loading</span>}
+        meta={<span>From the first question to the answer</span>}
         actions={
           <>
             {canEdit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => set({ new: "1" })}>New<span className="-ml-1 hidden sm:inline">quote</span></Button>}
@@ -113,6 +122,7 @@ export function Quotes() {
             </div>
           ) : (
             <>
+              {!board && stage === "active" && !q && !customerId && <Figures items={figures} />}
               {board && <div className="hidden md:block"><QuoteBoard rows={shown} base={base} /></div>}
               <div className={cn(board ? "md:hidden" : "card")}><QuoteList rows={board ? shown.filter((r) => inStage(r, stage)) : shown} base={base} /></div>
               {quotes.data.total > quotes.data.items.length && (

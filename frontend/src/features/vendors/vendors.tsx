@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { fmtPct, plural } from "@/lib/format";
 import { MODE, PARTNER_KIND } from "@/lib/labels";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, IconButton, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows, Tag, Tooltip } from "@/ui";
+import { Button, Empty, ErrorState, Figures, IconButton, PageBody, PageHeader, SearchBox, Segmented, Select, SkeletonRows, Tag, Tooltip } from "@/ui";
 import { ImportDialog } from "./import-dialog";
 import { ScoreBox } from "./scorecard";
 import { parseSort, SortHeader, sortParam, sortRows, useUrlFilters, type Sort } from "./table-tools";
@@ -16,6 +16,7 @@ import { VendorForm } from "./vendor-form";
 import { complianceWords, laneWords, priceWords } from "./words";
 
 type Row = S["PartnerRow"];
+const mean = (all: (number | null)[]) => { const known = all.filter((n): n is number => n != null); return known.length ? `${Math.round(known.reduce((a, b) => a + b, 0) / known.length)}%` : "–"; };
 type Kind = Row["kind"];
 
 const URGENCY = { expired: 0, expiring: 1, unknown: 2, ok: 3 };
@@ -67,6 +68,12 @@ export function Vendors() {
         </div>
       </PageHeader>
       <PageBody>
+        {rows.length > 0 && !filtered && <Figures items={[
+          { label: "Vendors", value: list.data?.total ?? 0, note: `${rows.filter((v) => v.preferred).length} preferred` },
+          { label: "Asked right now", value: rows.reduce((n, v) => n + v.open_requests, 0), note: "Rate requests without an answer" },
+          { label: "Answer rate", value: mean(rows.map((v) => v.scorecard.response_rate_pct)), note: "Average of those with a history" },
+          { label: "Papers to renew", value: rows.filter((v) => v.compliance === "expired" || v.compliance === "expiring").length, note: `${rows.filter((v) => v.compliance === "expired").length} expired already`, tone: rows.some((v) => v.compliance === "expired") ? "over" : undefined },
+        ]} />}
         <div className={cn("card", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />

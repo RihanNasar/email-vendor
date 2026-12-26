@@ -14,9 +14,10 @@ import { setTheme, useTheme } from "@/lib/theme";
 import { Avatar, Drawer, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator } from "@/ui";
 import { countJobs } from "@/features/desk/queue";
 import { CommandPalette } from "./command-palette";
+import { Bells, StatusStrip } from "./status-strip";
 import { ShortcutSheet } from "./shortcut-sheet";
 
-interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
+interface Item { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox" | "outgoing"; key?: string }
 
 /** Four places cover a normal day. The rest stands behind them, or under More where there is no room. */
 const MAIN: Item[] = [
@@ -31,12 +32,12 @@ const RECORDS: Item[] = [
   { to: "/customers", label: "Customers", icon: Building2, key: "7" },
   { to: "/reports", label: "Reports", icon: BarChart3, key: "8" },
 ];
-const APPROVALS: Item = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare };
+const APPROVALS: Item = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare, badge: "outgoing" };
 const AGENTS: Item = { to: "/agents", label: "Agents", icon: Bot };
 const SETTINGS: Item = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Item = { to: "/clients", label: "Clients", icon: Users };
 
-const ALSO = [...RECORDS, AGENTS];
+const ALSO: Item[] = [{ ...APPROVALS, label: "Outgoing" }, ...RECORDS, AGENTS];
 /** What people start by hand, from any page. */
 const START: [string, string, LucideIcon, "quotes" | "shipments" | "invoices" | "contacts"][] = [
   ["Quote from a message", "/quotes?new=1", FileText, "quotes"], ["Shipment", "/shipments?new=1", Ship, "shipments"], ["Invoice", "/invoices?new=1", Receipt, "invoices"],
@@ -59,11 +60,11 @@ export function Logo({ className }: { className?: string }) {
 function useBadges() {
   const counts = useQuery({ queryKey: [...keys.threads, "counts"], queryFn: () => call(client.GET("/api/v1/threads/counts")), refetchInterval: 30_000 }).data;
   const desk = useQuery({ queryKey: keys.desk, queryFn: () => call(client.GET("/api/v1/desk")), refetchInterval: 60_000 }).data;
-  return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0 };
+  return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0, outgoing: desk?.pending_approvals ?? 0, desk };
 }
 
 /** Only words. The one you are on is ink with a line under it. */
-const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-2.5 text-base transition-colors after:absolute after:inset-x-2.5 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
+const topLink = (on: boolean) => cn("relative flex h-10 items-center gap-1.5 rounded-sm px-2 text-base transition-colors after:absolute after:inset-x-2 min-[1400px]:px-2.5 min-[1400px]:after:inset-x-2.5 after:bottom-1 after:h-px", on ? "text-ink after:bg-ink" : "text-muted hover:text-ink");
 
 function TopLink({ item, count }: { item: Item; count?: number }) {
   return (
@@ -195,21 +196,19 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <header className="hidden h-[72px] shrink-0 items-center gap-5 border-b border-line bg-panel px-6 lg:flex xl:px-8">
         <NavLink to="/" className="inline-flex shrink-0 rounded-sm" aria-label={`${NAME}, go to today`}><Logo /></NavLink>
-        <nav aria-label="Main" className="flex items-center xl:gap-0.5">
+        <nav aria-label="Main" className="flex items-center ">
           {MAIN.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}
           <span aria-hidden className="mx-2 hidden h-5 w-px bg-line xl:block" />
-          <span className="hidden items-center xl:flex">{ALSO.map((i) => <TopLink key={i.to} item={i} />)}</span>
+          <span className="hidden items-center xl:flex">{ALSO.map((i) => <TopLink key={i.to} item={i} count={i.badge && badges[i.badge]} />)}</span>
           <span className="xl:hidden"><MoreMenu /></span>
         </nav>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           {me && !me.plan.ended && (me.plan.payment_failed || (me.plan.trial_days_left != null && me.plan.trial_days_left <= 7)) && (
             <NavLink to="/settings/billing" className={cn("mr-2 flex h-8 items-center rounded-full px-2 text-sm hover:text-ink", me.plan.payment_failed ? "text-over" : "text-muted")}>{me.plan.payment_failed ? "Payment failed" : me.plan.trial_days_left === 1 ? "Last day of your trial" : `${me.plan.trial_days_left} days left in your trial`}</NavLink>
           )}
-          {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="flex h-8 shrink-0 items-center gap-2 rounded-full px-2 text-sm text-muted hover:text-ink"><span aria-hidden className="size-1.5 rounded-full bg-flag" /><span className="min-[1600px]:hidden">No mailbox</span><span className="hidden min-[1600px]:inline">Connect a mailbox</span></NavLink>
-          )}
-          <button type="button" onClick={() => setPalette(true)} className="hidden h-10 w-52 items-center gap-2.5 rounded-full border border-line bg-ground px-4 text-left text-muted transition-colors hover:border-edge hover:text-ink min-[1440px]:flex"><Search className="size-4" aria-hidden /><span className="flex-1">Search or ask</span><span className="text-xs">{mac ? "⌘ K" : "Ctrl K"}</span></button>
-          <span className="min-[1440px]:hidden"><IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton></span>
+          <button type="button" onClick={() => setPalette(true)} className="hidden h-10 w-44 items-center gap-2.5 rounded-full border border-line bg-ground px-4 text-left text-muted transition-colors hover:border-edge hover:text-ink min-[1520px]:flex"><Search className="size-4" aria-hidden /><span className="flex-1">Search or ask</span><span className="text-xs">{mac ? "⌘ K" : "Ctrl K"}</span></button>
+          <span className="min-[1520px]:hidden"><IconButton label="Search or ask" shortcut={mac ? "⌘ K" : "Ctrl K"} onClick={() => setPalette(true)}><Search /></IconButton></span>
+          <Bells desk={badges.desk} />
           {start.length > 0 && (
             <Menu trigger={<button type="button" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink pl-3.5 pr-4 text-ground transition-colors hover:bg-action-hover"><Plus className="size-4" aria-hidden />New</button>}>
               {start.map(([label, to, Icon]) => <MenuItem key={to} icon={<Icon />} onSelect={() => navigate(to)}>{label}</MenuItem>)}
@@ -218,6 +217,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <AccountMenu />
         </div>
       </header>
+      <StatusStrip desk={badges.desk} me={me} />
       <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
       {!immersive && (
         <nav aria-label="Main" className="grid shrink-0 grid-cols-5 border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] lg:hidden">
