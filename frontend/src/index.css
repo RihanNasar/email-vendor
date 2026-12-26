@@ -133,12 +133,7 @@
   @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
 }
 
-/* The website's head: a mast and one flag, cut like the one in our mark. See website/halyard.tsx. */
 @layer components {
-  .mast { filter: drop-shadow(0 1px 1px rgb(var(--shadow) / 0.1)) drop-shadow(0 14px 22px rgb(var(--shadow) / 0.16)); }
-  .mast::before { content: ""; @apply absolute -left-[7px] -top-1.5 -bottom-4 z-10 w-[3px] rounded-full bg-ink; }
-  .pennant { clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%); }
-
   /* Questions on luggage tags, answers on printed slips. See website/faq.tsx. */
   .tag-ask { @apply relative flex min-h-[60px] items-center bg-panel py-3 pl-12 pr-5 text-left font-head text-[17px] leading-tight md:text-lg; clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 70%, 0 30%); transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s, color 0.2s; }
   .tag-ask:hover { transform: rotate(calc(var(--tilt) * -1.6)) translateY(-3px); }

@@ -30,8 +30,8 @@ map, the customer's tracking page, sign-in. Positions are worked out from dates,
 always white, whatever is chosen in the app. It lets people do things instead of reading lists: the crane (`quay.tsx`,
 `desk.tsx`), the clock (`day.tsx`), the tags and the printer (`faq.tsx`), one job from hello to paid (`voyage.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
 (`connects.tsx`). Everything else is behind ten doors (`everything.tsx`). All of it is what the app does today: change it with the
-app. Everything works with the keyboard, and without the 3D. Its head (`halyard.tsx`) is our mark: a mast and one white flag
-over the page, with the button as its black tail. It holds four words and does not move.
+app. Everything works with the keyboard, and without the 3D. Its head (`head.tsx`) is one plain
+sentence whose dark words are the menu: no box, no line, no button, nothing that moves.
 The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
 
 **Trust.** Values AI read and nobody confirmed sit in a **dashed box**. Checked values stand plain, or in a solid box
