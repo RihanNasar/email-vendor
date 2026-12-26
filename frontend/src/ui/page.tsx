@@ -172,3 +172,18 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
     </div>
   );
 }
+
+export interface Figure { label: string; value: ReactNode; note?: string; tone?: "over" | "flag"; onClick?: () => void }
+
+/** Four answers above a list, so the page says how it stands before anyone reads a row. Press one to see only those. */
+export function Figures({ items, className }: { items: Figure[]; className?: string }) {
+  return (
+    <div className={cn("card !p-0 mb-5 grid grid-cols-2 lg:grid-cols-4", className)}>
+      {items.map((f, i) => {
+        const box = cn("min-w-0 border-line px-5 py-4 text-left md:px-7 md:py-5", i % 2 && "border-l", i > 1 && "max-lg:border-t", i === 2 && "lg:border-l");
+        const body = <><span className="block text-sm text-muted">{f.label}</span><span className={cn("num mt-0.5 block truncate font-head text-2xl", f.tone === "over" && "text-over", f.tone === "flag" && "text-flag-text")}>{f.value}</span>{f.note && <span className="block truncate text-sm text-muted">{f.note}</span>}</>;
+        return f.onClick ? <button key={f.label} type="button" onClick={f.onClick} className={cn(box, "transition-colors hover:bg-ground focus-visible:ring-inset focus-visible:ring-offset-0")}>{body}</button> : <div key={f.label} className={box}>{body}</div>;
+      })}
+    </div>
+  );
+}

@@ -3,11 +3,13 @@ import { Hand } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useCan } from "@/api/hooks";
 import { useAgents } from "@/features/approvals/use-outbox";
-import { Confirm, ErrorState, PageBody, PageHeader, Fold, SkeletonRows } from "@/ui";
+import { Confirm, ErrorState, Figures, PageBody, PageHeader, Fold, SkeletonRows } from "@/ui";
 import { Activity } from "./activity";
 import { AgentRow } from "./agent-row";
 
 type Agent = S["AgentOut"];
+
+const rate = (all: Agent[]) => { const as = all.reduce((n, a) => n + a.approved_unedited_30d, 0), of = as + all.reduce((n, a) => n + a.approved_edited_30d + a.dismissed_30d, 0); return of ? `${Math.round((as / of) * 100)}%` : "–"; };
 
 export function Agents() {
   const agents = useAgents();
@@ -29,7 +31,13 @@ export function Agents() {
       <PageHeader title="Agents" meta={<span>You decide how far each one may go.{pending > 0 && ` ${pending} ${pending === 1 ? "draft is" : "drafts are"} waiting for you.`}</span>} />
       <PageBody>
         <div className="min-w-0">
-          <p className="mb-8 flex items-start gap-2.5 text-muted"><Hand className="mt-0.5 size-4 shrink-0 " aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
+          {agents.data && <Figures items={[
+            { label: "At work", value: `${agents.data.filter((a) => a.mode !== "off").length} of ${agents.data.length}`, note: "The rest are switched off" },
+            { label: "Drafts for you", value: pending, note: "Nothing leaves before you say so", tone: pending ? "flag" : undefined },
+            { label: "Sent in 30 days", value: agents.data.reduce((n, a) => n + a.sent_30d, 0), note: "Emails, with or without your yes" },
+            { label: "Approved as written", value: rate(agents.data), note: "Of the drafts you decided on" },
+          ]} />}
+          <p className="mb-5 flex items-start gap-2.5 text-muted"><Hand className="mt-0.5 size-4 shrink-0 " aria-hidden />Prices, rate requests and money disputes always wait for a person, whatever is set here.</p>
           <div className="card">
             {agents.isPending ? <SkeletonRows rows={8} /> : agents.isError ? <ErrorState error={agents.error} retry={() => void agents.refetch()} /> : (
               <ul className="divide-y divide-line">

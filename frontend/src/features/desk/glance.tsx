@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { S } from "@/api/client";
+import { placeOf } from "@/app/status-strip";
 import { useShipments } from "@/features/shipments/data";
 import { fmtAgo } from "@/lib/format";
 import { RouteMap, shipmentLane, type Lane } from "@/map";
@@ -13,7 +14,6 @@ const Card = ({ title, to, more, children }: { title: string; to?: string; more?
   </section>
 );
 const EXAMPLE: Lane[] = [{ key: 1, from: "Shanghai", to: "Jeddah", mode: "sea", progress: 0.6, strong: true }, { key: 2, from: "Mumbai", to: "Jebel Ali", mode: "sea", progress: 0.35 }, { key: 3, from: "Rotterdam", to: "Jeddah", mode: "sea", progress: 0.5 }];
-const PLACE: Record<string, string> = { quote: "/quotes/", shipment: "/shipments/", thread: "/inbox/", invoice: "/invoices/", partner: "/vendors/", customer: "/customers/" };
 
 export function Glance({ desk, mail }: { desk: S["DeskOut"]; mail?: ReactNode }) {
   const moving = useShipments({ view: "active", limit: 100 });
@@ -42,11 +42,11 @@ export function Glance({ desk, mail }: { desk: S["DeskOut"]; mail?: ReactNode })
         {desk.handled.length ? (
           <ul className="border-t border-line px-3 py-2">
             {desk.handled.slice(0, 5).map((e) => {
-              const to = PLACE[e.entity_type], body = <><span className="line-clamp-2">{e.text}</span><span className="text-sm text-muted">{e.actor_name}, {fmtAgo(e.created_at)}</span></>;
-              return <li key={e.id}>{to ? <Link to={to + e.entity_id} className="block rounded px-3 py-2.5 transition-colors hover:bg-sunken/60">{body}</Link> : <div className="px-3 py-2.5">{body}</div>}</li>;
+              const to = placeOf(e), body = <><span className="line-clamp-2">{e.text}</span><span className="text-sm text-muted">{e.actor_name}, {fmtAgo(e.created_at)}</span></>;
+              return <li key={e.id}>{to ? <Link to={to} className="block rounded px-3 py-2.5 transition-colors hover:bg-sunken/60">{body}</Link> : <div className="px-3 py-2.5">{body}</div>}</li>;
             })}
           </ul>
-        ) : <p className="border-t border-line px-6 py-4 text-muted">Nothing yet. Sixteen agents are ready, and none sends anything before you say so.</p>}
+        ) : <p className="border-t border-line px-6 py-4 text-muted">Nothing yet. Eighteen agents are ready, and none sends anything before you say so.</p>}
       </Card>
       {mail}
     </aside>

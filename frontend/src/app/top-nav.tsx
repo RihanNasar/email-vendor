@@ -13,7 +13,7 @@ const Count = ({ n, on, className }: { n: number; on?: boolean; className?: stri
 const ROW = "flex h-full items-center gap-1 min-[1600px]:gap-1.5";
 const WORD = "relative flex h-9 items-center gap-1.5 whitespace-nowrap pl-2.5 pr-3.5 text-base";
 const LINK = cn(WORD, "place-link rounded-sm transition-colors focus-visible:ring-edge focus-visible:ring-offset-1 focus-visible:ring-offset-panel");
-const Rule = () => <span aria-hidden className="mx-1 hidden h-4 w-px bg-line xl:block" />;
+const Rule = () => <span aria-hidden className="mx-1 hidden h-4 w-px bg-line min-[1400px]:block" />;
 
 /**
  * Our mark is a flag on a mast, and so is the place you are on. The flag is a second copy of the whole row, white on ink,
@@ -52,8 +52,8 @@ export function TopNav({ badges }: { badges: Badges }) {
       <div ref={row} className={cn(ROW, "relative")}>
         {MAIN.map(link)}
         <Rule />
-        <span className="hidden items-center gap-1 min-[1600px]:gap-1.5 xl:flex">{ALSO.map(link)}</span>
-        <span className="xl:hidden">
+        <span className="hidden items-center gap-1 min-[1600px]:gap-1.5 min-[1400px]:flex">{ALSO.map(link)}</span>
+        <span className="min-[1400px]:hidden">
           <Menu align="start" trigger={<button type="button" data-here={also ? true : undefined} className={cn(LINK, also ? "text-ink" : "text-muted hover:text-ink")}>{more}</button>}>
             {ALSO.map((i) => <MenuItem key={i.to} icon={<i.icon />} onSelect={() => navigate(i.to)}>{i.label}</MenuItem>)}
           </Menu>
@@ -63,8 +63,8 @@ export function TopNav({ badges }: { badges: Badges }) {
             <div className={cn(ROW, "place-flag absolute inset-y-0 -left-2 right-0 bg-ink pl-2 text-ground")} style={{ clipPath: flagAt(spot.x + 8, spot.w) }}>
               {MAIN.map(word)}
               <Rule />
-              <span className="hidden items-center gap-1 min-[1600px]:gap-1.5 xl:flex">{ALSO.map(word)}</span>
-              <span className={cn(WORD, "xl:hidden")}>{more}</span>
+              <span className="hidden items-center gap-1 min-[1600px]:gap-1.5 min-[1400px]:flex">{ALSO.map(word)}</span>
+              <span className={cn(WORD, "min-[1400px]:hidden")}>{more}</span>
             </div>
           </div>
         )}

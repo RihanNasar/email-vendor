@@ -30,7 +30,7 @@ export function Connects() {
         {HAVE.map((x) => { const yes = on.includes(x), Icon = yes ? Check : Plus; return <button key={x} type="button" aria-pressed={yes} onClick={() => setOn((a) => (yes ? a.filter((y) => y !== x) : [...a, x]))} className={cn("flex h-12 items-center gap-2 rounded-full border px-5 text-md transition-colors md:h-14 md:px-7 md:text-lg", yes ? "border-ink bg-ink text-ground" : "border-line bg-panel hover:border-ink")}><Icon className="size-4" aria-hidden />{x}</button>; })}
       </div>
       <ul aria-live="polite" className="mt-10 min-h-[300px] md:mt-14">
-        {lines.map(([who, what]) => <li key={who.slice(0, 4)} className="unbox max-w-[34ch] py-2 font-head text-[24px] leading-[1.25] md:text-[34px]">{who} <span className="text-muted">{what}</span></li>)}
+        {lines.map(([who, what]) => <li key={who.slice(0, 6)} className="unbox max-w-[34ch] py-2 font-head text-[24px] leading-[1.25] md:text-[34px]">{who} <span className="text-muted">{what}</span></li>)}
         {!lines.length && <li className="py-2 font-head text-[24px] text-muted md:text-[34px]">Nothing? Then {NAME} works from your mailbox alone.</li>}
       </ul>
       <p className="mt-6 max-w-[80ch] text-sm text-muted">Gmail, Slack and WhatsApp are in every plan, the rest comes with Autopilot and Fleet. Set up under Settings with your own keys. Other shipping lines work too when they follow the DCSA standard and sign in with one key. Names belong to their owners, who are not partners of ours. CargoWise and SAP are new: try them on your test system first.</p>

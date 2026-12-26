@@ -1,6 +1,6 @@
-import { BarChart3, Bot, Building2, FileText, Inbox, Receipt, Ship, Sunrise, Truck, type LucideIcon } from "lucide-react";
+import { BarChart3, Bot, Building2, CheckSquare, FileText, Inbox, Receipt, Ship, Sunrise, Truck, type LucideIcon } from "lucide-react";
 
-export interface Place { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox"; key?: string }
+export interface Place { to: string; label: string; icon: LucideIcon; badge?: "today" | "inbox" | "outgoing"; key?: string }
 export type Badges = Record<NonNullable<Place["badge"]>, number>;
 
 /** Four places cover a normal day. The rest stands behind them, or under More where there is no room. */
@@ -17,6 +17,7 @@ export const RECORDS: Place[] = [
   { to: "/reports", label: "Reports", icon: BarChart3, key: "8" },
 ];
 export const AGENTS: Place = { to: "/agents", label: "Agents", icon: Bot };
-export const ALSO = [...RECORDS, AGENTS];
+const OUTGOING: Place = { to: "/approvals", label: "Outgoing", icon: CheckSquare, badge: "outgoing" };
+export const ALSO: Place[] = [OUTGOING, ...RECORDS, AGENTS];
 
 export const isAt = (to: string, pathname: string) => pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));

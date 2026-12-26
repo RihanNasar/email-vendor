@@ -7,8 +7,9 @@ import { plural } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import { RouteMap, shipmentLane } from "@/map";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, buttonClass, Empty, ErrorState, Menu, MenuItem, PageBody, PageHeader, SearchBox, Segmented, Skeleton } from "@/ui";
+import { Button, buttonClass, Empty, ErrorState, Figures, Menu, MenuItem, PageBody, PageHeader, SearchBox, Segmented, Skeleton } from "@/ui";
 import { useShipments, type View } from "./data";
+import { dayGap, todayIso } from "./dates";
 import { downloadSheet, JobSheet } from "./job-sheet";
 import { NewShipment } from "./new-shipment";
 import { VoyagePlan } from "./voyage-plan";
@@ -101,6 +102,12 @@ export function Shipments() {
                 </Empty></div>
           ) : (
             <>
+              {layout === "list" && view === "active" && !filtered && <Figures items={[
+                { label: "Under way", value: rows.filter((r) => r.status === "in_transit").length, note: `Of ${list.data.total} active`, onClick: () => set({ layout: "map" }) },
+                { label: "Need attention", value: rows.filter((r) => r.exception).length, note: "Held, late or in trouble", tone: rows.some((r) => r.exception) ? "over" : undefined, onClick: () => set({ view: "attention" }) },
+                { label: "Arrive this week", value: rows.filter((r) => r.eta && ["planned", "booked", "in_transit"].includes(r.status) && dayGap(todayIso(), r.eta) >= 0 && dayGap(todayIso(), r.eta) <= 7).length, note: "In the next seven days" },
+                { label: "Papers missing", value: rows.reduce((n, r) => n + r.docs_missing, 0), note: `On ${plural(rows.filter((r) => r.docs_missing).length, "shipment")}` },
+              ]} />}
               {layout === "map" && <p className="mb-6 text-sm text-muted">Positions are worked out from the dates, not tracked live.</p>}
               {layout === "map" && <div className="hidden md:block"><VoyagePlan rows={rows} dim={list.isPlaceholderData} /></div>}
               {layout === "board" && <div className="hidden md:block"><ShipmentBoard rows={rows} showDelivered={view === "delivered" || view === "all"} /></div>}

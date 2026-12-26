@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Building2, CheckSquare, CreditCard, FileText, LogOut, MailX, Monitor, Moon, Plus, Receipt, Search, Settings, Ship, Sun, Truck, Users, type LucideIcon,
+  Building2, CheckSquare, CreditCard, FileText, LogOut, Monitor, Moon, Plus, Receipt, Search, Settings, Ship, Sun, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { NAME } from "@/lib/brand";
-import { call, client, session } from "@/api/client";
+import { call, client, session, type S } from "@/api/client";
 import { keys, useAction, useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -15,9 +15,10 @@ import { countJobs } from "@/features/desk/queue";
 import { AGENTS, MAIN, RECORDS, type Badges, type Place } from "./places";
 import { BottomNav, TopNav } from "./top-nav";
 import { CommandPalette } from "./command-palette";
+import { Bells, StatusStrip } from "./status-strip";
 import { ShortcutSheet } from "./shortcut-sheet";
 
-const APPROVALS: Place = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare };
+const APPROVALS: Place = { to: "/approvals", label: "Outgoing mail", icon: CheckSquare, badge: "outgoing" };
 const SETTINGS: Place = { to: "/settings", label: "Settings", icon: Settings };
 const CLIENTS: Place = { to: "/clients", label: "Clients", icon: Users };
 
@@ -40,10 +41,10 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-function useBadges(): Badges {
+function useBadges(): Badges & { desk?: S["DeskOut"] } {
   const counts = useQuery({ queryKey: [...keys.threads, "counts"], queryFn: () => call(client.GET("/api/v1/threads/counts")), refetchInterval: 30_000 }).data;
   const desk = useQuery({ queryKey: keys.desk, queryFn: () => call(client.GET("/api/v1/desk")), refetchInterval: 60_000 }).data;
-  return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0 };
+  return { today: desk ? countJobs(desk) : 0, inbox: counts?.needs_reply ?? 0, outgoing: desk?.pending_approvals ?? 0, desk };
 }
 
 function DrawerLink({ item, onClick }: { item: Place; onClick: () => void }) {
@@ -169,14 +170,12 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="sr-only min-[1760px]:not-sr-only">{notice}</span>
             </NavLink>
           )}
-          {me && !me.mailbox_connected && me.has_data && me.permissions.includes("manage") && (
-            <NavLink to="/settings/mailbox" title="No mailbox is connected, so mail is not coming in or going out" className="relative flex h-9 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm text-muted transition-colors hover:bg-sunken hover:text-ink"><MailX className="size-[18px]" aria-hidden /><span aria-hidden className="absolute left-[23px] top-1.5 size-2 rounded-full bg-flag ring-2 ring-panel" /><span className="sr-only min-[1760px]:not-sr-only">Connect a mailbox</span></NavLink>
-          )}
+          <Bells desk={badges.desk} />
           {/* Asking and starting are one tool. New is white: the ink on this bar is the flag, and the page has its own main button. */}
           <div className="flex h-11 shrink-0 items-center rounded-full bg-sunken p-1">
-            <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask" aria-keyshortcuts="Control+K Meta+K" title={`Search or ask (${mac ? "⌘ K" : "Ctrl K"})`} className="flex h-9 items-center gap-2.5 rounded-full px-2.5 text-left text-muted transition-colors hover:text-ink min-[1440px]:pl-3 min-[1440px]:pr-4 min-[1600px]:w-52 min-[1600px]:pr-2.5">
+            <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask" aria-keyshortcuts="Control+K Meta+K" title={`Search or ask (${mac ? "⌘ K" : "Ctrl K"})`} className="flex h-9 items-center gap-2.5 rounded-full px-2.5 text-left text-muted transition-colors hover:text-ink min-[1600px]:pl-3 min-[1600px]:pr-4 min-[1600px]:w-52 min-[1600px]:pr-2.5">
               <Search className="size-4 shrink-0" aria-hidden />
-              <span className="hidden flex-1 whitespace-nowrap min-[1440px]:block">Search or ask</span>
+              <span className="hidden flex-1 whitespace-nowrap min-[1600px]:block">Search or ask</span>
               <span className="hidden text-xs min-[1600px]:block">{mac ? "⌘ K" : "Ctrl K"}</span>
             </button>
             {start.length > 0 && (
@@ -188,6 +187,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <AccountMenu />
         </div>
       </header>
+      <StatusStrip desk={badges.desk} me={me} />
       <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto focus-visible:ring-0">{children}</main>
       {!immersive && <BottomNav badges={badges} onMore={() => setMore(true)} />}
 

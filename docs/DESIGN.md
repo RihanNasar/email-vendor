@@ -13,7 +13,7 @@ offers to choose from, the price to send. Everything else is one line that says 
 (`Fold`). *Today* shows five jobs at most; opening one gives it the whole screen, and the next follows.
 
 **How much to show.** A list row answers three questions: who or where, what to do, by when. No more than five columns.
-A number is shown once per screen. Filters used now and then live behind one button. Leaving something out is fine only
+A list opens with four figures (`Figures`), counted from the data on the page. Filters used now and then live behind one button. Leaving something out is fine only
 when it is one click away, and never for fraud warnings, holds, lateness or money that is wrong.
 
 **Colour has a job.**
@@ -40,7 +40,8 @@ where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashe
 **Type.** One family, Host Grotesk. Titles (`font-head`) are larger, not heavier. Sentence case everywhere. No all-caps
 labels, no small line above a heading.
 
-**Layout.** 1280px for Today and lists, 920px for a quote or shipment. All nine places are in the bar at the top from 1280px on.
+**Layout.** 1280px for Today and lists, 920px for a quote or shipment. All ten places are in the bar at the top from 1400px on,
+and the line under it (`app/status-strip.tsx`) says how things stand on every page.
 The place you are on is our mark: an ink flag on a mast that stands on the bar's line and moves to where you go
 (`app/top-nav.tsx`). It is the only ink on the bar, so *New* is white. Counts there are ochre, because a person must act.
 Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
