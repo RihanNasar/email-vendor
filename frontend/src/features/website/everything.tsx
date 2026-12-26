@@ -16,9 +16,13 @@ const ALL: [string, string[]][] = [
   ["Your company", ["Seven roles, each with its own work list", "Reports on speed, win rate, margin and lanes", "Ask a question in plain words, get an answer from your records", "A history of who did what, agents included", "Several client companies on one installation, kept apart", "Works on a phone, in the browser"]],
 ];
 
-const ABOUT = ["Your mail, sorted and half answered", "From request to price, without retyping", "Any rate sheet in, no wrong bill out", "Every step, paper and deadline", "Trouble noticed early, plan B ready", "Pages for both, no login needed", "Who does what, and how it goes"];
+const ABOUT: Record<string, string> = {
+  "Inbox": "Your mail, sorted and half answered", "WhatsApp": "Next to your mail, read the same way", "Excel": "Your own sheet, in and out", "Quotes": "From request to price, without retyping",
+  "Rates and bills": "Any rate sheet in, no wrong bill out", "Getting paid": "From delivery to money in the bank", "Shipments": "Every step, paper and deadline", "When it goes wrong": "Trouble noticed early, plan B ready",
+  "Vendors and customers": "Pages for both, no login needed", "Your company": "Who does what, and how it goes",
+};
 
-/** Seven doors. Each opens on what is behind it, one at a time. */
+/** Ten doors. Each opens on what is behind it, one at a time. */
 export function Everything() {
   const [at, setAt] = useState(0), [title, items] = ALL[at];
   return (
@@ -26,12 +30,12 @@ export function Everything() {
       <div role="group" aria-label="Areas" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {ALL.map(([name], i) => (
           <button key={name} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={cn("flex items-baseline justify-between gap-4 rounded-md px-5 py-3.5 text-left transition-colors", i === at ? "bg-ink text-ground" : "bg-panel shadow-relief hover:bg-sunken")}>
-            <span className="font-head text-lg">{name}</span><span className={cn("text-right text-sm max-sm:hidden sm:max-lg:hidden", i === at ? "text-ground/70" : "text-muted")}>{ABOUT[i]}</span>
+            <span className="font-head text-lg">{name}</span><span className={cn("text-right text-sm max-sm:hidden sm:max-lg:hidden", i === at ? "text-ground/70" : "text-muted")}>{ABOUT[name]}</span>
           </button>
         ))}
       </div>
       <div key={title} aria-live="polite" className="unbox rounded-lg bg-panel p-6 shadow-relief md:p-9">
-        <h3 className="text-2xl">{title}</h3><p className="mt-1 text-muted lg:hidden">{ABOUT[at]}</p>
+        <h3 className="text-2xl">{title}</h3><p className="mt-1 text-muted lg:hidden">{ABOUT[title]}</p>
         <ul className="mt-5 divide-y divide-line">{items.map((x) => <li key={x} className="flex gap-3 py-3 text-md"><Check className="mt-1 size-4 shrink-0" aria-hidden />{x}</li>)}</ul>
         {title === "Rates and bills" && <p className="mt-4 text-sm text-muted">Rate sheets come with Autopilot and Fleet.</p>}
       </div>

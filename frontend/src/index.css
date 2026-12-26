@@ -133,52 +133,11 @@
   @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
 }
 
-/* The water under the website's head, its ports and the ship. See website/voyage.tsx. */
+/* The website's head: a mast and one flag, cut like the one in our mark. See website/halyard.tsx. */
 @layer components {
-  .ship, .wake { transition: transform 0.7s cubic-bezier(0.25, 0.7, 0.3, 1); }
-  .ship-body { left: 0; margin-left: -19.5px; transform-origin: 50% 100%; transition: scale 0.35s; animation: swell 5s ease-in-out infinite; }
-  @media (min-width: 1280px) { .ship-body { margin-left: -32px; } }
-  .ship[data-back="true"] .ship-body { scale: -1 1; }
-  .ship-box { opacity: 0; transform: translateY(-9px); transition: transform 0.45s cubic-bezier(0.4, 0, 0.6, 1.3), opacity 0.2s; }
-  .ship-box.is-loaded { opacity: 1; transform: none; }
-  @keyframes swell { 0%, 100% { rotate: -0.8deg; } 50% { rotate: 1deg; } }
-  @media (prefers-reduced-motion: reduce) { .ship-body { animation: none; } }
-  .port { @apply relative flex items-center rounded-sm px-2.5 pb-4 text-muted transition-colors hover:text-ink; }
-  /* A buoy on the line. */
-  .port::after { content: ""; @apply absolute -bottom-[4px] left-1/2 size-[7px] -translate-x-1/2 rounded-full border border-edge bg-ground; transition: translate 0.3s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s; }
-  .port:hover::after, .port[data-state="open"]::after { @apply border-ink; translate: 0 -5px; }
-  .port.is-past::after { @apply border-ink bg-ink; }
-  .port.is-here { @apply text-ink; } .port.is-here::after { @apply opacity-0; }
-  @media (min-width: 1400px) { .port { @apply px-3; } }
-  .port:focus-visible { box-shadow: none; }
-  .port:focus-visible::before { content: ""; @apply absolute inset-x-0.5 bottom-[34px] top-[18px] rounded-sm ring-2 ring-edge; }
-  /* The number comes out when asked for. */
-  .ring-up > span { display: grid; grid-template-columns: 0fr; transition: grid-template-columns 0.3s, margin 0.3s; }
-  .ring-up > span > span { @apply min-w-0 overflow-hidden; }
-  .ring-up:hover > span, .ring-up:focus-visible > span { grid-template-columns: 1fr; margin-left: 0.5rem; }
-}
-
-/* The menu on a phone: three containers on a stack. See website/halyard.tsx. */
-@layer components {
-  .stack-button { @apply relative -mr-1.5 size-12 shrink-0 rounded; }
-  .stack-button i { @apply absolute left-[9px] h-[9px] w-[30px] rounded-[1.5px] border-[1.5px] border-ink bg-panel; transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.3s; background-image: repeating-linear-gradient(90deg, transparent 0 3px, rgb(var(--ink) / 0.35) 3px 4px); }
-  .stack-button i:nth-child(1) { top: 9px; transform: translateX(3px); }
-  .stack-button i:nth-child(2) { @apply bg-ink; top: 19.5px; transform: translateX(-2px); }
-  .stack-button i:nth-child(3) { top: 30px; }
-  /* The rope that takes the middle one away. */
-  .stack-button i:nth-child(2)::before { content: ""; @apply absolute bottom-full left-1/2 h-20 w-px bg-ink; transform: scaleY(0); transform-origin: top; transition: transform 0.2s; }
-  .stack-button:hover i:nth-child(1) { transform: translate(-1px, -2px) rotate(-5deg); }
-  .stack-button.is-open i:nth-child(1) { transform: translateY(10.5px) rotate(45deg); transition-delay: 0.16s; }
-  .stack-button.is-open i:nth-child(3) { transform: translateY(-10.5px) rotate(-45deg); transition-delay: 0.22s; }
-  .stack-button.is-open i:nth-child(2) { transform: translateY(-64px) rotate(7deg); transition: transform 0.45s cubic-bezier(0.6, -0.3, 0.7, 0.4); }
-  .stack-button.is-open i:nth-child(2)::before { transform: none; }
-  .stack-menu { @apply fixed inset-x-0 bottom-0 top-[73px] overflow-y-auto overflow-x-hidden bg-ground; visibility: hidden; opacity: 0; transition: opacity 0.2s 0.12s, visibility 0s 0.35s; }
-  .stack-menu.is-open { visibility: visible; opacity: 1; transition: opacity 0.12s; }
-  .stack-item { position: relative; z-index: var(--i); /* the ropes of a lower box hang behind the ones above it */ transform: translateY(-115vh); transition: transform 0.28s ease-in; }
-  .stack-item::before, .stack-item::after { content: ""; @apply absolute bottom-full h-[115vh] w-px bg-ink/40; transition: opacity 0.25s; }
-  .stack-item::before { left: 22%; } .stack-item::after { right: 22%; }
-  .stack-menu.is-open .stack-item { transform: none; transition: transform 0.62s cubic-bezier(0.25, 1.18, 0.45, 1) calc(var(--i) * 65ms); }
-  .stack-menu.is-open .stack-item::before, .stack-menu.is-open .stack-item::after { opacity: 0; transition-delay: calc(var(--i) * 65ms + 0.55s); }
+  .mast { filter: drop-shadow(0 1px 1px rgb(var(--shadow) / 0.1)) drop-shadow(0 14px 22px rgb(var(--shadow) / 0.16)); }
+  .mast::before { content: ""; @apply absolute -left-[7px] -top-1.5 -bottom-4 z-10 w-[3px] rounded-full bg-ink; }
+  .pennant { clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%); }
 
   /* Questions on luggage tags, answers on printed slips. See website/faq.tsx. */
   .tag-ask { @apply relative flex min-h-[60px] items-center bg-panel py-3 pl-12 pr-5 text-left font-head text-[17px] leading-tight md:text-lg; clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 70%, 0 30%); transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s, color 0.2s; }

@@ -16,7 +16,7 @@ import { Everything } from "./everything";
 import { Game } from "./game";
 import { Day } from "./day";
 import { Ask } from "./faq";
-import { Head, type Place } from "./halyard";
+import { Head, TAIL, type Place } from "./halyard";
 import { PROBLEMS, Quay, sendFor } from "./quay";
 import { Scene } from "./scene";
 import { Voyage } from "./voyage";
@@ -45,20 +45,18 @@ export function Landing() {
     : mail ? <a href={mail} className={buttonClass("primary", size, className)}>Write to us</a>
     : door ? <Link to="/sign-in" className={buttonClass("primary", size, className)}>Sign in</Link>
     : size === "lg" ? <a href="#help" className={buttonClass("primary", size, className)}>See how it helps</a> : null;
+  // In the order of the page.
   const places: Place[] = [
-    { id: "day", label: "Your day", short: "Turn the clock" }, { id: "features", label: "Features", short: "Seven areas" }, { id: "play", label: "Play", short: "Find the mistake" }, { id: "crew", label: "Who decides", short: "Pull the lever" },
-    { id: "connects", label: "Connections", short: "What you use" }, ...(p.plans.length ? [{ id: "pricing", label: "Pricing", short: "Three plans" }] : []), { id: "ask", label: "Questions", short: "Pull a tag" },
+    { id: "day", label: "Your day", short: "Turn the clock" }, { id: "voyage", label: "One job", short: "From hello to paid" }, { id: "help", label: "How it helps", short: "Pick a box" },
+    { id: "features", label: "Features", short: "Ten areas", main: true }, { id: "play", label: "Play", short: "Find the mistake" }, { id: "crew", label: "Who decides", short: "Pull the lever" },
+    { id: "connects", label: "Connections", short: "What you use" }, ...(p.plans.length ? [{ id: "pricing", label: "Pricing", short: "Three plans", main: true }] : []), { id: "ask", label: "Questions", short: "Pull a tag", main: true },
   ];
   const wrap = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
   const months = Math.min(...p.plans.map(freeMonths));
   return (
     <div id="top" className="min-h-dvh overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
-      <Head places={places} phone={<div className="flex flex-wrap items-center gap-3">{start()}{call && <a href={call} className="num rounded-sm px-2 py-2 text-lg">{p.contact_phone}</a>}</div>}>
-        {call && <a href={call} title={p.contact_phone ?? undefined} className="ring-up num hidden h-10 items-center whitespace-nowrap rounded-full px-3 text-muted hover:text-ink sm:flex"><Phone className="size-4 shrink-0" aria-hidden /><span><span>{p.contact_phone}</span></span></a>}
-        {door && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
-        {(p.signup_open || call || mail) && <span data-port="talk" className="max-sm:hidden">{start({ size: "md" })}</span>}
-      </Head>
+      <Head places={places} call={call} phone={p.contact_phone} door={door} start={start()} tail={(p.signup_open || call || mail) && start({ size: "md", className: TAIL })} />
 
       <main id="main">
         <section className="overflow-x-clip">
@@ -76,7 +74,7 @@ export function Landing() {
           </dl>
         </section>
 
-        <section id="day" aria-labelledby="day-title" className={`${wrap} scroll-mt-20 py-20 md:py-32`}>
+        <section id="day" aria-labelledby="day-title" className={`${wrap} scroll-mt-28 py-20 md:py-32`}>
           <div className="mb-10 grid items-end gap-x-12 gap-y-5 md:mb-14 md:grid-cols-2">
             <h2 id="day-title" className="text-[34px] leading-[1.08] md:text-[60px]">Your day, with a purser on board</h2>
             <p className="max-w-[46ch] text-lg text-muted">On a ship, the purser is the officer who looks after the papers and the money. This one looks after yours. Turn the clock and watch.</p>
@@ -84,24 +82,24 @@ export function Landing() {
           <Day />
         </section>
 
-        <section id="voyage" aria-labelledby="voyage-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+        <section id="voyage" aria-labelledby="voyage-title" className={`${wrap} scroll-mt-28 pb-20 md:pb-32`}>
           <h2 id="voyage-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">One job, from hello to paid</h2>
           <p className="mb-8 mt-4 max-w-[44ch] text-lg text-muted md:mb-10">Other tools help with a piece of it. Here nothing is typed twice, because it never leaves the ship.</p>
           <Voyage />
         </section>
 
-        <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+        <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-28 pb-20 md:pb-32`}>
           <h2 id="help-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">What is on your desk today?</h2>
           <p className="mb-10 mt-4 text-lg text-muted md:mb-14">Pick a box. The crane does the rest.</p>
           <Quay />
         </section>
 
-        <section id="features" aria-labelledby="features-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+        <section id="features" aria-labelledby="features-title" className={`${wrap} scroll-mt-28 pb-20 md:pb-32`}>
           <h2 id="features-title" className="mb-10 max-w-[16ch] md:mb-14 text-[34px] leading-[1.08] md:text-[60px]">Everything on board</h2>
           <Everything />
         </section>
 
-        <section id="play" aria-labelledby="play-title" className="scroll-mt-20 pb-6 md:pb-12">
+        <section id="play" aria-labelledby="play-title" className="scroll-mt-28 pb-6 md:pb-12">
           <div className={wrap}>
             <div className="mb-10 grid items-center gap-x-10 gap-y-4 md:mb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
               <div><h2 id="play-title" className="max-w-[12ch] text-[34px] leading-[1.08] md:text-[60px]">Find the one that is wrong</h2><p className="mt-4 max-w-[40ch] text-lg text-muted">Carrier bills have one, now and then. Be the purser for a minute.</p></div>
@@ -111,18 +109,18 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-20 md:py-28`}>
+        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-28 py-20 md:py-28`}>
           <h2 id="crew-title" className="max-w-[15ch] text-[34px] leading-[1.08] md:text-[60px]">You are the captain. How fast?</h2>
           <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Eighteen agents, one lever here, one for each in the app. Pull it.</p>
           <Telegraph />
         </section>
 
-        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-28 pb-20 md:pb-32`}>
           <h2 id="connects-title" className="mb-10 max-w-[12ch] md:mb-14 text-[34px] leading-[1.08] md:text-[60px]">What do you work with?</h2>
           <Connects />
         </section>
 
-        {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-20 md:pb-32`}>
+        {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-28 pb-20 md:pb-32`}>
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
             <div><h2 className="text-[34px] leading-[1.1] md:text-[52px]">Three plans, one price each</h2><p className="mt-4 max-w-[52ch] text-lg text-muted">Choose the one that fits your desk today. Change it whenever you like.</p></div>
             <div className="flex items-center gap-3"><IntervalPick value={interval} onChange={setInterval} />{months > 0 && <span className="text-sm text-muted">{plural(months, "month")} free by the year</span>}</div>
@@ -133,7 +131,7 @@ export function Landing() {
           <p className="mt-6 text-muted">{p.signup_open && `Every trial has everything in ${p.plans.find((x) => x.key === "team")?.name}. When it ends you choose, and nothing you made is lost. `}Prices without tax.{(call || mail) && <> Something else, or your own server? <a href="#talk" className="link text-ink">Talk to us</a>.</>}</p>
         </section>}
 
-        <section id="ask" aria-labelledby="ask-title" className={`${wrap} scroll-mt-20 pb-20 md:pb-28`}>
+        <section id="ask" aria-labelledby="ask-title" className={`${wrap} scroll-mt-28 pb-20 md:pb-28`}>
           <h2 id="ask-title" className="text-[34px] leading-[1.08] md:text-[60px]">Before you ask</h2>
           <p className="mb-10 mt-4 text-lg text-muted md:mb-14">Pull a tag. The answer comes out of the machine.</p>
           <Ask />
