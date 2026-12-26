@@ -5,17 +5,18 @@
 @tailwind utilities;
 
 @layer base {
-  /* Cloud Dancer, Pantone 11-4201, is the ground. Lighter white lies on it; ink is the only strong colour. */
+  /* A white one shade above Cloud Dancer is the ground, Cloud Dancer itself what is sunk into it. Pure white lies on top;
+     ink is the only strong colour. */
   :root {
     color-scheme: light;
-    --ground: 240 238 233;
-    --panel: 250 249 246;
-    --sunken: 231 228 221;
+    --ground: 248 247 244;
+    --panel: 255 255 255;
+    --sunken: 240 238 233;
     --ink: 28 27 25;
     --muted: 99 95 88;
-    --line: 221 217 209;
+    --line: 227 224 217;
     --edge: 138 132 122;
-    --hull: 240 238 233;
+    --hull: 248 247 244;
     --hull-deep: 221 217 209;
     --hull-ink: 28 27 25;
     --hull-muted: 99 95 88;
@@ -34,9 +35,9 @@
     --transit: 76 86 94;
     --transit-soft: 227 229 227;
     --sea: 240 238 233;
-    --sea-shoal: 229 225 217;
+    --sea-shoal: 230 227 220;
     --sea-text: 99 95 88;
-    --land: 250 249 246;
+    --land: 252 251 249;
     --land-coast: 214 209 199;
     --shadow: 74 66 52;
   }
@@ -100,6 +101,10 @@
   /* White on white: the one thing on the page to act on is lifted off the ground by a soft shadow. */
   .relief { @apply rounded-lg bg-panel shadow-relief; }
   .relief > .sheet, .fold .sheet { @apply border-t-0; }
+  /* A list on a sheet of its own. */
+  .card { @apply relief overflow-hidden px-5 py-1 md:px-7 md:py-2; }
+  .card .data-table :is(th, td):first-child { @apply pl-0; }
+  .card .data-table :is(th, td):last-child { @apply pr-0; }
   .num { font-variant-numeric: tabular-nums; }
   .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
   .data-table { @apply w-full border-collapse text-base; }
@@ -110,7 +115,58 @@
   .sheet .data-table :is(th, td):first-child { @apply pl-0; }
   .sheet .data-table :is(th, td):last-child { @apply pr-0; }
   .data-table tbody tr[data-link] { @apply cursor-pointer transition-colors hover:bg-panel/70; }
+  .card .data-table tbody tr[data-link] { @apply hover:bg-ground; }
   /* The website's pictures fade into the page. */
   .scene-top { mask-image: linear-gradient(transparent, #000 22%, #000 86%, transparent); }
   .scene-round { mask-image: radial-gradient(closest-side, #000 84%, transparent); }
+}
+
+/* The website's boxes: ribbed clay, seen from the front with a little of the top. */
+@layer components {
+  .clay-box {
+    @apply bg-panel text-ink;
+    background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(var(--shadow) / 0.055) 7px 8px, transparent 8px 12px);
+    box-shadow: inset 0 0 0 1px rgb(var(--line)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 14px 24px -14px rgb(var(--shadow) / 0.35);
+  }
+  .clay-box:hover, .clay-box-on { box-shadow: inset 0 0 0 1px rgb(var(--ink)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 26px 34px -16px rgb(var(--shadow) / 0.4); }
+  .unbox { animation: unbox 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
+}
+
+/* The menu on a phone: three containers on a stack. See website/halyard.tsx. */
+@layer components {
+  .stack-button { @apply relative -mr-1.5 size-12 shrink-0 rounded; }
+  .stack-button i { @apply absolute left-[9px] h-[9px] w-[30px] rounded-[1.5px] border-[1.5px] border-ink bg-panel; transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.3s; background-image: repeating-linear-gradient(90deg, transparent 0 3px, rgb(var(--ink) / 0.35) 3px 4px); }
+  .stack-button i:nth-child(1) { top: 9px; transform: translateX(3px); }
+  .stack-button i:nth-child(2) { @apply bg-ink; top: 19.5px; transform: translateX(-2px); }
+  .stack-button i:nth-child(3) { top: 30px; }
+  /* The rope that takes the middle one away. */
+  .stack-button i:nth-child(2)::before { content: ""; @apply absolute bottom-full left-1/2 h-20 w-px bg-ink; transform: scaleY(0); transform-origin: top; transition: transform 0.2s; }
+  .stack-button:hover i:nth-child(1) { transform: translate(-1px, -2px) rotate(-5deg); }
+  .stack-button.is-open i:nth-child(1) { transform: translateY(10.5px) rotate(45deg); transition-delay: 0.16s; }
+  .stack-button.is-open i:nth-child(3) { transform: translateY(-10.5px) rotate(-45deg); transition-delay: 0.22s; }
+  .stack-button.is-open i:nth-child(2) { transform: translateY(-64px) rotate(7deg); transition: transform 0.45s cubic-bezier(0.6, -0.3, 0.7, 0.4); }
+  .stack-button.is-open i:nth-child(2)::before { transform: none; }
+  .stack-menu { @apply fixed inset-x-0 bottom-0 top-[73px] overflow-y-auto overflow-x-hidden bg-ground; visibility: hidden; opacity: 0; transition: opacity 0.2s 0.12s, visibility 0s 0.35s; }
+  .stack-menu.is-open { visibility: visible; opacity: 1; transition: opacity 0.12s; }
+  .stack-item { position: relative; z-index: var(--i); /* the ropes of a lower box hang behind the ones above it */ transform: translateY(-115vh); transition: transform 0.28s ease-in; }
+  .stack-item::before, .stack-item::after { content: ""; @apply absolute bottom-full h-[115vh] w-px bg-ink/40; transition: opacity 0.25s; }
+  .stack-item::before { left: 22%; } .stack-item::after { right: 22%; }
+  .stack-menu.is-open .stack-item { transform: none; transition: transform 0.62s cubic-bezier(0.25, 1.18, 0.45, 1) calc(var(--i) * 65ms); }
+  .stack-menu.is-open .stack-item::before, .stack-menu.is-open .stack-item::after { opacity: 0; transition-delay: calc(var(--i) * 65ms + 0.55s); }
+
+  /* Questions on luggage tags, answers on printed slips. See website/faq.tsx. */
+  .tag-ask { @apply relative flex min-h-[60px] items-center bg-panel py-3 pl-12 pr-5 text-left font-head text-[17px] leading-tight md:text-lg; clip-path: polygon(18px 0, 100% 0, 100% 100%, 18px 100%, 0 70%, 0 30%); transform: rotate(var(--tilt)); transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s, color 0.2s; }
+  .tag-ask:hover { transform: rotate(calc(var(--tilt) * -1.6)) translateY(-3px); }
+  .tag-ask.is-on { @apply bg-ink text-ground; transform: rotate(0) translateX(8px); }
+  .tag-ask:focus-visible { @apply underline decoration-2 underline-offset-4 ring-0; }
+  .tag-hole { @apply absolute left-[17px] top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-edge bg-ground; }
+  .printer-light { @apply size-2.5 rounded-full bg-flag; animation: blink 0.16s steps(2) 6; }
+  .slip { position: absolute; inset-inline: 1.25rem; top: 0; filter: drop-shadow(0 12px 16px rgb(var(--shadow) / 0.16)); }
+  .slip-paper { @apply bg-panel px-6 pb-9 pt-10; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 95% 100%, 90% calc(100% - 9px), 85% 100%, 80% calc(100% - 9px), 75% 100%, 70% calc(100% - 9px), 65% 100%, 60% calc(100% - 9px), 55% 100%, 50% calc(100% - 9px), 45% 100%, 40% calc(100% - 9px), 35% 100%, 30% calc(100% - 9px), 25% 100%, 20% calc(100% - 9px), 15% 100%, 10% calc(100% - 9px), 5% 100%, 0 calc(100% - 9px)); }
+  .slip-new { clip-path: inset(0 -40px -40px); } .slip-new .slip-paper { animation: print 0.85s steps(11) both; }
+  .slip-old { transform: translateY(16px) rotate(var(--turn)); transition: transform 0.4s; } .slip-old .slip-paper { @apply bg-sunken text-transparent; }
+  .slip-old .slip-paper * { color: transparent; border-color: transparent; }
+  @keyframes print { from { transform: translateY(-100%); } }
+  @keyframes blink { 50% { opacity: 0.15; } }
 }

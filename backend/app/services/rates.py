@@ -33,6 +33,18 @@ def get(db: Session, sheet_id: int) -> RateSheet:
     return row
 
 
+HAND = "Added by hand"
+
+
+def usable(row: dict[str, Any]) -> bool:
+    """A row somebody still has to look at counts for nothing, and neither does one they left out."""
+    return not row.get("check") and not row.get("out")
+
+
+def to_check(sheet: RateSheet) -> int:
+    return sum(bool(r.get("check")) and not r.get("out") for r in [*sheet.rows, *sheet.general])
+
+
 def add(db: Session, partner: Partner, file: File, *, source: str, actor: Actor) -> RateSheet:
     """A draft, for a person to look at. Raises rate_reader.Unreadable."""
     reading = rate_reader.read(files.load(db, file) or b"", file.filename)
@@ -46,7 +58,7 @@ def add(db: Session, partner: Partner, file: File, *, source: str, actor: Actor)
         status="draft",
         valid_from=reading.valid_from,
         valid_until=reading.valid_until,
-        lane_count=len(reading.rows),
+        lane_count=sum(usable(r) for r in reading.rows),
         rows=reading.rows,
         general=reading.general,
         notes=reading.notes,
@@ -54,7 +66,9 @@ def add(db: Session, partner: Partner, file: File, *, source: str, actor: Actor)
     )
     db.add(sheet)
     db.flush()
-    text = f"Rate sheet {file.filename} read: {len(reading.rows)} rates. Check it before it is used."
+    waiting_ = to_check(sheet)
+    text = f"Rate sheet {file.filename} read: {sheet.lane_count} rates"
+    text += f", {waiting_} more to check." if waiting_ else ". Check it before it is used."
     record(db, "partner", partner.id, "rate_sheet", text, actor, sheet_id=sheet.id)
     return sheet
 
@@ -66,8 +80,10 @@ def update(db: Session, sheet: RateSheet, changes: dict[str, Any], actor: Actor)
     if sheet.valid_from and sheet.valid_until and sheet.valid_until < sheet.valid_from:
         raise HTTPException(400, "The rates end before they start")
     status = changes.get("status")
+    if status == "active" and not any(map(usable, sheet.rows)):
+        raise HTTPException(400, "There is no rate to use yet. Check the rows first, or add them by hand.")
     if status == "active" and sheet.valid_until is None:
-        if any(row.get("valid_until") is None for row in sheet.rows):
+        if any(row.get("valid_until") is None for row in sheet.rows if usable(row)) or not any(map(usable, sheet.rows)):
             raise HTTPException(400, "Say until when these rates hold. The sheet does not give an end date.")
     if status and status != sheet.status:
         sheet.status = status
@@ -78,6 +94,106 @@ def update(db: Session, sheet: RateSheet, changes: dict[str, Any], actor: Actor)
     db.flush()
     if status or {"valid_from", "valid_until"} & set(changes):
         _recheck(db, sheet.partner_id)
+
+
+def edit_row(db: Session, sheet: RateSheet, body: s.RateRowIn, actor: Actor) -> None:
+    """A person completes, corrects, adds or leaves out one row. What they save counts as checked."""
+    if sheet.status == "retired":
+        raise HTTPException(409, "This sheet is no longer used")
+    general = body.general
+    # New lists, because changes inside a JSON column are not noticed.
+    rows = [dict(r) for r in (sheet.general if general else sheet.rows)]
+    if body.index is None:
+        if len(rows) >= rate_reader.MAX_LANES:
+            raise HTTPException(409, "This sheet has too many rows already")
+        old: dict[str, Any] = {"tab": HAND, "row": sum(r["tab"] == HAND for r in rows) + 1, "charges": [], "breaks": []}
+        rows.append(old)
+        at = len(rows) - 1
+    else:
+        at = body.index
+        if at >= len(rows) or (rows[at]["tab"], rows[at]["row"]) != (body.tab, body.row):
+            raise HTTPException(409, "This sheet changed a moment ago. Reload the page and try again.")
+        old = rows[at]
+    if body.out is not None and body.index is not None and not body.charges and not body.breaks:
+        rows[at] = {**old, "out": body.out}
+        said = "left out" if body.out else "taken back"
+    else:
+        rows[at] = _edited(sheet, old, body, general) | {"by": actor.name[:255]}
+        said = "added by hand" if body.index is None else "checked"
+    if general:
+        sheet.general = rows
+    else:
+        sheet.rows, sheet.lane_count = rows, sum(usable(r) for r in rows)
+    db.flush()
+    row = rows[at]
+    what = row["charges"][0]["label"] if general else f"{row['origin']} to {row['destination']}"
+    where = "" if row["tab"] == HAND else f" ({row['tab']}, {row['row']})"
+    record(db, "partner", sheet.partner_id, "rate_sheet", f"{sheet.filename}: {what}{where} {said}", actor)
+    if sheet.status == "active":
+        _recheck(db, sheet.partner_id)
+
+
+def confirm(db: Session, sheet: RateSheet, indexes: list[int], actor: Actor) -> int:
+    """A person compared these with the file and they are right as they were read. What still lacks something stays."""
+    rows, done = [dict(r) for r in sheet.rows], 0
+    for i in set(indexes):
+        if i >= len(rows) or not rows[i].get("check") or rows[i].get("out"):
+            continue
+        row = rows[i]
+        priced = [c["amount"] for c in row["charges"]] + [b["amount"] for b in row["breaks"]]
+        boxed = row["unit"] != "container" or row["equipment"]
+        if row["origin"] and row["destination"] and boxed and priced and all(priced):
+            rows[i], done = row | {"check": None, "by": actor.name[:255]}, done + 1
+    if done:
+        sheet.rows, sheet.lane_count = rows, sum(usable(r) for r in rows)
+        db.flush()
+        record(db, "partner", sheet.partner_id, "rate_sheet", f"{sheet.filename}: {done} rates checked", actor)
+        if sheet.status == "active":
+            _recheck(db, sheet.partner_id)
+    return done
+
+
+def _edited(sheet: RateSheet, old: dict[str, Any], body: s.RateRowIn, general: bool) -> dict[str, Any]:
+    currency = body.currency or old.get("currency") or sheet.partner.currency
+    before = [*old.get("charges", [])]
+    charges = []
+    for i, c in enumerate(body.charges):
+        # The place on the page stays with the figure it was read from, also when the figure is put right.
+        was = before[i] if i < len(before) else None
+        cell = was["cell"] if was else f"row {old['row']}"
+        charges.append({**c.model_dump(), "size": was.get("size") if was else None, "cell": cell})
+    new = {**old, "currency": currency, "check": None, "out": False, "charges": charges}
+    if general:
+        if len(charges) != 1:
+            raise HTTPException(400, "Give the charge a name and an amount")
+        return new
+    origin, destination = (rate_reader.city(x.strip()) if x else "" for x in (body.origin, body.destination))
+    if not origin or not destination:
+        raise HTTPException(400, "Fill in where the lane begins and where it ends")
+    cells = {b["from"]: b["cell"] for b in old.get("breaks", [])}
+    breaks = [
+        {"from": b.from_kg, "amount": b.amount, "cell": cells.get(b.from_kg, f"row {old['row']}")}
+        for b in sorted(body.breaks, key=lambda b: b.from_kg)
+    ]
+    if not charges and not breaks:
+        raise HTTPException(400, "A rate needs a price")
+    unit = "kg" if breaks else next((c["per"] for c in charges if c["label"] == "Freight"), charges[0]["per"])
+    equipment = rate_reader.box(body.equipment or "") if unit == "container" else None
+    if unit == "container" and equipment is None:
+        raise HTTPException(400, "Say which container this price is for, such as 20 or 40HC")
+    mode = body.mode or old.get("mode") or ("air" if breaks else "sea" if unit in ("container", "cbm") else None)
+    empty = {
+        "transit_days": None,
+        "free_days": None,
+        "valid_from": None,
+        "valid_until": None,
+        "carrier": None,
+        "remarks": None,
+    }
+    return empty | new | {
+        "origin": origin[:120], "destination": destination[:120], "unit": unit, "equipment": equipment, "mode": mode,
+        "breaks": breaks, "minimum": body.minimum,
+    }  # fmt: skip
 
 
 def _recheck(db: Session, partner_id: int) -> None:
@@ -217,7 +333,7 @@ def price(job: Quote | Shipment, sheet: RateSheet, on: date, *, highest: bool = 
     Where several rows fit, a quote takes the cheapest and says so. A bill is held against the dearest: we do not
     accuse a carrier over a row they may not have meant.
     """
-    lane = [r for r in sheet.rows if _on_lane(job, r) and _holds(sheet, r, on)]
+    lane = [r for r in sheet.rows if usable(r) and _on_lane(job, r) and _holds(sheet, r, on)]
     exact = [r for r in lane if r["destination"] == _place(job.destination) and r["origin"] == _place(job.origin)]
     lane = exact or lane
     wanted = boxes(job.equipment)
@@ -272,10 +388,10 @@ def assumptions(found: dict[str, Any]) -> list[str]:
         for r in found["rows"]
         if r.get("remarks")
     ]
-    if sheet.general:
+    if any(map(usable, sheet.general)):
         listed = [
             f"{c['label']} {g['currency']} {_figure(c['amount'])} per {c['per']}"
-            for g in sheet.general
+            for g in filter(usable, sheet.general)
             for c in g["charges"]
         ]
         more = f" and {len(listed) - 4} more" if len(listed) > 4 else ""
@@ -362,7 +478,7 @@ def general_charge(found: dict[str, Any], label: str, shipment: Shipment) -> Opt
 
     many = {"container": sum(n for n, _ in boxes(shipment.equipment)) or 1, "shipment": 1}
     many |= {"kg": shipment.weight_kg or 0, "cbm": shipment.volume_cbm or 0}
-    for group in found["sheet"].general:
+    for group in filter(usable, found["sheet"].general):
         for charge in group["charges"]:
             if charge_key(charge["label"]) == charge_key(label) and group["currency"] == found["currency"]:
                 total = charge["amount"] * many[charge["per"]]
@@ -389,6 +505,7 @@ def to_row(sheet: RateSheet, today: Optional[date] = None) -> s.RateSheetRow:
         ended=ended,
         lane_count=sheet.lane_count,
         skipped_count=len(sheet.skipped or []),
+        check_count=to_check(sheet),
         activated_at=sheet.activated_at,
         activated_by=sheet.activated_by,
         created_at=sheet.created_at,
@@ -398,25 +515,38 @@ def to_row(sheet: RateSheet, today: Optional[date] = None) -> s.RateSheetRow:
 def to_out(db: Session, sheet: RateSheet) -> s.RateSheetOut:
     return s.RateSheetOut(
         **to_row(sheet).model_dump(),
-        rows=sheet.rows,
-        general=sheet.general,
+        rows=[{**r, "index": i} for i, r in enumerate(sheet.rows)],
+        general=[{**r, "index": i} for i, r in enumerate(sheet.general)],
         notes=sheet.notes or [],
         skipped=sheet.skipped or [],
         file=files.to_out(db, db.get(File, sheet.file_id) if sheet.file_id else None),
     )
 
 
-def looks_like_rates(db: Session, partner: Partner, file: File) -> Optional[RateSheet]:
+_PICTURES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp")
+_ABOUT_RATES = re.compile(r"\b(?:rates?|tariffs?|pricelist|prices?|pricing|contract)\b", re.I)
+
+
+def looks_like_rates(db: Session, partner: Partner, file: File, *, subject: str = "") -> Optional[RateSheet]:
     """A sheet that came by mail. Silent when it is any other spreadsheet."""
-    if not file.filename.lower().endswith((".xlsx", ".xlsm", ".csv")):
+    name = file.filename.lower()
+    if not name.endswith((".xlsx", ".xlsm", ".csv", ".pdf", *_PICTURES)):
         return None
+    if name.endswith(_PICTURES) or (name.endswith(".pdf") and len(file.text or "") < 50):
+        # Reading a picture takes a while, and most of them are signatures and delivery notes.
+        if not _ABOUT_RATES.search(re.sub(r"[_\W\d]+", " ", f"{file.filename} {subject}")):
+            return None
+    if file.filename.lower().endswith(".pdf") and (file.doc_type or "other") != "other":
+        return None  # a bill of lading also has a port of loading and a list of figures
     if db.scalar(select(RateSheet.id).where(RateSheet.file_id == file.id)):
         return None
     try:
         reading = rate_reader.read(files.load(db, file) or b"", file.filename)
     except rate_reader.Unreadable:
         return None
-    if len(reading.rows) < 3:  # a price or two is an answer to a question, not a rate sheet
+    if sum(map(usable, reading.rows)) < 3 and not (
+        reading.scanned and len(reading.rows) >= 3
+    ):  # a price or two is an answer to a question, not a rate sheet
         return None
     return add(db, partner, file, source="email", actor=Actor.agent("rate_finder"))
 

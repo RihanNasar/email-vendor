@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertOctagon, Ban, ChevronLeft, ClipboardCopy, Mail, MoreHorizontal, RotateCcw, Ship } from "lucide-react";
+import { AlertOctagon, Ban, ChevronLeft, ClipboardCopy, Mail, MoreHorizontal, RotateCcw, Ship, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, type S } from "@/api/client";
 import { useCan } from "@/api/hooks";
-import { daysUntil, fmtAgo, fmtDate } from "@/lib/format";
+import { daysUntil, fmtDate } from "@/lib/format";
 import { SHIPMENT_STATUS } from "@/lib/labels";
 import { shipmentLane } from "@/map";
 import { LaneHeader } from "@/map/lane-header";
 import {
-  Button, buttonClass, Confirm, CopyButton, Dialog, Empty, ErrorState, Field, FileChip, Fold, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,
-  NoteBox, PageBody, Panel, Ref, Skeleton, Tag, Textarea,
+  Button, buttonClass, Confirm, CopyButton, Empty, ErrorState, FileChip, Fold, History, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator,
+  NoteBox, PageBody, Panel, Ref, Skeleton, Tag,
 } from "@/ui";
 import { asTable } from "./copy";
 import { cutoffNote, Cutoffs, hasCutoffs } from "./cutoffs";
@@ -21,7 +21,10 @@ import { DraftDialog } from "./draft-dialog";
 import { FreeTimePanel, hasFreeTime } from "./free-time";
 import { Journey } from "./journey";
 import { MoneyPanel } from "./money";
+import { ProblemBanner, ProblemDialog } from "./problem";
+import { ReplacementDialog } from "./replacement";
 import { freeTimeText } from "./row-parts";
+import { Tracking, trackingNote } from "./tracking";
 
 type Shipment = S["ShipmentOut"];
 
@@ -43,9 +46,11 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
   const actions = useShipmentActions(s.id);
   const [draft, setDraft] = useState<{ item: S["OutboxOut"]; title: string } | null>(null);
   const [problem, setProblem] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const ask = () => actions.requestDocuments.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Ask for documents" }) });
   const update = () => actions.sendUpdate.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: "Update for the customer" }) });
+  const askVendor = () => actions.askVendor.mutate(undefined, { onSuccess: (item) => setDraft({ item, title: `Ask ${s.partner?.company ?? "the vendor"}` }) });
   const cancelled = s.status === "cancelled";
   const cut = cutoffNote(s.cutoffs);
   const [cutOpen, setCutOpen] = useState<boolean | null>(null);
@@ -75,6 +80,7 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
             {canEdit && (
               <Menu trigger={<IconButton label="More actions"><MoreHorizontal /></IconButton>}>
                 <MenuItem icon={<ClipboardCopy />} onSelect={copy}>Copy all details</MenuItem>
+                {!s.exception && s.can_ask_vendor && <MenuItem icon={<Truck />} onSelect={askVendor}>Ask the vendor</MenuItem>}
                 {!s.exception && !cancelled && <MenuItem icon={<AlertOctagon />} onSelect={() => setProblem(true)}>Report a problem</MenuItem>}
                 {!cancelled && (
                   <>
@@ -93,10 +99,11 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
         }>
         <Arrival shipment={s} />
       </LaneHeader>
-      {s.exception && <ProblemBanner shipment={s} actions={actions} canEdit={canEdit} onEdit={() => setProblem(true)} />}
+      {s.exception && <ProblemBanner shipment={s} actions={actions} canEdit={canEdit} onEdit={() => setProblem(true)} onAsk={askVendor} onReplace={() => setReplacing(true)} />}
       <PageBody className="max-w-[920px] pt-6">
         <div className="relief mb-8 px-5 py-2 md:px-8 md:py-4"><Journey shipment={s} actions={actions} canEdit={canEdit} /></div>
         {hasCutoffs(s) && <Fold title="Cut-offs" note={<span className={cut.tone}>{cut.text}</span>} open={cutOpen ?? cut.close} onOpenChange={setCutOpen}><Cutoffs shipment={s} actions={actions} canEdit={canEdit} /></Fold>}
+        {s.tracking && <Fold title="Carrier tracking" note={trackingNote(s.tracking)}><Tracking shipment={s} tracking={s.tracking} actions={actions} canEdit={canEdit} /></Fold>}
         <Fold title="Documents" note={missing ? <span className="text-flag-text">{missing} missing</span> : s.documents.length ? "All here" : "None needed"}>{documents}</Fold>
         {clock && <Fold title="Free time" note={s.free_time ? <span className={freeTimeText(s.free_time).tone}>{freeTimeText(s.free_time).text}</span> : "Not set"}>{clock}</Fold>}
         <Fold title="Details" note={s.commodity}><div className="grid gap-x-12 gap-y-8 md:grid-cols-2 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:text-muted"><Details shipment={s} actions={actions} canEdit={canEdit && !cancelled} /></div></Fold>
@@ -105,6 +112,7 @@ function Loaded({ shipment: s, embedded }: { shipment: Shipment; embedded: boole
         <Fold title="Notes and history"><HistoryPanel id={s.id} actions={actions} canEdit={canEdit} /></Fold>
       </PageBody>
       {problem && <ProblemDialog shipment={s} actions={actions} onClose={() => setProblem(false)} />}
+      {replacing && <ReplacementDialog shipment={s} actions={actions} onClose={() => setReplacing(false)} />}
       <DraftDialog draft={draft?.item ?? null} title={draft?.title ?? ""} onClose={() => setDraft(null)} />
       <Confirm open={cancelling} onOpenChange={setCancelling} title={`Cancel ${s.ref}?`} action="Cancel shipment" pending={actions.patch.isPending}
         onConfirm={() => actions.patch.mutate({ status: "cancelled" }, { onSuccess: () => setCancelling(false) })}>
@@ -125,41 +133,6 @@ function Arrival({ shipment: s }: { shipment: Shipment }) {
       <p className="text-sm text-muted">{landed ? "Arrived" : days < 0 ? "Should have arrived" : "Arrives"}</p>
       <p className="num font-head text-3xl">{fmtDate(day)}{!landed && days >= 0 && <span className="ml-3 font-sans text-lg font-normal tracking-normal text-muted">{days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}</span>}</p>
     </div>
-  );
-}
-
-function ProblemBanner({ shipment: s, actions, canEdit, onEdit }: { shipment: Shipment; actions: ShipmentActions; canEdit: boolean; onEdit: () => void }) {
-  return (
-    <div role="status" className="mx-5 mt-8 flex max-w-[840px] flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-over-soft px-5 py-4 md:mx-auto">
-      <AlertOctagon className="size-5 shrink-0 text-over" aria-hidden />
-      <div className="min-w-0 flex-1 basis-60">
-        <p className="break-words font-medium text-over">On hold: {s.exception}</p>
-        <p className="text-sm">Reported {fmtAgo(s.exception_at)}. The customer sees that it is on hold, not why.</p>
-      </div>
-      {canEdit && (
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={onEdit}>Edit</Button>
-          <Button size="sm" loading={actions.patch.isPending} onClick={() => actions.patch.mutate({ exception: null })}>Problem solved</Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const REASONS = ["Held by customs for inspection", "Vessel delayed", "Cargo rolled to the next vessel", "Documents rejected", "Cargo damaged", "Waiting for payment"];
-
-function ProblemDialog({ shipment, actions, onClose }: { shipment: Shipment; actions: ShipmentActions; onClose: () => void }) {
-  const [text, setText] = useState(shipment.exception ?? "");
-  const save = () => actions.patch.mutate({ exception: text.trim() }, { onSuccess: onClose });
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }} size="sm" title={shipment.exception ? "Change the problem" : "Report a problem"}
-      description="Puts the shipment at the top of everyone's list until it is solved."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!text.trim()} loading={actions.patch.isPending} onClick={save}>{shipment.exception ? "Save" : "Put on hold"}</Button></>}>
-      <Field label="What is wrong" hint="For your team. The customer only sees that it is on hold.">
-        <Textarea rows={3} value={text} autoFocus maxLength={1000} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) save(); }} />
-      </Field>
-      {!shipment.exception && <div className="mt-3 flex flex-wrap gap-1.5">{REASONS.map((r) => <Button key={r} size="sm" onClick={() => setText(r)}>{r}</Button>)}</div>}
-    </Dialog>
   );
 }
 

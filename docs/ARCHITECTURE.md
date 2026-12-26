@@ -16,7 +16,7 @@ backend/app
   ai/          one client, the prompts, and rule-based fallbacks for when there is no key
   automation/  registry (what each agent may do), config, runner (what they do)
   api/         thin routes: parse, call a service, commit, return a schema
-  worker.py    the loop: sync mail, send the outbox, run agents
+  worker.py    the loop: sync mail, send the outbox, run agents, tell and ask other systems
 ```
 
 ## Many companies, many roles
@@ -51,6 +51,28 @@ can work for several companies.
    sandboxed frame.
 5. **Every route needs a login** except login, setup, health, signed file links and `/public/*`.
 6. **Vendors never see** the customer, other vendors or our prices. **Customers never see** cost, margin or vendors.
+
+7. **Every call to an address a client typed goes through `core/outbound.request()`.** It allows public https addresses
+   only, connects to the very address it checked, and follows no redirects.
+8. **A system's key is not a login.** It opens `/system/*` (`api/system.py`) and nothing else. It cannot send mail, set a
+   price or approve a bill.
+
+## Other systems
+
+`events.record()` calls `domain/topics.announce()`, which writes a `Delivery` for every connection that asked for this kind of
+event, in the same transaction. The worker sends them (`services/connections.py`): in order for each connection, at least
+once. So a new kind of notice needs a topic, and nothing at the place where the thing happens.
+
+`services/carriers.py` asks shipping lines and keeps the answer in `Tracking`, apart from the shipment. It takes over only
+what the line changed since last time, only at the shipment's own origin and destination, and takes back only a problem it
+raised itself.
+
+`services/disruptions.py` finds trouble in mail with fixed rules. It marks the shipment and quotes the sentence; writing to
+anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one
+cell they are kept apart, so the reader reports them and never joins them.
+
+Scanned sheets are read by Tesseract on this server (`services/scans.py`), three times, and a figure is sure only when two
+readings agree. A row that is not certain has `check` set, and `rates.usable()` keeps it out of every price until a person confirms it.
 
 ## Conventions
 

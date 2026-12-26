@@ -142,6 +142,8 @@ class Company:
         _, offered = self.received(CUSTOMER, "/p/quote/")
         assert "Gulf Line" not in offered and f"{price:,.0f}" not in offered  # neither the vendor nor our cost
         token = re.search(r"/p/quote/([\w-]+)", offered)[1]
+        # The mail is out a moment before the books say so, and this customer clicks faster than any person could.
+        until(lambda: self.get(f"/quotes/{quote['id']}")["sent_at"])
         answer = self.public(f"/quote/{token}/decision", {"decision": "accept"})
         assert (answer["status"], answer["total"]) == ("accepted", pytest.approx(price * 1.1))
 

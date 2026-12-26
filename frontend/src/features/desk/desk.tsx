@@ -5,20 +5,22 @@ import { ArrowRight } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useMayDecide, useMe } from "@/api/hooks";
 import { TABS, useOutboxTab } from "@/features/approvals/use-outbox";
-import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, ErrorState, Skeleton, SkeletonRows } from "@/ui";
+import { Glance } from "./glance";
 import { JobPane } from "./job-pane";
 import { buildQueue, headline, nextAfter, parseKey } from "./queue";
 import { QueueList } from "./queue-list";
 import { SetupSteps, useSetup } from "./setup-steps";
+
+const NOTHING: S["DeskOut"] = { items: [], handled: [], pending_approvals: 0, quotes_open: 0, shipments_active: 0, median_quote_hours_30d: null };
 
 export function Desk() {
   const me = useMe();
   const desk = useQuery({ queryKey: keys.desk, queryFn: () => call(client.GET("/api/v1/desk")), refetchInterval: 60_000 });
   if (me.isPending || (desk.isPending && me.data?.has_data !== false)) return <LoadingDesk />;
   if (me.isError) return <ErrorState error={me.error} retry={() => void me.refetch()} />;
-  if (!me.data.has_data) return <FirstRun me={me.data} />;
+  if (!me.data.has_data) return <FirstRun me={me.data} desk={desk.data ?? NOTHING} />;
   if (desk.isError && !desk.data) return <ErrorState error={desk.error} retry={() => void desk.refetch()} />;
   return desk.data ? <Working desk={desk.data} me={me.data} /> : null;
 }
@@ -54,8 +56,9 @@ function Working({ desk, me }: { desk: S["DeskOut"]; me: S["MeOut"] }) {
   if (target)
     return <JobPane at={target} done={place < 0 && !outbox.isPending} drafts={drafts} place={place} total={jobs.length} next={next} onNext={() => open(nextKey)} onStep={step} onClose={() => open(null)} onOpen={open} />;
   return (
-    <div className="mx-auto w-full max-w-[760px] px-5 pb-20 pt-8 md:pb-28 md:pt-20">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6 pb-8 md:pb-14">
+    <div className="mx-auto grid w-full max-w-[1280px] gap-x-10 gap-y-12 px-5 pb-20 pt-6 md:px-10 md:pt-10 xl:grid-cols-[minmax(0,1fr)_380px]">
+     <div className="min-w-0">
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6 pb-8 md:pb-10">
         <div>
           <p className="text-muted">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="mt-2 text-3xl md:text-4xl">{headline(late, jobs.length - late)}</h1>
@@ -63,7 +66,8 @@ function Working({ desk, me }: { desk: S["DeskOut"]; me: S["MeOut"] }) {
         {jobs.length > 0 && <Button variant="primary" size="lg" className="md:mb-1.5" onClick={() => open(order[0])}>Start<ArrowRight className="size-4" aria-hidden /></Button>}
       </header>
       {jobs.length ? <QueueList sections={sections} onOpen={open} /> : outbox.isPending ? <SkeletonRows rows={3} /> : <Quiet desk={desk} me={me} />}
-      <Pulse desk={desk} me={me} />
+     </div>
+     <Glance desk={desk} mail={!me.mailbox_connected && me.permissions.includes("manage") && <NoMailbox />} />
     </div>
   );
 }
@@ -76,41 +80,30 @@ function Quiet({ desk, me }: { desk: S["DeskOut"]; me: S["MeOut"] }) {
   return <p className="text-lg text-muted">Nothing is late and nothing waits for you. New work shows up here by itself.</p>;
 }
 
-/** What a manager asks on the way in, in one breath. The pages behind the words have the rest. */
-function Pulse({ desk, me }: { desk: S["DeskOut"]; me: S["MeOut"] }) {
-  const handled = desk.handled.length;
-  return (
-    <footer className="mt-14 space-y-1 text-muted">
-      {(desk.shipments_active > 0 || desk.quotes_open > 0) && (
-        <p><Link to="/shipments?layout=map" className="link hover:text-ink">{plural(desk.shipments_active, "active shipment")}</Link> and <Link to="/quotes" className="link hover:text-ink">{plural(desk.quotes_open, "open quote")}</Link>.</p>
-      )}
-      {handled > 0 && <p>Agents did <Link to="/agents" className="link hover:text-ink">{plural(handled, "thing")} for you</Link> since yesterday.</p>}
-      {!me.mailbox_connected && me.permissions.includes("manage") && <p className="lg:hidden">No mailbox is connected, so mail is not coming in or going out. <Link to="/settings/mailbox" className="link text-ink">Connect one</Link></p>}
-    </footer>
-  );
-}
+const NoMailbox = () => (
+  <p className="rounded-lg border border-dashed border-edge/60 px-6 py-5 text-muted">No mailbox is connected, so mail is not coming in or going out. <Link to="/settings/mailbox" className="link text-ink">Connect one</Link></p>
+);
 
-function FirstRun({ me }: { me: S["MeOut"] }) {
+function FirstRun({ me, desk }: { me: S["MeOut"]; desk: S["DeskOut"] }) {
   const { steps, ready } = useSetup(me);
   const done = steps.filter((s) => s.done).length;
   return (
-    <>
-      <header className="px-5 pb-6 pt-10 md:pt-20">
-        <div className="mx-auto w-full max-w-3xl">
-          <h1 className="text-3xl md:text-4xl">Welcome, {me.user.name.split(" ")[0]}. Four things to set up</h1>
-          <p className="mt-3 max-w-xl text-lg text-muted">After that, this page lists what needs you each morning: late replies, quotes to send, shipments going off plan, bills that are too high.</p>
-        </div>
-      </header>
-      <div className="mx-auto w-full max-w-3xl px-5 pb-20">
-        <p className="num mb-2 font-medium" role="status">{ready ? `${done} of ${steps.length} done, in any order` : " "}</p>
-        <SetupSteps steps={steps} />
+    <div className="mx-auto grid w-full max-w-[1280px] gap-x-10 gap-y-12 px-5 pb-20 pt-6 md:px-10 md:pt-10 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0">
+        <h1 className="text-3xl md:text-4xl">Welcome, {me.user.name.split(" ")[0]}. Four things to set up</h1>
+        <p className="mt-3 max-w-xl text-lg text-muted">After that, this page lists what needs you each morning: late replies, quotes to send, shipments going off plan, bills that are too high.</p>
+        <section className="card mt-9">
+          <p className="num flex items-center gap-4 border-b border-line py-4 font-medium" role="status">{ready ? `${done} of ${steps.length} done, in any order` : " "}<span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full rounded-full bg-ink" style={{ width: `${(done / steps.length) * 100}%` }} /></span></p>
+          <SetupSteps steps={steps} />
+        </section>
       </div>
-    </>
+      <Glance desk={desk} />
+    </div>
   );
 }
 
 const LoadingDesk = () => (
-  <div role="status" aria-label="Loading your day" className="mx-auto w-full max-w-[760px] px-5 pt-8 md:pt-20">
+  <div role="status" aria-label="Loading your day" className="mx-auto w-full max-w-[1280px] px-5 pt-6 md:px-10 md:pt-10">
     <Skeleton className="h-4 w-40" /><Skeleton className="mb-14 mt-4 h-12 w-80 max-w-full" /><SkeletonRows rows={5} />
   </div>
 );

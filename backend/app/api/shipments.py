@@ -3,14 +3,17 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
+from app.core import tenancy
 from app.core.db import get_db
-from app.core.security import current_user
+from app.core.security import RateLimiter, current_user
 from app.domain import schemas as s
 from app.domain.events import Actor, history, record
 from app.domain.models import Customer, Partner, User
-from app.services import checks, customers, cutoffs, files, shipments
+from app.services import carriers, checks, customers, cutoffs, disruptions, files, shipments
 
 router = APIRouter()
+# Each click is a call to somebody else's system, in the client's name.
+track_limiter = RateLimiter(limit=30, seconds=300)
 
 
 @router.get("/shipments", response_model=s.Page[s.ShipmentRow])
@@ -160,6 +163,42 @@ def send_status_update(shipment_id: int, db: Session = Depends(get_db), user: Us
     from app.services import threads
 
     item = shipments.draft_to_customer(db, shipments.get(db, shipment_id), "status_update", user)
+    db.commit()
+    return threads.outbox_out(db, item)
+
+
+@router.post("/shipments/{shipment_id}/track", response_model=s.ShipmentOut)
+def track_shipment(shipment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Ask the shipping line now, instead of waiting for the next round."""
+    track_limiter.check(str(tenancy.required(db)))
+    carriers.check_now(db, shipments.get(db, shipment_id))
+    return shipments.to_out(db, shipments.get(db, shipment_id))
+
+
+@router.get("/shipments/{shipment_id}/replacements", response_model=list[s.PartnerSuggestion])
+def suggest_replacements(shipment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Vendors who could take over, best first."""
+    return disruptions.replacements(db, shipments.get(db, shipment_id))
+
+
+@router.post("/shipments/{shipment_id}/replacements", response_model=list[s.OutboxOut])
+def ask_replacements(
+    shipment_id: int, body: s.ReplacementIn, db: Session = Depends(get_db), user: User = Depends(current_user)
+):
+    """Draft an email to each. Returned as pending."""
+    from app.services import threads
+
+    items = disruptions.ask_replacements(db, shipments.get(db, shipment_id), body.partner_ids, body.note, user)
+    db.commit()
+    return [threads.outbox_out(db, item) for item in items]
+
+
+@router.post("/shipments/{shipment_id}/ask-vendor", response_model=s.OutboxOut)
+def ask_vendor(shipment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Draft an email to the vendor about the open problem, the late step or the missing paper. Returned as pending."""
+    from app.services import threads
+
+    item = disruptions.ask_vendor(db, shipments.get(db, shipment_id), user)
     db.commit()
     return threads.outbox_out(db, item)
 

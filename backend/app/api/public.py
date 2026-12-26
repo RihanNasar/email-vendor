@@ -55,6 +55,14 @@ def public_milestone(token: str, body: s.PublicMilestoneIn, db: Session = Depend
     return portal.hub(db, partner)
 
 
+@router.post("/public/hub/{token}/problem", response_model=s.PublicHub)
+def public_problem(token: str, body: s.PublicProblemIn, db: Session = Depends(get_db)):
+    partner = portal.find_partner(db, token)
+    portal.partner_problem(db, partner, body)
+    db.commit()
+    return portal.hub(db, partner)
+
+
 @router.post("/public/hub/{token}/files", response_model=s.PublicHub)
 def public_hub_file(
     token: str,

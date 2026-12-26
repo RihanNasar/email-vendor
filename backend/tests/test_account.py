@@ -50,7 +50,9 @@ def test_viewer_cannot_change_anything(db, owner):
         url = path
         while "{" in url:
             url = url[: url.index("{")] + "1" + url[url.index("}") + 1 :]
-        assert viewer.request(method, url, json={}).status_code == 403, f"{method} {path}"
+        # Other systems come with a key of their own. A login, whatever its role, is no use there.
+        refused = 401 if path.startswith("/api/v1/system/") else 403
+        assert viewer.request(method, url, json={}).status_code == refused, f"{method} {path}"
 
 
 def test_setup_runs_once(anon):

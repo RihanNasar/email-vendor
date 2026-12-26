@@ -536,6 +536,7 @@ EDIT_LABELS = {
     "bl_no": "B/L number",
     "booking_no": "Booking number",
     "customer_ref": "Customer reference",
+    "external_ref": "Number in your system",
     "free_days": "Free days",
     "free_time_from": "Free time start",
     "free_time_stopped_on": "Free time end",
@@ -612,8 +613,10 @@ def update(db: Session, shipment: Shipment, changes: dict[str, Any], actor: Acto
     if "container_no" in changes:
         changes["container_no"] = normalise_containers(changes["container_no"])
     changes = checks.fit(Shipment, changes)
+    kind = changes.pop("exception_kind", None)
     if "exception" in changes:
         text = changes.pop("exception")
+        shipment.exception_kind = kind if text else None
         if text != shipment.exception:
             if text is None:
                 record(db, "shipment", shipment.id, "resolved", f"Problem solved: {shipment.exception}", actor)
@@ -1034,6 +1037,7 @@ def search_filter(q: str) -> ColumnElement[bool]:
         Shipment.bl_no,
         Shipment.booking_no,
         Shipment.customer_ref,
+        Shipment.external_ref,
         Shipment.origin,
         Shipment.destination,
         Shipment.commodity,
@@ -1091,7 +1095,7 @@ def find_by_reference(db: Session, text: Optional[str]) -> Optional[Shipment]:
     ordered = sorted(codes)
     for start in range(0, len(ordered), 500):
         chunk = ordered[start : start + 500]
-        columns = (Shipment.bl_no, Shipment.booking_no, Shipment.customer_ref)
+        columns = (Shipment.bl_no, Shipment.booking_no, Shipment.customer_ref, Shipment.external_ref)
         hits.update(db.scalars(select(Shipment.id).where(or_(*(code_column(c).in_(chunk) for c in columns)))))
     return get(db, hits.pop()) if len(hits) == 1 else None
 
@@ -1240,7 +1244,18 @@ def _row_values(shipment: Shipment) -> dict[str, Any]:
     today = utcnow().date()
     step, step_on = next_step(shipment, today)
     due = _due_documents(shipment)
-    plain = ("mode", "commodity", "contact_name", "container_no", "bl_no", "etd", "eta", "exception", "created_at")
+    plain = (
+        "mode",
+        "commodity",
+        "contact_name",
+        "container_no",
+        "bl_no",
+        "etd",
+        "eta",
+        "exception",
+        "exception_kind",
+        "created_at",
+    )
     return {
         **to_brief(shipment).model_dump(),
         **{name: getattr(shipment, name) for name in plain},
@@ -1261,7 +1276,7 @@ def to_row(db: Session, shipment: Shipment) -> s.ShipmentRow:
 
 
 def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
-    from app.services import invoices
+    from app.services import carriers, disruptions, invoices
 
     company = settings_store.company(db)
     bills = invoices.for_shipment(db, shipment.id)
@@ -1282,6 +1297,7 @@ def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
         "vessel",
         "booking_no",
         "customer_ref",
+        "external_ref",
         "exception_at",
         "free_days",
         "free_time_from",
@@ -1315,6 +1331,13 @@ def to_out(db: Session, shipment: Shipment) -> s.ShipmentOut:
         invoices=[invoices.to_row(b) for b in bills],
         cutoffs=cutoffs.to_out(shipment),
         tracking_url=refs.tracking_url(shipment),
+        tracking=carriers.to_out(db, shipment),
+        can_ask_vendor=bool(shipment.partner and shipment.partner.email)
+        and (
+            bool(shipment.exception)
+            and shipment.status not in CLOSED
+            or any(disruptions.wanted_from_vendor(shipment, after_days=0))
+        ),
     )
 
 

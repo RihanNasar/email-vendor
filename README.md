@@ -14,12 +14,19 @@ vendor bills are checked against the price that was agreed.
 - **Vendor links**: vendors answer rate requests, update shipments and send documents and invoices from a link. No account.
 - **Customer links**: customers accept or decline a quote and follow their shipment from a link.
 - **Shipments**: milestones, carrier cut-offs, document checklist, and a free-time clock that warns before demurrage starts.
-- **Rate sheets**: import a carrier's Excel or CSV as it is. Once a person approves it, new requests are priced from it,
+- **Rate sheets**: import a carrier's Excel, CSV, PDF, scan or photo as it is. Rows that are not clear wait for a person. Once a person approves it, new requests are priced from it,
   with every assumption spelled out. Read by rules, never by AI.
 - **Invoices**: every vendor bill is compared line by line with the agreed rate, or with the contract that held on the day
-  the cargo left. Each difference points at the line on the bill and the cell in the rate sheet.
+  the cargo left. Each difference points at the line on the bill and the cell in the rate sheet. EDI invoices (X12 210 and
+  310, EDIFACT INVOIC) are read too.
+- **Carrier tracking**: Maersk, Hapag-Lloyd, CMA CGM and other lines on the DCSA standard are asked where cargo is. Departures,
+  arrivals and dates follow by themselves, and cargo that stays behind is flagged.
+- **Problems on the way**: a sick driver, a closed road or cargo added late is noticed in the mail, or reported by the vendor on
+  their page, and other vendors can be asked to take over.
+- **Connections**: CargoWise and SAP S/4HANA are connected directly, and any other TMS or ERP hears about every change and can update shipments with a key. Slack and WhatsApp get only what
+  needs a person. See [docs/CONNECTING.md](docs/CONNECTING.md).
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
-- **Agents**: thirteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
+- **Agents**: sixteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
   them, one compares the offers and prices the quote, others chase rates, documents and answers, read cut-offs from booking emails and tell customers when cargo moves. Prices, rate requests
   and money disputes always wait for a person. Every mail has an undo window.
 - **Ask**: questions about quotes, vendors and shipments, answered from your own records, with a button for the next step.
@@ -32,7 +39,7 @@ over the sorting and reading.
 
 ## Try it
 
-You need Python 3.11+, Node 22 and pnpm.
+You need Python 3.11+, Node 22 and pnpm, and `tesseract-ocr` to read scanned rate sheets.
 
 ```bash
 cd backend
@@ -76,6 +83,7 @@ trial are in one file, `backend/app/domain/plans.py`; the website, the app and S
 | `SIGNUP_ENABLED=true` | Shows the website at `/` and opens sign-up. |
 | `SYSTEM_EMAIL_FROM`, `SYSTEM_SMTP_*` | Sends "confirm your email" and "choose a new password". Sign-up stays closed without it. |
 | `SALES_EMAIL` | "Write to us" on the website and under Settings, Plan. |
+| `SALES_PHONE` | "Talk to us" on the website. Shows the page with prices, also while sign-up is closed. |
 | `STRIPE_SECRET_KEY` | Card payment. Products and prices are made in Stripe by themselves on first use. Try a test key first. |
 | `STRIPE_WEBHOOK_SECRET` | From the webhook you add in Stripe for `<backend>/api/v1/billing/webhook`, with the events `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`. |
 
@@ -114,4 +122,5 @@ After changing `models.py`: `alembic revision --autogenerate -m "what changed"`,
 Locked out? `python -m app.cli reset-password you@example.com`.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts fit and the rules that keep it safe
+- [docs/CONNECTING.md](docs/CONNECTING.md): shipping lines, TMS and ERP, EDI, Slack and WhatsApp
 - [docs/DESIGN.md](docs/DESIGN.md): the look, and how screens are built

@@ -1,0 +1,37 @@
+/** The whole list. Each line is a thing the app does today; take it out here when it is taken out there. */
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/cn";
+
+const ALL: [string, string[]][] = [
+  ["Inbox", ["Mail sorted by what it is about, with a deadline for each reply", "Shipment details read out of emails and attachments", "Warnings for lookalike addresses and changed bank details", "Replies drafted from what is on file", "Snooze, assign, notes and reply templates", "An undo window on every email"]],
+  ["Quotes", ["Several vendors asked at once, answers side by side", "Prices from your contracts, with every assumption spelled out", "Vendors suggested by lane, answers and past work", "Your markup added, valid-until and terms included", "Customers accept or decline from a link", "Paste a WhatsApp message and get a quote started"]],
+  ["Rates and bills", ["Rate sheets from Excel, CSV, PDF, scans and photos", "Unclear rows wait for you, none is dropped in silence", "Bills checked line by line, down to the cell of the rate sheet", "Duplicate bills caught", "Queries to the carrier written, with both papers attached", "Offers in different currencies compared"]],
+  ["Shipments", ["Steps, dates and a document checklist for each job", "Carrier cut-offs read from booking emails", "Papers compared with the shipment, differences pointed out", "Free time counted, with what each late day costs", "A map, and a tracking page for your customer", "Departure and arrival ticked off by the shipping line"]],
+  ["When it goes wrong", ["Breakdowns, closed roads and missed ships noticed in the mail", "Vendors report trouble from their own page, on a phone", "Cargo left behind or held is flagged", "Other vendors asked to take over, without naming your customer", "Cargo added late goes to the vendor with the right question", "Late steps and missing papers chased"]],
+  ["Vendors and customers", ["No account needed: private links for both", "Vendors send prices, updates, papers and invoices", "Scorecards: speed, price, on time, billing right", "Licence and insurance dates watched", "Customers never see cost or vendor", "Vendors never see the customer or your price"]],
+  ["Your company", ["Seven roles, each with its own work list", "Reports on speed, win rate, margin and lanes", "Ask a question in plain words, get an answer from your records", "A history of who did what, agents included", "Several client companies on one installation, kept apart", "Works on a phone, in the browser"]],
+];
+
+const ABOUT = ["Your mail, sorted and half answered", "From request to price, without retyping", "Any rate sheet in, no wrong bill out", "Every step, paper and deadline", "Trouble noticed early, plan B ready", "Pages for both, no login needed", "Who does what, and how it goes"];
+
+/** Seven doors. Each opens on what is behind it, one at a time. */
+export function Everything() {
+  const [at, setAt] = useState(0), [title, items] = ALL[at];
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-6">
+      <div role="group" aria-label="Areas" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+        {ALL.map(([name], i) => (
+          <button key={name} type="button" aria-pressed={i === at} onClick={() => setAt(i)} className={cn("flex items-baseline justify-between gap-4 rounded-md px-5 py-3.5 text-left transition-colors", i === at ? "bg-ink text-ground" : "bg-panel shadow-relief hover:bg-sunken")}>
+            <span className="font-head text-lg">{name}</span><span className={cn("text-right text-sm max-sm:hidden sm:max-lg:hidden", i === at ? "text-ground/70" : "text-muted")}>{ABOUT[i]}</span>
+          </button>
+        ))}
+      </div>
+      <div key={title} aria-live="polite" className="unbox rounded-lg bg-panel p-6 shadow-relief md:p-9">
+        <h3 className="text-2xl">{title}</h3><p className="mt-1 text-muted lg:hidden">{ABOUT[at]}</p>
+        <ul className="mt-5 divide-y divide-line">{items.map((x) => <li key={x} className="flex gap-3 py-3 text-md"><Check className="mt-1 size-4 shrink-0" aria-hidden />{x}</li>)}</ul>
+        {title === "Rates and bills" && <p className="mt-4 text-sm text-muted">Rate sheets come with Autopilot and Fleet.</p>}
+      </div>
+    </div>
+  );
+}

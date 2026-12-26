@@ -133,8 +133,41 @@ AGENTS: dict[str, AgentSpec] = {
             "ask",
             ("off", "ask"),
         ),
+        AgentSpec(
+            "carrier_tracking",
+            "Carrier tracking",
+            "Asks the shipping lines you connected in Settings where each shipment is. Ticks off departure and arrival, "
+            "moves the dates when they do, and warns you when cargo stays behind or is held. It never sends anything.",
+            "auto",
+            ("off", "auto"),
+            options={"every_hours": 4, "late_days": 1},
+            option_labels={
+                "every_hours": "Hours between checks",
+                "late_days": "Days after the planned departure before it warns you",
+            },
+        ),
+        AgentSpec(
+            "disruption_watch",
+            "Disruption watch",
+            "Notices when a vendor writes about trouble, such as a sick driver, a closed road or a missed ship, or when a "
+            "customer wants to add cargo. Marks the shipment, with their own words. It never sends anything.",
+            "auto",
+            ("off", "auto"),
+        ),
+        AgentSpec(
+            "vendor_chaser",
+            "Vendor chaser",
+            "Asks the vendor who has the job when a step is late, or when their B/L or proof of delivery is still missing.",
+            "ask",
+            options={"after_days": 1, "repeat_days": 2, "max_requests": 3},
+            option_labels={
+                "after_days": "Days late before asking",
+                "repeat_days": "Days between reminders",
+                "max_requests": "Reminders per shipment",
+            },
+        ),
     ]
 }
 
 # These always wait for a person, even if the agent is on auto.
-ALWAYS_ASK_KINDS = {"quote", "invoice_dispute", "rate_request"}
+ALWAYS_ASK_KINDS = {"quote", "invoice_dispute", "rate_request", "replacement_request"}

@@ -26,7 +26,6 @@ export function PlanCard({ plan: p, interval, currency, children, lifted, mark }
       <p className="text-sm text-muted">{interval === "year" ? `${fmtMoney(p.year, currency, { cents: false })} billed once a year` : "Billed monthly, stop whenever you like"}</p>
       <div className="mt-7">{children}</div>
       <ul className="mt-7 space-y-2.5 border-t border-line pt-6">
-        <li>{p.people ? `Up to ${p.people} people, and any number who only look` : "Any number of people"}</li>
         {p.points.map((x) => <li key={x}>{x}</li>)}
       </ul>
     </section>

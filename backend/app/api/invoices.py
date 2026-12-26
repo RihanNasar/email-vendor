@@ -1,6 +1,7 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
+from fastapi import File as FormFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -9,7 +10,7 @@ from app.core.security import current_user
 from app.domain import schemas as s
 from app.domain.events import Actor
 from app.domain.models import File, Invoice, Partner, Shipment, User
-from app.services import checks, invoices
+from app.services import checks, edi_invoices, files, invoices
 
 router = APIRouter()
 
@@ -59,6 +60,24 @@ def create_invoice(body: s.InvoiceIn, db: Session = Depends(get_db), user: User 
     )
     db.commit()
     return invoices.to_out(db, invoice)
+
+
+@router.post("/invoices/edi", response_model=s.EdiResult)
+def upload_edi(
+    partner_id: int = Form(),
+    file: UploadFile = FormFile(),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """X12 210 and 310, and EDIFACT INVOIC. Every bill in the file is added and checked."""
+    partner = checks.linked(db, Partner, partner_id, "vendor")
+    row = files.store_upload(db, file, source="user", partner_id=partner.id)
+    added, left_out = edi_invoices.add_all(db, partner, row, source="user", actor=Actor.user(user))
+    if not added:
+        db.rollback()
+        raise HTTPException(400, " ".join(left_out))
+    db.commit()
+    return s.EdiResult(invoices=[invoices.to_row(i) for i in added], left_out=left_out)
 
 
 @router.get("/invoices/{invoice_id}", response_model=s.InvoiceOut)

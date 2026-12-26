@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     signup_enabled: bool = False
     # Shown on the website and in billing for "write to us".
     sales_email: str = ""
+    # Shown on the website, as people should read it: "+44 20 7946 0000".
+    sales_phone: str = ""
     # Mail from the platform itself (confirm your address, new password). Not a client's mailbox.
     system_email_from: str = ""
     system_smtp_server: str = ""
@@ -65,6 +67,11 @@ class Settings(BaseSettings):
     # Card payment. Without the key plans can be seen but not bought.
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+
+    # Connections to other systems may only go to public https addresses, so nobody can use this server to reach into
+    # the network it runs in. Turn on only when every client is trusted and their TMS is inside that network.
+    allow_private_connections: bool = False
+    whatsapp_api_version: str = "v26.0"
 
     # Background worker: mail sync, outbox, agents.
     enable_worker: bool = True

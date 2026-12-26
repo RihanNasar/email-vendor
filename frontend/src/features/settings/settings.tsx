@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router-dom";
-import { Building2, ChevronLeft, ChevronRight, CreditCard, Mail, Tags, TextQuote, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Building2, Cable, ChevronLeft, ChevronRight, CreditCard, Mail, Tags, TextQuote, UserRound, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/ui";
 import { AccountSettings } from "./account";
 import { BillingSettings } from "./billing";
 import { CompanySettings } from "./company";
+import { ConnectionSettings } from "./connections";
 import { LabelSettings } from "./labels";
 import { MailboxSettings } from "./mailbox";
 import { TeamSettings } from "./team";
@@ -14,6 +15,7 @@ import { TemplateSettings } from "./templates";
 const SECTIONS: { id: string; label: string; about: string; icon: LucideIcon; page: ReactNode }[] = [
   { id: "company", label: "Company", about: "Signature, markup, response times, exchange rates", icon: Building2, page: <CompanySettings /> },
   { id: "mailbox", label: "Mailbox", about: "The address mail comes in to and goes out from", icon: Mail, page: <MailboxSettings /> },
+  { id: "connections", label: "Connections", about: "Shipping lines, your TMS or ERP, Slack and WhatsApp", icon: Cable, page: <ConnectionSettings /> },
   { id: "team", label: "Team", about: "Who can sign in and what they can do", icon: Users, page: <TeamSettings /> },
   { id: "billing", label: "Plan", about: "What you use, what it costs, invoices", icon: CreditCard, page: <BillingSettings /> },
   { id: "labels", label: "Labels", about: "How conversations are sorted", icon: Tags, page: <LabelSettings /> },

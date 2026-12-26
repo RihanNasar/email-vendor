@@ -23,17 +23,17 @@ export function RateSheets({ vendorId }: { vendorId: number }) {
     refresh: [keys.rates, keys.desk], onDone: (sheet) => navigate(`/rates/${sheet.id}`),
   });
   return (
-    <Panel flush title="Rate sheets" actions={canEdit && <Button size="sm" loading={upload.isPending} icon={<Upload className="size-3.5" />} onClick={() => input.current?.click()}>Add a sheet</Button>}>
-      <input ref={input} type="file" accept=".xlsx,.xlsm,.csv" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload.mutate(file); }} />
+    <Panel flush title="Rate sheets" actions={canEdit && <Button size="sm" loading={upload.isPending} title={upload.isPending ? "Reading the file. A scan takes a little longer" : undefined} icon={<Upload className="size-3.5" />} onClick={() => input.current?.click()}>Add a sheet</Button>}>
+      <input ref={input} type="file" accept=".xlsx,.xlsm,.csv,.pdf,image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) upload.mutate(file); }} />
       {list.isPending ? <SkeletonRows rows={1} />
         : list.isError ? <p className="pb-4 text-sm text-over">{list.error.message}</p>
-        : !list.data.length ? <p className="pb-5 text-muted">Add the Excel or CSV file with your contract rates. New requests are priced from it, and their bills are checked against it.</p>
+        : !list.data.length ? <p className="pb-5 text-muted">Add the Excel, CSV or PDF file with your contract rates, or a scan of them. New requests are priced from it, and their bills are checked against it.</p>
         : (
           <ul className="divide-y divide-line">
             {list.data.map((s) => (
               <li key={s.id}>
                 <Link to={`/rates/${s.id}`} className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-sm py-4 hover:bg-panel/70">
-                  <span className="min-w-0 flex-1 basis-52"><span className="block truncate font-medium">{s.filename}</span><span className="block text-sm text-muted">{plural(s.lane_count, "rate")}{s.valid_until && `, until ${fmtDate(s.valid_until)}`}</span></span>
+                  <span className="min-w-0 flex-1 basis-52"><span className="block truncate font-medium">{s.filename}</span><span className="block text-sm text-muted">{plural(s.lane_count, "rate")}{s.check_count > 0 && `, ${s.check_count} to check`}{s.valid_until && `, until ${fmtDate(s.valid_until)}`}</span></span>
                   <SheetState sheet={s} />
                 </Link>
               </li>

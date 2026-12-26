@@ -485,6 +485,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Topics */
+        get: operations["list_topics_api_v1_connections_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Connections */
+        get: operations["list_connections_api_v1_connections_get"];
+        put?: never;
+        /**
+         * Add Connection
+         * @description For another system the answer holds the signing secret, this once.
+         */
+        post: operations["add_connection_api_v1_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Connection */
+        delete: operations["remove_connection_api_v1_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Connection */
+        patch: operations["change_connection_api_v1_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection */
+        post: operations["test_connection_api_v1_connections__connection_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Refused
+         * @description Send what they refused once more.
+         */
+        post: operations["retry_refused_api_v1_connections__connection_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{connection_id}/signing-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Signing Secret
+         * @description The old one stops working at once.
+         */
+        post: operations["new_signing_secret_api_v1_connections__connection_id__signing_secret_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Keys */
+        get: operations["list_keys_api_v1_api_keys_get"];
+        put?: never;
+        /** Make Key */
+        post: operations["make_key_api_v1_api_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/api-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Key */
+        delete: operations["remove_key_api_v1_api_keys__key_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/threads": {
         parameters: {
             query?: never;
@@ -1345,6 +1493,46 @@ export interface paths {
         patch: operations["update_rate_sheet_api_v1_rate_sheets__sheet_id__patch"];
         trace?: never;
     };
+    "/api/v1/rate-sheets/{sheet_id}/row": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Rate Row
+         * @description Put one row right, add one, or leave one out. Open invoices are checked again when the sheet is in use.
+         */
+        put: operations["edit_rate_row_api_v1_rate_sheets__sheet_id__row_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-sheets/{sheet_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Rows
+         * @description These rows are right as they were read.
+         */
+        post: operations["confirm_rows_api_v1_rate_sheets__sheet_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -1534,6 +1722,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shipments/{shipment_id}/track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Track Shipment
+         * @description Ask the shipping line now, instead of waiting for the next round.
+         */
+        post: operations["track_shipment_api_v1_shipments__shipment_id__track_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest Replacements
+         * @description Vendors who could take over, best first.
+         */
+        get: operations["suggest_replacements_api_v1_shipments__shipment_id__replacements_get"];
+        put?: never;
+        /**
+         * Ask Replacements
+         * @description Draft an email to each. Returned as pending.
+         */
+        post: operations["ask_replacements_api_v1_shipments__shipment_id__replacements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shipments/{shipment_id}/ask-vendor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Vendor
+         * @description Draft an email to the vendor about the open problem, the late step or the missing paper. Returned as pending.
+         */
+        post: operations["ask_vendor_api_v1_shipments__shipment_id__ask_vendor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shipments/{shipment_id}/events": {
         parameters: {
             query?: never;
@@ -1586,6 +1838,26 @@ export interface paths {
          * @description Checked against the agreed rate straight away.
          */
         post: operations["create_invoice_api_v1_invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/edi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Edi
+         * @description X12 210 and 310, and EDIFACT INVOIC. Every bill in the file is added and checked.
+         */
+        post: operations["upload_edi_api_v1_invoices_edi_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1849,6 +2121,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Shipments */
+        get: operations["read_shipments_api_v1_system_shipments_get"];
+        put?: never;
+        /**
+         * Create Shipment
+         * @description Sent twice with the same external_ref, the second time changes the first.
+         */
+        post: operations["create_shipment_api_v1_system_shipments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/shipments/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Shipment
+         * @description ref: S-1001, or the number in your own system.
+         */
+        get: operations["read_shipment_api_v1_system_shipments__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Shipment
+         * @description Only the fields you send change. null empties one.
+         */
+        patch: operations["change_shipment_api_v1_system_shipments__ref__patch"];
+        trace?: never;
+    };
+    "/api/v1/system/shipments/{ref}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Step */
+        post: operations["complete_step_api_v1_system_shipments__ref__milestones_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Invoices
+         * @description status=approved is what may be paid.
+         */
+        get: operations["read_invoices_api_v1_system_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/invoices/{invoice_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Paid
+         * @description Only a bill that a person approved here.
+         */
+        post: operations["mark_paid_api_v1_system_invoices__invoice_id__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/invoices/edi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand In Edi
+         * @description X12 210 and 310, and EDIFACT INVOIC, for whoever receives them over AS2 or a network.
+         */
+        post: operations["hand_in_edi_api_v1_system_invoices_edi_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/cargowise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From Cargowise
+         * @description The address for CargoWise's outbound eAdaptor: UniversalShipment and UniversalEvent. Any user name, the key as password.
+         *
+         *     Answers in CargoWise's own form. A shipment that is new here is added; news about one we do not know is passed over.
+         */
+        post: operations["from_cargowise_api_v1_system_cargowise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/rate/{token}": {
         parameters: {
             query?: never;
@@ -1934,6 +2350,23 @@ export interface paths {
         put?: never;
         /** Public Milestone */
         post: operations["public_milestone_api_v1_public_hub__token__milestone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/hub/{token}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Problem */
+        post: operations["public_problem_api_v1_public_hub__token__problem_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2082,7 +2515,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+            key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
             /** Name */
             name: string;
             /** Description */
@@ -2122,6 +2555,52 @@ export interface components {
             options?: {
                 [key: string]: number;
             } | null;
+        };
+        /** ApiKeyIn */
+        ApiKeyIn: {
+            /** Name */
+            name: string;
+            /**
+             * Can Write
+             * @default false
+             */
+            can_write: boolean;
+        };
+        /** ApiKeyMade */
+        ApiKeyMade: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: string;
+            /** Can Write */
+            can_write: boolean;
+            /** Created By */
+            created_by: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Created At */
+            created_at: string;
+            /** Key */
+            key: string;
+        };
+        /** ApiKeyOut */
+        ApiKeyOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: string;
+            /** Can Write */
+            can_write: boolean;
+            /** Created By */
+            created_by: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Created At */
+            created_at: string;
         };
         /**
          * AskAction
@@ -2171,7 +2650,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "managed" | "trial" | "starter" | "team";
+            key: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** Ended */
@@ -2213,6 +2692,16 @@ export interface components {
             url: string | null;
             billing: components["schemas"]["BillingOut"];
         };
+        /** Body_hand_in_edi_api_v1_system_invoices_edi_post */
+        Body_hand_in_edi_api_v1_system_invoices_edi_post: {
+            /** Vendor Email */
+            vendor_email: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_import_partners_api_v1_partners_import_post */
         Body_import_partners_api_v1_partners_import_post: {
             /**
@@ -2244,6 +2733,16 @@ export interface components {
              * @enum {string}
              */
             doc_type: "commercial_invoice" | "packing_list" | "bill_of_lading" | "air_waybill" | "certificate_of_origin" | "customs_declaration" | "proof_of_delivery" | "vendor_invoice" | "other";
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_edi_api_v1_invoices_edi_post */
+        Body_upload_edi_api_v1_invoices_edi_post: {
+            /** Partner Id */
+            partner_id: number;
             /**
              * File
              * Format: binary
@@ -2459,6 +2958,294 @@ export interface components {
              * @default []
              */
             fields: string[];
+        };
+        /** ConnectionIn */
+        ConnectionIn: {
+            /** Name */
+            name: string;
+            /** Active */
+            active?: boolean | null;
+            /** Topics */
+            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[] | null;
+            /** Url */
+            url?: string | null;
+            /** Header Name */
+            header_name?: string | null;
+            /** Header Value */
+            header_value?: string | null;
+            /** Phone Number Id */
+            phone_number_id?: string | null;
+            /** Token */
+            token?: string | null;
+            /** To Numbers */
+            to_numbers?: string[] | null;
+            /** Template */
+            template?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Provider */
+            provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Scac */
+            scac?: string | null;
+            /** Partner Id */
+            partner_id?: number | null;
+            /** Client Id */
+            client_id?: string | null;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: ("ForwardingShipment" | "ForwardingConsol" | "CustomsDeclaration") | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+        };
+        /** ConnectionMade */
+        ConnectionMade: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Topics */
+            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[];
+            /** Host */
+            host?: string | null;
+            /** Header Name */
+            header_name?: string | null;
+            /** Phone Number Id */
+            phone_number_id?: string | null;
+            /** To Numbers */
+            to_numbers?: string[] | null;
+            /** Template */
+            template?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Provider */
+            provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Scac */
+            scac?: string | null;
+            /** Partner Id */
+            partner_id?: number | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Waiting */
+            waiting: number;
+            /** Failed */
+            failed: number;
+            /** Refused */
+            refused: components["schemas"]["RefusedOut"][];
+            /** Created At */
+            created_at: string;
+            /** Signing Secret */
+            signing_secret: string | null;
+        };
+        /** ConnectionOut */
+        ConnectionOut: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "webhook" | "slack" | "whatsapp" | "carrier" | "cargowise" | "sap";
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Topics */
+            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[];
+            /** Host */
+            host?: string | null;
+            /** Header Name */
+            header_name?: string | null;
+            /** Phone Number Id */
+            phone_number_id?: string | null;
+            /** To Numbers */
+            to_numbers?: string[] | null;
+            /** Template */
+            template?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Provider */
+            provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Scac */
+            scac?: string | null;
+            /** Partner Id */
+            partner_id?: number | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: string | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Next Try At */
+            next_try_at: string | null;
+            /** Waiting */
+            waiting: number;
+            /** Failed */
+            failed: number;
+            /** Refused */
+            refused: components["schemas"]["RefusedOut"][];
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * ConnectionPatch
+         * @description Secrets are never sent back. Leave them out to keep what is saved.
+         */
+        ConnectionPatch: {
+            /** Name */
+            name?: string | null;
+            /** Active */
+            active?: boolean | null;
+            /** Topics */
+            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[] | null;
+            /** Url */
+            url?: string | null;
+            /** Header Name */
+            header_name?: string | null;
+            /** Header Value */
+            header_value?: string | null;
+            /** Phone Number Id */
+            phone_number_id?: string | null;
+            /** Token */
+            token?: string | null;
+            /** To Numbers */
+            to_numbers?: string[] | null;
+            /** Template */
+            template?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Provider */
+            provider?: ("maersk" | "hapag" | "cma" | "dcsa") | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Scac */
+            scac?: string | null;
+            /** Partner Id */
+            partner_id?: number | null;
+            /** Client Id */
+            client_id?: string | null;
+            /** Client Secret */
+            client_secret?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Enterprise */
+            enterprise?: string | null;
+            /** Server */
+            server?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Target */
+            target?: ("ForwardingShipment" | "ForwardingConsol" | "CustomsDeclaration") | null;
+            /** Event Codes */
+            event_codes?: {
+                [key: string]: string;
+            } | null;
+            /** Client */
+            client?: string | null;
+            /** Company Code */
+            company_code?: string | null;
+            /** Gl Account */
+            gl_account?: string | null;
+            /** Cost Center */
+            cost_center?: string | null;
+            /** Tax Code */
+            tax_code?: string | null;
+            /** Post */
+            post?: boolean | null;
         };
         /** CustomerBrief */
         CustomerBrief: {
@@ -2708,6 +3495,13 @@ export interface components {
             body: string;
             /** Ai */
             ai: boolean;
+        };
+        /** EdiResult */
+        EdiResult: {
+            /** Invoices */
+            invoices: components["schemas"]["InvoiceRow"][];
+            /** Left Out */
+            left_out: string[];
         };
         /** EventOut */
         EventOut: {
@@ -3340,7 +4134,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "cutoff_reminder" | "invoice_dispute" | "outcome_notice";
+            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "cutoff_reminder" | "vendor_request" | "replacement_request" | "invoice_dispute" | "outcome_notice";
             /** Title */
             title: string;
             /** Reason */
@@ -3498,6 +4292,8 @@ export interface components {
             active: boolean;
             /** License Number */
             license_number?: string | null;
+            /** Erp Code */
+            erp_code?: string | null;
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -3552,6 +4348,8 @@ export interface components {
             payment_terms_days: number | null;
             /** License Number */
             license_number: string | null;
+            /** Erp Code */
+            erp_code: string | null;
             /** Notes */
             notes: string | null;
             /** Portal Url */
@@ -3589,6 +4387,8 @@ export interface components {
             active?: boolean | null;
             /** License Number */
             license_number?: string | null;
+            /** Erp Code */
+            erp_code?: string | null;
             /** License Expires On */
             license_expires_on?: string | null;
             /** Insurance Expires On */
@@ -3659,7 +4459,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @enum {string}
@@ -3672,7 +4472,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "starter" | "team";
+            key: "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** About */
@@ -3681,8 +4481,6 @@ export interface components {
             month: number;
             /** Year */
             year: number;
-            /** People */
-            people: number | null;
             /** Points */
             points: string[];
         };
@@ -3692,7 +4490,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "managed" | "trial" | "starter" | "team";
+            key: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** Ended */
@@ -3821,6 +4619,8 @@ export interface components {
             agreed_total: number | null;
             /** Currency */
             currency: string;
+            /** Problem */
+            problem: string | null;
         };
         /** PublicHubRequest */
         PublicHubRequest: {
@@ -3897,8 +4697,27 @@ export interface components {
             currency: string;
             /** Contact Email */
             contact_email: string | null;
+            /** Contact Phone */
+            contact_phone: string | null;
             /** Plans */
             plans: components["schemas"]["PlanOut"][];
+        };
+        /**
+         * PublicProblemIn
+         * @description A vendor says something went wrong.
+         */
+        PublicProblemIn: {
+            /** Shipment Id */
+            shipment_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "driver" | "vehicle" | "road" | "weather" | "port" | "missed_pickup" | "missed_departure" | "customs" | "damage" | "other";
+            /** Note */
+            note?: string | null;
+            /** New Date */
+            new_date?: string | null;
         };
         /**
          * PublicQuote
@@ -4410,12 +5229,19 @@ export interface components {
             /** Cell */
             cell: string;
         };
+        /** RateBreakIn */
+        RateBreakIn: {
+            /** From Kg */
+            from_kg: number;
+            /** Amount */
+            amount: number;
+        };
         /** RateCharge */
         RateCharge: {
             /** Label */
             label: string;
             /** Amount */
-            amount: number;
+            amount: number | null;
             /**
              * Per
              * @enum {string}
@@ -4426,8 +5252,36 @@ export interface components {
             /** Cell */
             cell: string;
         };
+        /** RateChargeIn */
+        RateChargeIn: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Per
+             * @enum {string}
+             */
+            per: "container" | "kg" | "cbm" | "shipment";
+        };
+        /** RateConfirmIn */
+        RateConfirmIn: {
+            /** Indexes */
+            indexes: number[];
+        };
         /** RateGeneral */
         RateGeneral: {
+            /** Index */
+            index: number;
+            /** Check */
+            check?: string | null;
+            /**
+             * Out
+             * @default false
+             */
+            out: boolean;
+            /** By */
+            by?: string | null;
             /** Tab */
             tab: string;
             /** Row */
@@ -4439,6 +5293,17 @@ export interface components {
         };
         /** RateLane */
         RateLane: {
+            /** Index */
+            index: number;
+            /** Check */
+            check?: string | null;
+            /**
+             * Out
+             * @default false
+             */
+            out: boolean;
+            /** By */
+            by?: string | null;
             /** Tab */
             tab: string;
             /** Row */
@@ -4519,6 +5384,47 @@ export interface components {
             /** Needs Approval */
             needs_approval: boolean;
         };
+        /**
+         * RateRowIn
+         * @description One row put right, added (no index), or left out. tab and row have to match, so nobody edits another row by accident.
+         */
+        RateRowIn: {
+            /** Index */
+            index?: number | null;
+            /** Tab */
+            tab?: string | null;
+            /** Row */
+            row?: number | null;
+            /** Out */
+            out?: boolean | null;
+            /** Origin */
+            origin?: string | null;
+            /** Destination */
+            destination?: string | null;
+            /** Mode */
+            mode?: ("sea" | "air" | "road" | "rail") | null;
+            /** Equipment */
+            equipment?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /**
+             * Charges
+             * @default []
+             */
+            charges: components["schemas"]["RateChargeIn"][];
+            /**
+             * Breaks
+             * @default []
+             */
+            breaks: components["schemas"]["RateBreakIn"][];
+            /** Minimum */
+            minimum?: number | null;
+            /**
+             * General
+             * @default false
+             */
+            general: boolean;
+        };
         /** RateSheetOut */
         RateSheetOut: {
             /** Id */
@@ -4544,6 +5450,8 @@ export interface components {
             ended: boolean;
             /** Lane Count */
             lane_count: number;
+            /** Check Count */
+            check_count: number;
             /** Skipped Count */
             skipped_count: number;
             /** Activated At */
@@ -4596,6 +5504,8 @@ export interface components {
             ended: boolean;
             /** Lane Count */
             lane_count: number;
+            /** Check Count */
+            check_count: number;
             /** Skipped Count */
             skipped_count: number;
             /** Activated At */
@@ -4613,6 +5523,22 @@ export interface components {
             row: number;
             /** Why */
             why: string;
+        };
+        /** RefusedOut */
+        RefusedOut: {
+            /** What */
+            what: string;
+            /** Why */
+            why: string;
+            /** At */
+            at: string;
+        };
+        /** ReplacementIn */
+        ReplacementIn: {
+            /** Partner Ids */
+            partner_ids: number[];
+            /** Note */
+            note?: string | null;
         };
         /** ReplyIn */
         ReplyIn: {
@@ -4931,6 +5857,8 @@ export interface components {
             eta: string | null;
             /** Exception */
             exception: string | null;
+            /** Exception Kind */
+            exception_kind: ("driver" | "vehicle" | "road" | "weather" | "port" | "missed_pickup" | "missed_departure" | "customs" | "late_addition" | "damage" | "documents" | "other") | null;
             free_time: components["schemas"]["FreeTime"] | null;
             /** Milestones */
             milestones: components["schemas"]["MilestoneOut"][];
@@ -4958,6 +5886,8 @@ export interface components {
             booking_no: string | null;
             /** Customer Ref */
             customer_ref: string | null;
+            /** External Ref */
+            external_ref: string | null;
             /** Exception At */
             exception_at: string | null;
             /** Free Days */
@@ -4993,6 +5923,9 @@ export interface components {
             invoices: components["schemas"]["InvoiceRow"][];
             /** Tracking Url */
             tracking_url: string;
+            tracking: components["schemas"]["TrackingOut"] | null;
+            /** Can Ask Vendor */
+            can_ask_vendor: boolean;
         };
         /** ShipmentPatch */
         ShipmentPatch: {
@@ -5000,6 +5933,8 @@ export interface components {
             status?: ("planned" | "booked" | "in_transit" | "arrived" | "customs" | "delivered" | "cancelled") | null;
             /** Exception */
             exception?: string | null;
+            /** Exception Kind */
+            exception_kind?: ("driver" | "vehicle" | "road" | "weather" | "port" | "missed_pickup" | "missed_departure" | "customs" | "late_addition" | "damage" | "documents" | "other") | null;
             /** Customer Id */
             customer_id?: number | null;
             /** Partner Id */
@@ -5026,6 +5961,8 @@ export interface components {
             booking_no?: string | null;
             /** Customer Ref */
             customer_ref?: string | null;
+            /** External Ref */
+            external_ref?: string | null;
             /** Etd */
             etd?: string | null;
             /** Eta */
@@ -5109,6 +6046,8 @@ export interface components {
             eta: string | null;
             /** Exception */
             exception: string | null;
+            /** Exception Kind */
+            exception_kind: ("driver" | "vehicle" | "road" | "weather" | "port" | "missed_pickup" | "missed_departure" | "customs" | "late_addition" | "damage" | "documents" | "other") | null;
             free_time: components["schemas"]["FreeTime"] | null;
             /** Milestones */
             milestones: components["schemas"]["MilestoneOut"][];
@@ -5123,6 +6062,11 @@ export interface components {
             /** Created At */
             created_at: string;
         };
+        /** SigningSecret */
+        SigningSecret: {
+            /** Signing Secret */
+            signing_secret: string;
+        };
         /** SignupDone */
         SignupDone: {
             /** Token */
@@ -5132,7 +6076,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @enum {string}
@@ -5152,7 +6096,7 @@ export interface components {
              * @default team
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @default month
@@ -5190,6 +6134,259 @@ export interface components {
         SwitchIn: {
             /** Workspace Id */
             workspace_id: number;
+        };
+        /** SystemEdiResult */
+        SystemEdiResult: {
+            /** Invoices */
+            invoices: components["schemas"]["SystemInvoice"][];
+            /** Left Out */
+            left_out: string[];
+        };
+        /** SystemInvoice */
+        SystemInvoice: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "received" | "approved" | "disputed" | "paid";
+            /** Vendor */
+            vendor: string;
+            /** Vendor Email */
+            vendor_email: string;
+            /** Shipment Ref */
+            shipment_ref: string | null;
+            /** Shipment External Ref */
+            shipment_external_ref: string | null;
+            /** Currency */
+            currency: string;
+            /** Total */
+            total: number;
+            /** Expected Total */
+            expected_total: number | null;
+            /** Lines */
+            lines: components["schemas"]["ChargeLine"][];
+            /** Differences */
+            differences: string[];
+            /** Issued On */
+            issued_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /** Updated At */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
+        /** SystemMilestone */
+        SystemMilestone: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            /** Planned On */
+            planned_on: string | null;
+            /** Done At */
+            done_at: string | null;
+        };
+        /** SystemMilestoneIn */
+        SystemMilestoneIn: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "booked" | "picked_up" | "departed" | "arrived" | "customs_cleared" | "out_for_delivery" | "delivered";
+            /** Done At */
+            done_at?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** SystemPage[SystemInvoice] */
+        SystemPage_SystemInvoice_: {
+            /** Items */
+            items: components["schemas"]["SystemInvoice"][];
+            /** Next */
+            next: string | null;
+        };
+        /** SystemPage[SystemShipment] */
+        SystemPage_SystemShipment_: {
+            /** Items */
+            items: components["schemas"]["SystemShipment"][];
+            /** Next */
+            next: string | null;
+        };
+        /** SystemShipment */
+        SystemShipment: {
+            /** Ref */
+            ref: string;
+            /** External Ref */
+            external_ref: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "booked" | "in_transit" | "arrived" | "customs" | "delivered" | "cancelled";
+            /** Mode */
+            mode: ("sea" | "air" | "road" | "rail") | null;
+            /** Customer */
+            customer: string | null;
+            /** Customer Ref */
+            customer_ref: string | null;
+            /** Vendor */
+            vendor: string | null;
+            /** Shipper */
+            shipper: string | null;
+            /** Consignee */
+            consignee: string | null;
+            /** Origin */
+            origin: string | null;
+            /** Origin Country */
+            origin_country: string | null;
+            /** Destination */
+            destination: string | null;
+            /** Destination Country */
+            destination_country: string | null;
+            /** Incoterm */
+            incoterm: string | null;
+            /** Commodity */
+            commodity: string | null;
+            /** Packages */
+            packages: string | null;
+            /** Weight Kg */
+            weight_kg: number | null;
+            /** Volume Cbm */
+            volume_cbm: number | null;
+            /** Equipment */
+            equipment: string | null;
+            /** Carrier */
+            carrier: string | null;
+            /** Vessel */
+            vessel: string | null;
+            /** Container No */
+            container_no: string | null;
+            /** Bl No */
+            bl_no: string | null;
+            /** Booking No */
+            booking_no: string | null;
+            /** Etd */
+            etd: string | null;
+            /** Eta */
+            eta: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Problem Kind */
+            problem_kind: ("driver" | "vehicle" | "road" | "weather" | "port" | "missed_pickup" | "missed_departure" | "customs" | "late_addition" | "damage" | "documents" | "other") | null;
+            /** Currency */
+            currency: string;
+            /** Cost Total */
+            cost_total: number | null;
+            /** Sell Total */
+            sell_total: number | null;
+            /** Milestones */
+            milestones: components["schemas"]["SystemMilestone"][];
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * SystemShipmentIn
+         * @description external_ref makes sending it twice harmless.
+         */
+        SystemShipmentIn: {
+            /** External Ref */
+            external_ref: string;
+            /** Customer Ref */
+            customer_ref?: string | null;
+            /** Shipper */
+            shipper?: string | null;
+            /** Consignee */
+            consignee?: string | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Vessel */
+            vessel?: string | null;
+            /** Container No */
+            container_no?: string | null;
+            /** Bl No */
+            bl_no?: string | null;
+            /** Booking No */
+            booking_no?: string | null;
+            /** Etd */
+            etd?: string | null;
+            /** Eta */
+            eta?: string | null;
+            /** Packages */
+            packages?: string | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Volume Cbm */
+            volume_cbm?: number | null;
+            /** Problem */
+            problem?: string | null;
+            /** Mode */
+            mode?: ("sea" | "air" | "road" | "rail") | null;
+            /** Origin */
+            origin: string;
+            /** Origin Country */
+            origin_country?: string | null;
+            /** Destination */
+            destination: string;
+            /** Destination Country */
+            destination_country?: string | null;
+            /** Incoterm */
+            incoterm?: string | null;
+            /** Commodity */
+            commodity?: string | null;
+            /** Equipment */
+            equipment?: string | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Customer Email */
+            customer_email?: string | null;
+            /** Vendor Email */
+            vendor_email?: string | null;
+        };
+        /** SystemShipmentPatch */
+        SystemShipmentPatch: {
+            /** External Ref */
+            external_ref?: string | null;
+            /** Customer Ref */
+            customer_ref?: string | null;
+            /** Shipper */
+            shipper?: string | null;
+            /** Consignee */
+            consignee?: string | null;
+            /** Carrier */
+            carrier?: string | null;
+            /** Vessel */
+            vessel?: string | null;
+            /** Container No */
+            container_no?: string | null;
+            /** Bl No */
+            bl_no?: string | null;
+            /** Booking No */
+            booking_no?: string | null;
+            /** Etd */
+            etd?: string | null;
+            /** Eta */
+            eta?: string | null;
+            /** Packages */
+            packages?: string | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Volume Cbm */
+            volume_cbm?: number | null;
+            /** Problem */
+            problem?: string | null;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -5385,6 +6582,55 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** TopicOut */
+        TopicOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid";
+            /** Label */
+            label: string;
+            /** Alert */
+            alert: boolean;
+        };
+        /** TrackingEvent */
+        TrackingEvent: {
+            /**
+             * On
+             * Format: date
+             */
+            on: string;
+            /**
+             * Sure
+             * @enum {string}
+             */
+            sure: "ACT" | "EST" | "PLN";
+            /** Text */
+            text: string;
+            /** Place */
+            place: string | null;
+            /** Vessel */
+            vessel: string | null;
+            /** Box */
+            box: string | null;
+        };
+        /**
+         * TrackingOut
+         * @description What the shipping line's own system reports, newest first.
+         */
+        TrackingOut: {
+            /** Carrier */
+            carrier: string;
+            /** Checked At */
+            checked_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Events */
+            events: components["schemas"]["TrackingEvent"][];
+            /** Can Check */
+            can_check: boolean;
+        };
         /** UrlOut */
         UrlOut: {
             /** Url */
@@ -5494,7 +6740,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "managed" | "trial" | "starter" | "team";
+            plan: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Trial Ends At */
             trial_ends_at: string | null;
             /** Subscription Status */
@@ -5553,7 +6799,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "managed" | "trial" | "starter" | "team";
+            plan: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Trial Ends At */
             trial_ends_at: string | null;
             /** Subscription Status */
@@ -6577,6 +7823,322 @@ export interface operations {
             };
         };
     };
+    list_topics_api_v1_connections_topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicOut"][];
+                };
+            };
+        };
+    };
+    list_connections_api_v1_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"][];
+                };
+            };
+        };
+    };
+    add_connection_api_v1_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_connection_api_v1_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_connection_api_v1_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connection_api_v1_connections__connection_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxTest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_refused_api_v1_connections__connection_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_signing_secret_api_v1_connections__connection_id__signing_secret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningSecret"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_keys_api_v1_api_keys_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyOut"][];
+                };
+            };
+        };
+    };
+    make_key_api_v1_api_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyMade"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_key_api_v1_api_keys__key_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_threads_api_v1_threads_get: {
         parameters: {
             query?: {
@@ -7238,7 +8800,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor";
+                key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
             };
             cookie?: never;
         };
@@ -8358,6 +9920,76 @@ export interface operations {
             };
         };
     };
+    edit_rate_row_api_v1_rate_sheets__sheet_id__row_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateRowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_rows_api_v1_rate_sheets__sheet_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sheet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_customers_api_v1_customers_get: {
         parameters: {
             query?: {
@@ -8831,6 +10463,134 @@ export interface operations {
             };
         };
     };
+    track_shipment_api_v1_shipments__shipment_id__track_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_replacements_api_v1_shipments__shipment_id__replacements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSuggestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_replacements_api_v1_shipments__shipment_id__replacements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_vendor_api_v1_shipments__shipment_id__ask_vendor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     shipment_events_api_v1_shipments__shipment_id__events_get: {
         parameters: {
             query?: never;
@@ -8953,6 +10713,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_edi_api_v1_invoices_edi_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_edi_api_v1_invoices_edi_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdiResult"];
                 };
             };
             /** @description Validation Error */
@@ -9417,6 +11210,290 @@ export interface operations {
             };
         };
     };
+    read_shipments_api_v1_system_shipments_get: {
+        parameters: {
+            query?: {
+                updated_since?: string | null;
+                status?: ("planned" | "booked" | "in_transit" | "arrived" | "customs" | "delivered" | "cancelled") | null;
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPage_SystemShipment_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_shipment_api_v1_system_shipments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemShipmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemShipment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_shipment_api_v1_system_shipments__ref__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemShipment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_shipment_api_v1_system_shipments__ref__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemShipmentPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemShipment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_step_api_v1_system_shipments__ref__milestones_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemMilestoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemShipment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_invoices_api_v1_system_invoices_get: {
+        parameters: {
+            query?: {
+                status?: ("received" | "approved" | "disputed" | "paid") | null;
+                updated_since?: string | null;
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPage_SystemInvoice_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_paid_api_v1_system_invoices__invoice_id__paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemInvoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_in_edi_api_v1_system_invoices_edi_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_hand_in_edi_api_v1_system_invoices_edi_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemEdiResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    from_cargowise_api_v1_system_cargowise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     public_rate_request_api_v1_public_rate__token__get: {
         parameters: {
             query?: never;
@@ -9561,6 +11638,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PublicMilestoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHub"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_problem_api_v1_public_hub__token__problem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicProblemIn"];
             };
         };
         responses: {

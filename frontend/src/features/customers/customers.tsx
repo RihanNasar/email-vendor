@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Plus } from "lucide-react";
@@ -8,7 +8,7 @@ import { parseSort, SortHeader, sortParam, sortRows, useUrlFilters, type Sort } 
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtDateTime, fmtMoney, plural } from "@/lib/format";
 import { useDebounced } from "@/lib/use-debounced";
-import { Button, Empty, ErrorState, PageBody, PageHeader, SearchBox, Select, SkeletonRows, Tooltip } from "@/ui";
+import { Button, Empty, ErrorState, Figures, PageBody, PageHeader, SearchBox, Select, SkeletonRows, Tooltip } from "@/ui";
 import { CustomerForm } from "./customer-form";
 
 type Row = S["CustomerRow"];
@@ -37,6 +37,8 @@ export function Customers() {
     placeholderData: (previous) => previous,
   });
   const rows = useMemo(() => sortRows(list.data?.items ?? [], sort, SORT_BY), [list.data, sort]);
+  const base = useCompany()?.base_currency ?? "USD", [quietSince] = useState(() => Date.now() - 30 * 86400_000);
+  const sum = (of: (c: Row) => number) => rows.reduce((n, c) => n + of(c), 0);
   const onSort = (next: Sort) => set({ sort: sortParam(next) });
 
   return (
@@ -51,12 +53,18 @@ export function Customers() {
         </div>
       </PageHeader>
       <PageBody>
-        <div className={cn("sheet overflow-hidden", list.isPlaceholderData && "opacity-60 transition-opacity")}>
+        {rows.length > 0 && !q && <Figures items={[
+          { label: "Customers", value: list.data?.total ?? 0, note: `${rows.filter((c) => c.active_shipments > 0).length} with cargo on the way` },
+          { label: "Quotes won", value: `${sum((c) => c.won)} of ${sum((c) => c.quotes)}`, note: "All customers together" },
+          { label: "Revenue from won quotes", value: fmtMoney(Math.round(sum((c) => c.revenue_base)), base, { cents: false }), note: "Since you started" },
+          { label: "Gone quiet", value: rows.filter((c) => !c.last_contact_at || Date.parse(c.last_contact_at) < quietSince).length, note: "No word for 30 days", onClick: () => set({ sort: "contact" }) },
+        ]} />}
+        <div className={cn("card", list.isPlaceholderData && "opacity-60 transition-opacity")}>
           {list.isPending ? <SkeletonRows rows={8} />
             : list.isError ? <ErrorState error={list.error} retry={() => void list.refetch()} />
             : !rows.length ? (q
               ? <Empty title="No customers match" action={<Button onClick={() => set({ q: null })}>Clear search</Button>}>Try part of the company name or email address.</Empty>
-              : <Empty icon={<Building2 />} title="No customers yet" action={canEdit && <Button variant="primary" onClick={() => set({ new: "1" })}>Add customer</Button>}>Anyone who writes in for a quote is added here on their own. You can also add one yourself.</Empty>)
+              : <Empty icon={<Building2 />} title="No customers yet" example={[["Najd Home", "sara@najdhome.example", "5 of 6 quotes won", "USD 11,143"], ["Orchid Retail", "logistics@orchid.example", "1 active shipment", "USD 9,836"], ["Verde Foods", "lucia@verde.example", "Wrote 3 days ago", "USD 8,112"]]} action={canEdit && <Button variant="primary" onClick={() => set({ new: "1" })}>Add customer</Button>}>Anyone who writes in for a quote is added here on their own. You can also add one yourself.</Empty>)
             : <CustomerRows rows={rows} sort={sort} onSort={onSort} />}
         </div>
       </PageBody>

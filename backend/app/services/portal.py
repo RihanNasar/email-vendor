@@ -5,6 +5,7 @@ A customer never sees vendors, cost or how we describe a problem.
 """
 
 from pathlib import PurePath
+from typing import Optional
 
 from fastapi import HTTPException, UploadFile
 from sqlalchemy import case, func, select
@@ -14,7 +15,7 @@ from app.core.db import utcnow
 from app.domain import refs
 from app.domain import schemas as s
 from app.domain.events import Actor
-from app.domain.models import DocumentSlot, File, Invoice, Partner, Quote, RateRequest, Shipment
+from app.domain.models import DocumentSlot, Event, File, Invoice, Partner, Quote, RateRequest, Shipment
 from app.services import files, invoices, links, partners, shipments
 
 # The type is decided by the ending, not by what the sender claims it is.
@@ -98,6 +99,21 @@ def hub(db: Session, partner: Partner) -> s.PublicHub:
         .order_by(case((Shipment.status.in_(shipments.CLOSED), 1), else_=0), Shipment.id.desc())
         .limit(50)
     ).all()
+    # Our own words about a problem are not for them.
+    open_ones = {j.id: j for j in jobs if j.exception and j.status not in shipments.CLOSED}
+    theirs = {
+        e.entity_id
+        for e in db.scalars(
+            select(Event).where(
+                Event.entity_type == "shipment",
+                Event.verb == "exception",
+                Event.actor_type == "partner",
+                Event.actor_name == partner.company,
+                Event.entity_id.in_(open_ones),
+            )
+        )
+        if e.text == f"Problem: {open_ones[e.entity_id].exception}"
+    }
     bills = db.scalars(
         select(Invoice)
         .where(Invoice.partner_id == partner.id)
@@ -112,7 +128,7 @@ def hub(db: Session, partner: Partner) -> s.PublicHub:
         currency=partner.currency,
         scorecard=partners.scorecards(db, [partner.id])[partner.id],
         requests=[_request(r) for r in requests],
-        jobs=[_job(partner, j) for j in jobs],
+        jobs=[_job(partner, j, j.exception if j.id in theirs else None) for j in jobs],
         invoices=[
             s.PublicHubInvoice(
                 number=b.number,
@@ -147,7 +163,7 @@ def _request(r: RateRequest) -> s.PublicHubRequest:
     )
 
 
-def _job(partner: Partner, job: Shipment) -> s.PublicHubJob:
+def _job(partner: Partner, job: Shipment, problem: Optional[str]) -> s.PublicHubJob:
     redact = links._Redactor(job)  # reads the same customer and contact fields as on a quote
     steps = []
     for m in job.milestones:
@@ -166,6 +182,7 @@ def _job(partner: Partner, job: Shipment) -> s.PublicHubJob:
         milestones=steps,
         agreed_total=job.cost_total,
         currency=job.currency,
+        problem=problem,
     )
 
 
@@ -176,6 +193,12 @@ def partner_milestone(db: Session, partner: Partner, body: s.PublicMilestoneIn) 
     links.refuse_bank_details(body.note)
     note = (body.note or "").replace("\x00", "") or None
     shipments.complete_milestone(db, job, body.code, done_at=body.done_at, note=note, actor=Actor.partner(partner))
+
+
+def partner_problem(db: Session, partner: Partner, body: s.PublicProblemIn) -> None:
+    from app.services import disruptions
+
+    disruptions.from_vendor(db, partner, _own_job(db, partner, body.shipment_id), body)
 
 
 def partner_file(db: Session, partner: Partner, shipment_id: int, doc_type: str, upload: UploadFile) -> None:

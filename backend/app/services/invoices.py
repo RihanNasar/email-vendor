@@ -204,6 +204,8 @@ def _trace(db: Session, invoice: Invoice) -> None:
     contract_only = contract is not None
     contract = contract or rates.for_bill(db, invoice)
     text = invoice.file.text if invoice.file else None
+    if text and (invoice.file.extracted or {}).get("edi"):  # many bills in one file: only quote from this one
+        text = next((x for x in text.split("\n\n") if x.startswith(f"INVOICE {invoice.number}\n")), None)
     for f in findings:
         f["billed_text"] = _on_paper(text, f["label"], f.get("billed"))
         if contract is None or f["kind"] not in ("amount", "new_charge"):
@@ -442,6 +444,14 @@ def create(
     return invoice
 
 
+def already_read(db: Session, file: File, number: str) -> bool:
+    """A document is one bill, however its number is read the second time. A data file can hold many."""
+    query = select(Invoice.id).where(Invoice.file_id == file.id)
+    if (file.extracted or {}).get("edi"):
+        query = query.where(Invoice.number == number)
+    return db.scalar(query.limit(1)) is not None
+
+
 def get(db: Session, invoice_id: int) -> Invoice:
     row = db.scalar(select(Invoice).where(Invoice.id == invoice_id).options(*LOAD))
     if row is None:
@@ -544,7 +554,11 @@ def dispute_email(db: Session, invoice: Invoice) -> tuple[str, str]:
 
     def source(f: dict) -> str:
         ref = f.get("rate_ref")
-        return f" (your rate sheet {ref['filename']}, tab {ref['tab']}, cell {ref['cell']})" if ref else ""
+        if not ref or ref["tab"] == "Added by hand":
+            return ""
+        paged = ref["cell"].startswith("line ")  # a PDF has pages and lines, not tabs and cells
+        where = f"{ref['tab'].lower()}, {ref['cell']}" if paged else f"tab {ref['tab']}, cell {ref['cell']}"
+        return f" (your rate sheet {ref['filename']}, {where})"
 
     for f in invoice.findings or []:
         label, expected, billed = f["label"], f.get("expected"), f.get("billed")

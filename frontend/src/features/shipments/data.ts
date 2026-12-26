@@ -19,6 +19,9 @@ const one = (id: number) => [...keys.shipments, id];
 export const useShipment = (id: number, enabled = true) =>
   useQuery({ queryKey: one(id), enabled, queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}", { params: { path: { shipment_id: id } } })) });
 
+export const useReplacements = (id: number) =>
+  useQuery({ queryKey: [...one(id), "replacements"], queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}/replacements", { params: { path: { shipment_id: id } } })) });
+
 export const useShipmentEvents = (id: number) =>
   useQuery({ queryKey: [...one(id), "events"], queryFn: () => call(client.GET("/api/v1/shipments/{shipment_id}/events", { params: { path: { shipment_id: id } } })) });
 
@@ -57,11 +60,23 @@ export function useShipmentActions(id: number) {
     run: () => call(client.POST("/api/v1/shipments/{shipment_id}/send-update", { params: { path } })),
     refresh: [keys.outbox],
   });
+  const track = useAction<void, S["ShipmentOut"]>({
+    run: () => call(client.POST("/api/v1/shipments/{shipment_id}/track", { params: { path } })),
+    refresh: [...refresh, keys.desk], onDone: store,
+  });
+  const askVendor = useAction<void, S["OutboxOut"]>({
+    run: () => call(client.POST("/api/v1/shipments/{shipment_id}/ask-vendor", { params: { path } })),
+    refresh: [keys.outbox],
+  });
+  const askReplacements = useAction<S["ReplacementIn"], S["OutboxOut"][]>({
+    run: (body) => call(client.POST("/api/v1/shipments/{shipment_id}/replacements", { params: { path }, body })),
+    refresh: [keys.outbox, one(id)],
+  });
   const note = useAction<string, S["EventOut"]>({
     run: (text) => call(client.POST("/api/v1/shipments/{shipment_id}/notes", { params: { path }, body: { text } })),
     refresh: [one(id)],
   });
-  return { patch, milestone, cutoff, slot, upload, requestDocuments, sendUpdate, note };
+  return { patch, milestone, cutoff, slot, upload, requestDocuments, sendUpdate, track, askVendor, askReplacements, note };
 }
 export type ShipmentActions = ReturnType<typeof useShipmentActions>;
 

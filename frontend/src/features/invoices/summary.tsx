@@ -7,7 +7,7 @@ import type { Overcharges } from "./data";
 /** Beside the list until an invoice is chosen: who bills more than they agreed. */
 export function Summary({ data }: { data?: Overcharges }) {
   if (!data) return null;
-  if (!data.count && !data.unknown) return <Empty icon={<Receipt />} title="Choose an invoice">Each one is laid out next to what was agreed, so any difference is easy to see.</Empty>;
+  if (!data.count && !data.unknown) return <Empty className="px-6 md:px-10 lg:!grid-cols-1 lg:max-w-2xl" icon={<Receipt />} title="Every bill, line by line" example={[["Ocean freight", "Agreed 3,680", "Same", "3,680"], ["Bunker", "Agreed 420", "Same", "420"], ["Congestion surcharge", "Agreed 200", "200 too much", "400"]]}>Each one is laid out next to what was agreed, so any difference is easy to see.</Empty>;
   const most = data.vendors[0]?.amount || 1;
   return (
     <div className="max-w-2xl p-6 lg:p-8">

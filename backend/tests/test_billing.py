@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.db import utcnow
 from app.domain import models as m
 from app.domain import outbox, plans
-from app.services import billing, rates
+from app.services import billing, carriers, rates
 from tests import ops
 from tests.conftest import make_user, sign_in
 from tests.test_rates import SEA, job, sheet
@@ -283,7 +283,18 @@ def test_after_the_trial_they_can_look_but_not_change(client, db):
     assert worker.active_workspaces() == []
 
 
-def test_people_count_but_colleagues_who_only_look_are_free(client, db):
+@pytest.fixture
+def three_people(monkeypatch):
+    """No plan we sell has a limit. The rule is kept for one that would."""
+    limited = plans.Plan(**{**plans.PLANS["starter"].__dict__, "people": 3})
+    monkeypatch.setitem(plans.PLANS, "starter", limited)
+
+
+def test_no_plan_limits_people(client, db):
+    assert all(plans.PLANS[k].people is None for k in ("trial", *plans.FOR_SALE))
+
+
+def test_people_count_but_colleagues_who_only_look_are_free(client, db, three_people):
     put(db, "starter", subscription_status="active")
 
     def add(n, role):
@@ -297,7 +308,7 @@ def test_people_count_but_colleagues_who_only_look_are_free(client, db):
     assert client.get(f"{API}/billing").json()["people"] == 3
 
 
-def test_a_smaller_plan_has_to_fit(client, db, stripe):
+def test_a_smaller_plan_has_to_fit(client, db, stripe, three_people):
     trial(db)
     for n in range(4):
         make_user(db, "sales", f"s{n}@x.example")
@@ -313,7 +324,7 @@ def test_contract_rates_are_a_team_feature(client, db):
     put(db, "starter", subscription_status="active")
     assert rates.find_for_quote(db, q) == []  # kept, but not used
     refused = client.post(f"{API}/partners/{who.id}/rate-sheets", files={"file": ("q.xlsx", SEA)})
-    assert refused.status_code == 402 and "Team plan" in refused.json()["detail"]
+    assert refused.status_code == 402 and "Autopilot plan" in refused.json()["detail"]
 
 
 def test_agents_sending_on_their_own_is_a_team_feature(client, db):
@@ -328,3 +339,28 @@ def test_agents_sending_on_their_own_is_a_team_feature(client, db):
     assert outbox.queue(db, author="document_chaser", **mail).status == "scheduled"
     db.commit()
     assert client.patch(f"{API}/agents/rate_chaser", json={"mode": "auto"}).status_code == 200
+
+
+def test_integrations_are_not_in_the_smallest_plan(client, anon, db, monkeypatch):
+    key = client.post(f"{API}/api-keys", json={"name": "TMS", "can_write": False}).json()["key"]
+    asks = {"Authorization": f"Bearer {key}"}
+    hook = {"kind": "webhook", "name": "TMS", "url": "https://tms.example.com/in", "topics": ["shipment.status"]}
+    slack = {"kind": "slack", "name": "Desk", "url": "https://hooks.slack.com/services/T0/B0/x", "topics": []}
+    put(db, "starter", subscription_status="active")
+    refused = client.post(f"{API}/connections", json=hook)
+    assert refused.status_code == 402 and "Autopilot plan" in refused.json()["detail"]
+    assert client.post(f"{API}/api-keys", json={"name": "More", "can_write": False}).status_code == 402
+    assert anon.get(f"{API}/system/shipments", headers=asks).status_code == 402
+    assert client.post(f"{API}/connections", json=slack).status_code != 402
+    for plan in ("team", "fleet"):
+        put(db, plan, subscription_status="active")
+        assert anon.get(f"{API}/system/shipments", headers=asks).status_code == 200
+
+
+def test_what_was_connected_rests_on_the_smallest_plan(db):
+    db.add(m.Connection(kind="carrier", name="Line", active=True, topics=[], config={"provider": "maersk"}, failures=0))
+    db.commit()
+    put(db, "team", subscription_status="active")
+    assert len(carriers.lines(db)) == 1
+    put(db, "starter", subscription_status="active")
+    assert carriers.lines(db) == []

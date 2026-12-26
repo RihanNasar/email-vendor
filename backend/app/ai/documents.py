@@ -13,7 +13,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.ai import client, rules
+from app.ai import client, edi, rules
 from app.ai.extract import SAFETY, plain, wrap
 from app.domain.models import File
 from app.domain.schemas import DocType
@@ -65,7 +65,9 @@ def _kind(data: bytes, filename: str) -> str:
         return "image"
     if ext == "eml":
         return "mail"
-    if ext in ("csv", "tsv", "txt", "text", "edi", "xml", "json"):
+    if data[:3] in (b"ISA", b"UNA", b"UNB") or ext in ("x12", "edi", "210", "310"):
+        return "edi" if edi.is_edi(_plain_text(data)) else "text"
+    if ext in ("csv", "tsv", "txt", "text", "xml", "json"):
         return "csv" if ext in ("csv", "tsv") else "text"
     return "other"
 
@@ -154,6 +156,7 @@ _READERS = {
     "excel": _excel_text,
     "csv": _csv_text,
     "text": _plain_text,
+    "edi": lambda data: edi.as_text(_plain_text(data)),
     "mail": _mail_text,
 }
 
@@ -376,6 +379,14 @@ def analyse(db: Session, file: File, *, thread_id: Optional[int] = None) -> None
     chosen_by_hand = file.doc_type is not None and file.doc_confidence is None
     data = files.load(db, file) or b""
     text = read_text(data, file.filename)
+    if _kind(data, file.filename) == "edi":
+        # Written for machines: nothing here is for a model to interpret.
+        found = edi.read(_plain_text(data))
+        file.text, file.extracted = text or None, {"edi": found.kind if found else "EDI"}
+        if not chosen_by_hand:
+            file.doc_type, file.doc_confidence = ("vendor_invoice" if found and found.invoices else "other"), 1.0
+        db.flush()
+        return
     doc_type, sure = recognise(file.filename, text)
     found = fields_from_text(text, doc_type) if text else {}
 

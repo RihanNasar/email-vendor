@@ -9,6 +9,7 @@ from app.api import (
     account,
     agents,
     billing,
+    connections,
     customers,
     inbox,
     insights,
@@ -20,6 +21,7 @@ from app.api import (
     quotes,
     rates,
     shipments,
+    system,
 )
 from app.api import settings as settings_api
 from app.core.config import settings
@@ -62,6 +64,7 @@ for module, permission in (
     (platform, None),
     (billing, None),
     (settings_api, None),
+    (connections, None),
     (inbox, "mail"),
     (outbox, "mail"),
     (agents, "manage"),
@@ -81,6 +84,7 @@ for module, permission in (
     )
 app.include_router(billing.hook, prefix="/api/v1", tags=["billing"])
 app.include_router(billing.website, prefix="/api/v1", tags=["website"])
+app.include_router(system.router, prefix="/api/v1", tags=["system"])
 app.include_router(public.router, prefix="/api/v1", tags=["public"], dependencies=[Depends(public_access)])
 
 

@@ -250,7 +250,7 @@ def to_rows(db: Session, partners: Sequence[Partner]) -> list[s.PartnerRow]:
 
 
 def to_out(db: Session, partner: Partner) -> s.PartnerOut:
-    extra = ("address", "currency", "payment_terms_days", "license_number", "notes", "created_at")
+    extra = ("address", "currency", "payment_terms_days", "license_number", "erp_code", "notes", "created_at")
     return s.PartnerOut(
         **dict(to_rows(db, [partner])[0]),
         **{f: getattr(partner, f) for f in extra},

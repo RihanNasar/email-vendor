@@ -21,9 +21,10 @@ from app.core.config import settings
 from app.core.db import SessionLocal, utcnow
 from app.domain import plans, settings_store
 from app.domain.events import SYSTEM, record
-from app.domain.models import Lease, OutboxItem, Thread, Workspace
+from app.domain.models import Connection, Delivery, Lease, OutboxItem, Thread, Workspace
 from app.mail import intake, sender, sync
 from app.mail.transport import MailboxError
+from app.services import carriers, connections
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +35,9 @@ SYNC_EVERY = 1.0
 AGENTS_EVERY = 60.0
 SNOOZE_EVERY = 15.0
 MAX_BACKOFF = 900.0
-SENDERS, READERS = 4, 6  # companies served at the same time
+CONNECT_EVERY = 5.0
+TRACK_EVERY = 60.0
+SENDERS, READERS, CALLERS, TRACKERS = 4, 6, 4, 3  # companies served at the same time
 
 
 def wake_snoozed(db) -> int:
@@ -65,6 +68,19 @@ def _workspaces_with_mail() -> list[int]:
     with SessionLocal() as db, tenancy.everywhere(db):
         due_for = set(db.scalars(query))
     return [i for i in active_workspaces() if i in due_for]
+
+
+def _with_connections(which, *, due: bool = False) -> list[int]:
+    query = select(Connection.workspace_id).where(
+        Connection.active.is_(True),
+        or_(Connection.next_try_at.is_(None), Connection.next_try_at <= utcnow()),
+        which,
+    )
+    if due:
+        query = query.join(Delivery, Delivery.connection_id == Connection.id).where(Delivery.status == "pending")
+    with SessionLocal() as db, tenancy.everywhere(db):
+        wanted = set(db.scalars(query.distinct()))
+    return [i for i in active_workspaces() if i in wanted] if wanted else []
 
 
 class _Pool:
@@ -124,6 +140,8 @@ class Worker:
         self._threads: list[threading.Thread] = []
         self._mailboxes: dict[int, _Mailbox] = {}
         self._senders, self._readers = _Pool(SENDERS, "send"), _Pool(READERS, "read")
+        # Other people's systems can be slow, so telling them things and asking them things never wait for each other.
+        self._callers, self._trackers = _Pool(CALLERS, "connect"), _Pool(TRACKERS, "track")
 
     def start(self) -> None:
         for name, loop in (("outbox", self._send_loop), ("background", self._background_loop)):
@@ -137,6 +155,8 @@ class Worker:
             thread.join(timeout=10)
         self._senders.close(10)
         self._readers.close(10)
+        self._callers.close(5)
+        self._trackers.close(5)
         # An email may still be on its way. Then the lease runs out by itself, so nobody takes over too early.
         if self._leader.is_set() and not any(t.is_alive() for t in self._threads) and self._senders.idle():
             self._release()
@@ -184,7 +204,13 @@ class Worker:
         def soon(job: Callable[[], None], every: float) -> list:
             return [0.0, every, job]
 
-        jobs = [soon(self._wake, SNOOZE_EVERY), soon(self._sync, SYNC_EVERY), soon(self._agents, AGENTS_EVERY)]
+        jobs = [
+            soon(self._wake, SNOOZE_EVERY),
+            soon(self._sync, SYNC_EVERY),
+            soon(self._agents, AGENTS_EVERY),
+            soon(self._connect, CONNECT_EVERY),
+            soon(self._track, TRACK_EVERY),
+        ]
         while not self._stop.wait(1):
             if not self._leader.is_set():
                 continue
@@ -214,6 +240,25 @@ class Worker:
         from app.automation import runner
 
         self._for_each(runner.run_all)
+
+    def _in_charge(self) -> bool:
+        return self._leader.is_set() and not self._stop.is_set()
+
+    def _connect(self) -> None:
+        for workspace_id in _with_connections(Connection.kind != "carrier", due=True):
+            self._callers.submit(workspace_id, self._tell)
+
+    def _tell(self) -> None:
+        with SessionLocal() as db:
+            connections.deliver_due(db, keep_going=self._in_charge)
+
+    def _track(self) -> None:
+        for workspace_id in _with_connections(Connection.kind == "carrier"):
+            self._trackers.submit(workspace_id, self._ask)
+
+    def _ask(self) -> None:
+        with SessionLocal() as db:
+            carriers.run(db, keep_going=self._in_charge)
 
     def _sync(self) -> None:
         if settings.mail_transport == "console" or not settings.enable_email_monitoring:

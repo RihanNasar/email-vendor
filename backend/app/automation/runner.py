@@ -1,5 +1,5 @@
-"""The agents that act on time passing. The ones that act on mail (triage, intake, status responder) start in
-app/mail/intake.py. Everything they write goes through outbox.queue(), which decides whether a person sees it first.
+"""The agents that act on time passing. The ones that act on mail (triage, intake, status responder, disruption watch)
+start in app/mail/intake.py, and carrier tracking, which waits for other people's computers, in app/services/carriers.py. Everything they write goes through outbox.queue(), which decides whether a person sees it first.
 """
 
 import hashlib
@@ -17,7 +17,7 @@ from app.domain import outbox
 from app.domain.events import Actor, record
 from app.domain.models import Event, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread
 from app.mail import sender
-from app.services import cutoffs, invoices, quotes, shipments
+from app.services import carriers, cutoffs, disruptions, invoices, quotes, shipments
 
 log = logging.getLogger(__name__)
 
@@ -348,6 +348,45 @@ def invoice_auditor(db: Session) -> None:
         )
 
 
+def vendor_chaser(db: Session) -> None:
+    options, now = agent_config.options(db, "vendor_chaser"), utcnow()
+    lines = carriers.lines(db)
+    recent = select(Shipment).where(Shipment.status == "delivered", Shipment.delivered_at >= now - timedelta(days=21))
+    finished = db.scalars(recent.options(*shipments.LOAD)).all()
+    for shipment in [*shipments.active(db), *finished]:
+        # While a problem is open a person is talking to them.
+        if shipment.exception or shipment.partner is None or not shipment.partner.email:
+            continue
+        tracked = carriers.desk_for(shipment, lines) is not None
+        step, papers = disruptions.wanted_from_vendor(shipment, now.date(), options["after_days"], tracked=tracked)
+        if step is None and not papers:
+            continue
+        if step and step.planned_on < now.date() - timedelta(days=30):
+            continue  # nobody keeps this one up to date, and a reminder will not change that
+        count, last = _sent(db, "vendor_request", shipment_id=shipment.id)
+        if count >= options["max_requests"] or (last and now - last < timedelta(days=options["repeat_days"])):
+            continue
+        if _open_mail(db, "vendor_request", "replacement_request", shipment_id=shipment.id):
+            continue
+        what = [f"{step.label} was planned for {shipments.day(step.planned_on)}"] if step else []
+        what += [f"no {shipments.DOC_LABELS[d]}" for d in papers]
+        subject, body = disruptions.vendor_email(db, shipment, after_days=options["after_days"], tracked=tracked)
+        wanted = ",".join([*([step.code, step.planned_on.isoformat()] if step else []), *papers])
+        outbox.queue(
+            db,
+            author="vendor_chaser",
+            kind="vendor_request",
+            title=f"Ask {shipment.partner.company}: {shipment.ref}",
+            reason="; ".join(what),
+            to=[shipment.partner.email],
+            subject=subject,
+            body=body,
+            shipment=shipment,
+            partner=shipment.partner,
+            dedupe_key=f"vendor:{shipment.id}:{wanted}:{count}",
+        )
+
+
 JOBS: dict[str, Callable[[Session], None]] = {
     "rate_finder": quoting.rate_finder,
     "rate_buyer": quoting.rate_buyer,
@@ -359,6 +398,7 @@ JOBS: dict[str, Callable[[Session], None]] = {
     "quote_followup": quote_followup,
     "free_time_watch": free_time_watch,
     "invoice_auditor": invoice_auditor,
+    "vendor_chaser": vendor_chaser,
 }
 
 

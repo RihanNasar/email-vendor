@@ -148,6 +148,7 @@ class Partner(Owned, Timestamps, Base):
     preferred: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     license_number: Mapped[Optional[str]] = mapped_column(String(100))
+    erp_code: Mapped[Optional[str]] = mapped_column(String(40))  # its number in the client's ERP
     license_expires_on: Mapped[Optional[date]] = mapped_column(Date)
     insurance_expires_on: Mapped[Optional[date]] = mapped_column(Date)
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -424,6 +425,8 @@ class Shipment(Owned, CargoFields, Timestamps, Base):
     # Set while something is wrong ("Held at customs: HS code mismatch"). Null means on track.
     exception: Mapped[Optional[str]] = mapped_column(Text)
     exception_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    # What sort of trouble, see services/disruptions.py. Null: a person described it in their own words.
+    exception_kind: Mapped[Optional[str]] = mapped_column(String(30))
     contact_name: Mapped[Optional[str]] = mapped_column(String(255))
     contact_email: Mapped[Optional[str]] = mapped_column(String(255), index=True)
     shipper: Mapped[Optional[str]] = mapped_column(String(255))
@@ -434,6 +437,9 @@ class Shipment(Owned, CargoFields, Timestamps, Base):
     bl_no: Mapped[Optional[str]] = mapped_column(String(100), index=True)
     booking_no: Mapped[Optional[str]] = mapped_column(String(100), index=True)
     customer_ref: Mapped[Optional[str]] = mapped_column(String(100), index=True)
+    external_ref: Mapped[Optional[str]] = mapped_column(
+        String(100), index=True
+    )  # its number in the client's TMS or ERP
     etd: Mapped[Optional[date]] = mapped_column(Date)
     eta: Mapped[Optional[date]] = mapped_column(Date, index=True)
     # Demurrage clock: runs from arrival until the box leaves the terminal.
@@ -547,6 +553,75 @@ class RateSheet(Owned, Timestamps, Base):
     partner: Mapped[Partner] = relationship()
 
 
+# --- Other systems --------------------------------------------------------------------
+
+
+class Connection(Owned, Timestamps, Base):
+    """Another system this company uses. See services/connections.py and services/carriers.py."""
+
+    __tablename__ = "connections"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)  # webhook|slack|whatsapp|carrier|cargowise|sap
+    name: Mapped[str] = mapped_column(String(120))
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    topics: Mapped[list[str]] = mapped_column(JSON, default=list)  # see domain/topics.py
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)  # may be shown to people who manage settings
+    secrets: Mapped[Optional[str]] = deferred(mapped_column(Text))  # encrypted, never shown again
+    failures: Mapped[int] = mapped_column(Integer, default=0)  # in a row
+    next_try_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    last_ok_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class Delivery(Owned, Base):
+    """One event on its way to one connection. Written together with the event, so none can get lost in between."""
+
+    __tablename__ = "deliveries"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "event_id"),
+        Index("ix_deliveries_due", "status", "connection_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[int] = fk("connections.id", cascade=True)
+    event_id: Mapped[int] = fk("events.id", cascade=True)
+    topic: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending|sent|failed|skipped
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class ApiKey(Owned, Timestamps, Base):
+    """Lets the client's own system read and update shipments. Only a hash is kept."""
+
+    __tablename__ = "api_keys"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    start: Mapped[str] = mapped_column(String(12))  # the first letters, to tell them apart
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    can_write: Mapped[bool] = mapped_column(Boolean, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[Optional[str]] = mapped_column(String(255))
+    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
+class Tracking(Owned, Base):
+    """What the carrier's own system says about a shipment. Apart from the shipment, because asking changes nothing."""
+
+    __tablename__ = "trackings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"), unique=True, index=True)
+    connection_id: Mapped[Optional[int]] = fk("connections.id")
+    checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    next_at: Mapped[Optional[datetime]] = mapped_column(DateTime, index=True)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    events: Mapped[list[dict]] = mapped_column(JSON, default=list)  # newest first, see services/carriers.py
+    # The dates they gave last time. A date is only taken over when they change it, so ours can differ on purpose.
+    said: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    raised: Mapped[Optional[str]] = mapped_column(Text)  # the problem we put on the shipment, to take it off again
+
+
 # --- Agents, outbox, history ----------------------------------------------------------
 
 
@@ -567,7 +642,7 @@ class OutboxItem(Owned, Timestamps, Base):
     # "user", or the key of the agent that wrote it.
     author: Mapped[str] = mapped_column(String(40), default="user", index=True)
     # reply|missing_info|rate_request|rate_reminder|quote|quote_followup|status_update|
-    # document_request|cutoff_reminder|invoice_dispute|outcome_notice
+    # document_request|cutoff_reminder|vendor_request|replacement_request|invoice_dispute|outcome_notice
     kind: Mapped[str] = mapped_column(String(30), default="reply")
     title: Mapped[str] = mapped_column(String(255))
     reason: Mapped[Optional[str]] = mapped_column(Text)  # why the agent wants to send this

@@ -26,7 +26,7 @@ export function Reports() {
   if (report.isPending) content = <Loading />;
   else if (report.isError) content = <ErrorState error={report.error} retry={() => void report.refetch()} />;
   else if (!r || (!r.requests && !r.ai_calls && !r.revenue))
-    content = <Empty icon={<BarChart3 />} title={days === "365" ? "Nothing to report for the last year" : `Nothing to report for the last ${days} days`} action={days !== "365" && <Button onClick={() => set({ days: "365" })}>Look at the last year</Button>}>Numbers appear here once requests come in and you send quotes.</Empty>;
+    content = <div className="card"><Empty icon={<BarChart3 />} example={[["How fast do you quote?", "Half go out faster than this", "15% faster than before", "3 h"], ["How much do you win?", "Quotes your customers accepted", "24 of 34 decided", "71%"], ["What did checking save?", "Billed over the agreed price", "On 4 invoices", "USD 980"]]} title={days === "365" ? "Nothing to report for the last year" : `Nothing to report for the last ${days} days`} action={days !== "365" && <Button onClick={() => set({ days: "365" })}>Look at the last year</Button>}>Numbers appear here once requests come in and you send quotes.</Empty></div>;
   else content = <><Speed report={r} /><Wins report={r} /><Earnings report={r} /><Origins report={r} /><Savings report={r} /><AiCost report={r} /><WeeklyTable report={r} /></>;
 
   return (

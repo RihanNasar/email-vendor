@@ -1,13 +1,15 @@
-"""Reads a carrier's rate sheet: any Excel or CSV file that has lanes down the side and prices across.
+"""Reads a carrier's rate sheet: any Excel, CSV or PDF file that has lanes down the side and prices across.
 
 Every carrier lays theirs out differently and changes it each quarter, so nothing here depends on a fixed template.
 It is plain code on purpose: a model may misread a figure, and these figures decide what we quote and what we dispute.
-Each price keeps the cell it came from, and whatever could not be understood is listed instead of guessed.
+Each price keeps the cell it came from. A row that is not clear is kept with what we did understand and why it is not
+clear ("check"), and counts for nothing until a person has put it right.
 """
 
 import csv
 import io
 import re
+import subprocess
 import time
 import warnings
 from dataclasses import dataclass, field
@@ -15,6 +17,7 @@ from datetime import date, datetime
 from typing import Any, Optional
 
 from app.ai import documents, rules
+from app.services import pdf_tables, scans
 from app.services.invoices import charge_key, known_charge
 
 MAX_ROWS = 5000
@@ -37,6 +40,21 @@ class Reading:
     currency: Optional[str] = None
     valid_from: Optional[date] = None
     valid_until: Optional[date] = None
+    paged: bool = False  # a PDF: rows are lines on a page, and there are no cell names
+    scanned: bool = False  # read off a picture
+
+    def where(self, row: int, col: int) -> str:
+        return f"line {row}, column {col + 1}" if self.paged else cell_name(row, col)
+
+
+@dataclass
+class _Table:
+    """What the headings above a row say. In a PDF a table runs on over the page without repeating them."""
+
+    columns: Optional[dict[int, dict[str, Any]]] = None
+    listing: Optional[dict[str, int]] = None
+    currency: Optional[str] = None
+    before: str = ""
 
 
 # --- The file as a grid ------------------------------------------------------------------------
@@ -52,12 +70,12 @@ def _grids(data: bytes, filename: str, reading: Reading) -> list[tuple[str, list
             return [("Sheet", [row[:MAX_COLS] for _, row in zip(range(MAX_ROWS), rows, strict=False)])]
         except csv.Error:
             raise Unreadable("We could not read that file. Save it as an Excel file and try again.") from None
+    if kind in ("pdf", "image"):
+        return _page_grids(data, kind == "image", reading)
     if kind != "excel":
         if filename.lower().endswith(".xls"):
             raise Unreadable("This is the old Excel format. Open it, save it as .xlsx and upload that.")
-        raise Unreadable(
-            "Rate sheets need to be Excel (.xlsx) or CSV files. Ask the carrier for one if they sent a PDF."
-        )
+        raise Unreadable("Rate sheets need to be Excel (.xlsx), CSV or PDF files, or a photo.")
     import openpyxl
 
     grids, started = [], time.monotonic()
@@ -85,6 +103,33 @@ def _grids(data: bytes, filename: str, reading: Reading) -> list[tuple[str, list
     return grids
 
 
+def _page_grids(data: bytes, picture: bool, reading: Reading) -> list[tuple[str, list[list[Any]]]]:
+    def heading(cells: list[str]) -> Optional[list[int]]:
+        if columns := _header(cells, None):
+            return [i for i, c in columns.items() if c["is"] in ("origin", "destination")]
+        return [] if _list_header(cells) else None
+
+    try:
+        pages = [] if picture else pdf_tables.read(data)
+        if sum(len(p.text) for page in pages for line in page.lines for p in line) < 50:
+            pages = scans.read(data, picture=picture)
+            reading.scanned = True
+            reading.notes.append("Read off a picture. Compare the prices with the file before you use them.")
+    except scans.NoReader:
+        raise Unreadable(
+            "This is a picture of a rate sheet, and reading pictures is not set up on this server. Whoever runs it has to "
+            "install tesseract-ocr."
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise Unreadable("Reading that picture took too long. Upload only the pages with the rates.") from None
+    except pdf_tables.TooLarge:
+        raise Unreadable("That file is too large to read. Upload only the pages with the rates.") from None
+    except Exception:
+        raise Unreadable("That file is damaged or protected with a password.") from None
+    reading.paged = True
+    return pdf_tables.grids(pages, heading)
+
+
 def cell_name(row: int, col: int) -> str:
     name, col = "", col + 1
     while col:
@@ -106,6 +151,7 @@ def _text(value: Any) -> str:
 _NOTHING = re.compile(r"^(?:|-+|–|n\.?/?a\.?|nil|none|no service|on request|tba|tbc|x)$", re.I)
 _INCLUDED = re.compile(r"^(?:incl?\.?|included|inclusive|all in)$", re.I)
 _CURRENCY = re.compile(r"\b(USD|EUR|GBP|AED|SAR|CNY|RMB|INR|JPY|HKD|SGD|QAR|KWD|BHD|OMR|TRY|CHF|AUD|CAD|PKR)\b|([$€£])")
+_TWO_WAYS = re.compile(r"(?<![\d.,])\d{1,3}\.\d{3}(?![\d.,])")
 _SIGNS = {"$": "USD", "€": "EUR", "£": "GBP", "RMB": "CNY"}
 
 
@@ -124,6 +170,12 @@ def amount(value: Any) -> Optional[float]:
         text = text.replace(".", "").replace(",", ".")
     text = re.sub(r",(?=\d{3}\b)", "", text)
     return round(float(text), 4) if re.fullmatch(r"\d+(?:\.\d+)?", text) else None  # fmt: skip
+
+
+def _unread(value: Any) -> bool:
+    """Read off a picture, not sure, and nothing that a price column normally says."""
+    text = _text(value)
+    return isinstance(value, pdf_tables.Unsure) and not (_NOTHING.match(text) or _INCLUDED.match(text))
 
 
 def currency_in(text: str) -> Optional[str]:
@@ -268,6 +320,10 @@ def _column(header: str, currency: Optional[str]) -> Optional[dict[str, Any]]:
     return None  # fmt: skip
 
 
+# A box heading that is clear whatever happened to the marks in it: "20° GP".
+_PLAIN_BOX = re.compile(r"^\W*(?:20|40|45)\W*(?:gp|dv|dc|st|std|hc|hq|rf|rh|ot|fr|ft)\W*$", re.I)
+
+
 def _header(row: list[Any], currency: Optional[str]) -> Optional[dict[int, dict[str, Any]]]:
     """The row that names the columns: where from, where to and at least one price."""
     cells = [_text(c) for c in row]
@@ -279,6 +335,8 @@ def _header(row: list[Any], currency: Optional[str]) -> Optional[dict[int, dict[
             once = found["is"] in {name for name, _ in _COLUMNS}
             if once and any(c["is"] == found["is"] for c in columns.values()):
                 continue
+            if isinstance(row[i], pdf_tables.Unsure) and found["is"] == "price" and not _PLAIN_BOX.match(text):
+                found = found | {"misread": text[:30]}
             columns[i] = found
     kinds = {c["is"] for c in columns.values()}
     return columns if {"origin", "destination"} <= kinds and kinds & {"price", "break", "minimum"} else None
@@ -338,9 +396,16 @@ def _mode(tab: str, units: set[str], text: str) -> Optional[str]:
 
 def read(data: bytes, filename: str) -> Reading:
     reading = Reading()
-    for tab, grid in _grids(data, filename, reading):
-        _read_tab(reading, tab, grid)
-    if not reading.rows:
+    table, grids = _Table(), _grids(data, filename, reading)
+    for tab, grid in grids:
+        table = _read_tab(reading, tab, grid, table if reading.paged else _Table())
+    if not reading.rows and reading.paged:
+        for tab, grid in grids:
+            _without_headings(reading, tab, grid)
+    if not reading.rows and reading.paged:
+        # The rates are on there for a person to see. They can type them in beside the page.
+        reading.notes.append("We found no table with an origin, a destination and a price. Add the rates by hand.")
+    elif not reading.rows:
         raise Unreadable(
             "We found no rates in that file. It needs a row of headings with the origin, the destination and at least one price."
         )
@@ -352,24 +417,56 @@ def read(data: bytes, filename: str) -> Reading:
     return reading
 
 
-def _read_tab(reading: Reading, tab: str, grid: list[list[Any]]) -> None:
-    columns: Optional[dict[int, dict[str, Any]]] = None
-    listing: Optional[dict[str, int]] = None
+def _without_headings(reading: Reading, tab: str, grid: list[list[Any]]) -> None:
+    """The headings could not be read, but a line with two places and a figure is most likely a rate. Every one of
+    them is for a person to complete: only they can see which container the figure is for."""
+    for at, raw in enumerate(grid, 1):
+        cells = [_text(c) for c in raw]
+        ends = [c for c in cells if (p := rules.place(c)) and p.known and not re.search(r"\d", c)][:2]
+        figures = [(i, amount(c)) for i, c in enumerate(cells) if (amount(c) or 0) >= 100]
+        if len(ends) < 2 or not figures:
+            continue
+        for i, value in figures[:6]:
+            charge = {
+                "label": "Freight",
+                "amount": value,
+                "per": "container",
+                "size": None,
+                "cell": reading.where(at, i),
+            }
+            reading.rows.append(
+                {
+                    "tab": tab, "row": at, "currency": reading.currency, "transit_days": None, "free_days": None, "valid_from": None,
+                    "valid_until": None, "carrier": None, "remarks": None, "unit": "container", "equipment": None, "breaks": [],
+                    "minimum": None, "charges": [charge], "mode": "sea", "origin": city(ends[0]), "destination": city(ends[1]),
+                    "check": "We could not read the headings of this table. Say which container this price is for",
+                }
+            )  # fmt: skip
+
+
+def _read_tab(reading: Reading, tab: str, grid: list[list[Any]], table: _Table) -> _Table:
+    columns, listing, tab_currency = table.columns, table.listing, table.currency
     last: dict[str, str] = {}
-    before = " ".join(_text(c) for row in grid[:12] for c in row)[:2000]
-    tab_currency = None
+    near: dict[str, str] = {}  # the ends named last, a fair guess for a cell that says nothing
+    before = f"{table.before} {' '.join(_text(c) for row in grid[:12] for c in row)}"[:2000]
 
     for at, raw in enumerate(grid, 1):
         filled = [(i, c) for i, c in enumerate(raw) if _text(c)]
         if not filled:
-            listing = None
+            listing = listing if reading.paged else None
             continue
+        if reading.paged:
+            last = {}  # an empty cell does not say what it was merged with
         if header := _header(raw, tab_currency):
             columns, listing, last = header, None, {}
             unused = [_text(c) for i, c in filled if i not in header]
             if unused:
                 names = ", ".join(f'"{u[:40]}"' for u in unused[:8])
                 reading.skipped.append({"tab": tab, "row": at, "why": f"Columns not used: {names}"})
+                if reading.scanned:  # perhaps a price column whose heading was misread
+                    columns = columns | {
+                        i: {"is": "unknown", "label": _text(c)[:30]} for i, c in filled if i not in header
+                    }
             continue
         if found := _list_header(raw):
             listing, columns = found, None
@@ -386,8 +483,9 @@ def _read_tab(reading: Reading, tab: str, grid: list[list[Any]]) -> None:
         if listing:
             _general(reading, tab, at, raw, listing, tab_currency)
         elif columns:
-            _lane(reading, tab, at, raw, columns, last, tab_currency, before)
-    # fmt: skip
+            _lane(reading, tab, at, raw, columns, last, near, tab_currency, before)
+            near |= last
+    return _Table(columns, listing, tab_currency, before)
 
 
 def _small_print(reading: Reading, text: str) -> None:
@@ -407,18 +505,29 @@ def _general(
     label, value = _text(cell("name")), amount(cell("amount"))
     if not label:
         return
+    written, check = _text(cell("amount")), None
     if value is None:
-        if not _NOTHING.match(_text(cell("amount"))) and not _INCLUDED.match(_text(cell("amount"))):
-            why = f'{label[:60]}: "{_text(cell("amount"))[:60]}" is not one amount'
-            reading.skipped.append({"tab": tab, "row": at, "why": why})
+        if _NOTHING.match(written) or _INCLUDED.match(written):
+            return
+        if not re.search(r"\d", written) and not _unread(cell("amount")):
+            reading.skipped.append({"tab": tab, "row": at, "why": f'{label[:60]}: "{written[:60]}" is not an amount'})
+            return
+        check = f'"{written[:60]}" is not one amount'
+    elif not value:
         return
-    if not value:
-        return
+    elif isinstance(cell("amount"), pdf_tables.Unsure):
+        check = f'"{written[:60]}" is hard to read'
     money = currency_in(_text(cell("currency"))) or currency_in(_text(cell("amount"))) or currency
     per = _per(f"{_text(cell('per'))} {label}", label, "container")
     size = box(label) if re.search(r"(?<!\d)(?:20|40|45)(?!\d)", label) else None
-    charge = {"label": label[:200], "amount": value, "per": per, "size": size, "cell": cell_name(at, where["amount"])}
-    reading.general.append({"tab": tab, "row": at, "currency": money, "charges": [charge]})
+    charge = {
+        "label": label[:200],
+        "amount": value,
+        "per": per,
+        "size": size,
+        "cell": reading.where(at, where["amount"]),
+    }
+    reading.general.append({"tab": tab, "row": at, "currency": money, "charges": [charge], "check": check})
 
 
 def _for_box(charge: dict[str, Any], equipment: Optional[str], columns: dict[int, dict[str, Any]]) -> bool:
@@ -440,6 +549,7 @@ def _lane(
     raw: list[Any],
     columns: dict[int, dict[str, Any]],
     last: dict[str, str],
+    near: dict[str, str],
     currency: Optional[str],
     before: str,
 ) -> None:
@@ -455,7 +565,30 @@ def _lane(
         for i, c in columns.items()
         if c["is"] in ("price", "break", "minimum", "charge") and i < len(raw)
     ]
-    has_price = any(amount(v) is not None for _, c, v in figures if c["is"] in ("price", "break"))
+    unclear_prices: dict[int, str] = {}
+    sizes = [(c.get("size"), c.get("unit")) for c in columns.values() if c["is"] == "price"]
+    for n, (i, c, v) in enumerate(figures):
+        written = _text(v)
+        if c["is"] == "price" and c.get("unit") is None and isinstance(v, str) and (two := _TWO_WAYS.search(written)):
+            # "1.850" is 1,850 to a German and 1.85 to an American. For a box we expect the first, and ask.
+            unclear_prices[i] = f'"{written[:40]}" can be read in two ways'
+            figures[n] = (i, c, float(two[0].replace(".", "")))
+        elif c["is"] in ("price", "break") and amount(v) is None and _unread(v):
+            unclear_prices[i] = "Something stands there that we could not read"
+        elif c["is"] in ("price", "break") and amount(v) is None and re.search(r"\d", written):
+            unclear_prices[i] = f'"{written[:40]}" is not one price'
+        elif c["is"] in ("charge", "minimum") and amount(v) is None and _unread(v):
+            unclear_prices[i] = "something stands there that we could not read"
+        elif amount(v) is not None and isinstance(v, pdf_tables.Unsure):
+            unclear_prices[i] = f'"{written[:40]}" is hard to read'
+        if reading.scanned and amount(figures[n][2]) is not None and i not in unclear_prices:
+            twice = c["is"] == "price" and sizes.count((c.get("size"), c.get("unit"))) > 1
+            if "misread" in c or twice:
+                heading = c.get("misread") or c.get("size") or ""
+                unclear_prices[i] = f'The heading above it is hard to read ("{heading}")'
+    has_price = any(
+        amount(v) is not None or i in unclear_prices for i, c, v in figures if c["is"] in ("price", "break")
+    )
     if not has_price:
         words = [_text(v) for _, c, v in figures if c["is"] == "price" and _text(v)]
         if words and not all(_NOTHING.match(w) for w in words):
@@ -463,9 +596,22 @@ def _lane(
         elif not words and len([c for c in raw if _text(c)]) <= 3:
             _small_print(reading, " ".join(_text(c) for c in raw if _text(c)))
         return
+    doubts: list[str] = []
     if not last.get("origin") or not last.get("destination"):
-        reading.skipped.append({"tab": tab, "row": at, "why": "No origin or destination"})
-        return
+        empty = [end for end in ("origin", "destination") if not last.get(end)]
+        doubts.append(f"The {' and '.join(empty)} is not in this row. It may belong to the row above or below")
+        last = {**{end: near.get(end, "") for end in empty}, **last}
+    if reading.scanned:
+        for i, c in columns.items():
+            harmless = re.search(r"\bdays?\b|\btime\b|\bdate\b", c.get("label", ""), re.I)
+            if c["is"] == "unknown" and not harmless and i < len(raw) and amount(raw[i]):
+                doubts.append(
+                    f'We do not know what "{_text(raw[i])[:20]}" is, because we could not read its heading ("{c["label"]}")'
+                )
+        for end in ("origin", "destination"):
+            known = [rules.place(p) for p in re.split(r"[/;]", last[end]) if p.strip()]
+            if last[end] and (isinstance(cell(end), pdf_tables.Unsure) or not all(k and k.known for k in known)):
+                doubts.append(f'"{last[end][:40]}" may be misspelt')
 
     money = (
         currency_in(_text(cell("currency")))
@@ -491,13 +637,17 @@ def _lane(
 
     offers: list[dict[str, Any]] = []
     breaks = [
-        {"from": c["from"], "amount": amount(v), "cell": cell_name(at, i)}
+        {"from": c["from"], "amount": amount(v), "cell": reading.where(at, i)}
         for i, c, v in figures
         if c["is"] == "break" and amount(v)
     ]
+    unclear_breaks = [
+        unclear_prices[i] for i, c, _ in figures if c["is"] in ("break", "minimum") and i in unclear_prices
+    ]
+    unclear_charges = {i: unclear_prices[i] for i, c, _ in figures if c["is"] == "charge" and i in unclear_prices}
     if breaks:
         minimum = next(
-            ((amount(v), cell_name(at, i)) for i, c, v in figures if c["is"] == "minimum" and amount(v)), None
+            ((amount(v), reading.where(at, i)) for i, c, v in figures if c["is"] == "minimum" and amount(v)), None
         )
         offers.append(
             {
@@ -506,10 +656,11 @@ def _lane(
                 "breaks": sorted(breaks, key=lambda b: b["from"]),
                 "minimum": minimum and minimum[0],
                 "charges": [],
+                "doubts": unclear_breaks,
             }
         )
     for i, c, v in figures:
-        if c["is"] != "price" or not amount(v):
+        if c["is"] != "price" or not (amount(v) or i in unclear_prices):
             continue
         size = c.get("size") or (box(stated) if stated else None)
         unit = c.get("unit") or (
@@ -524,19 +675,27 @@ def _lane(
             else "shipment"
         )
         minimum = next((amount(x) for _, d, x in figures if d["is"] == "minimum" and amount(x)), None)
-        base = {"label": "Freight", "amount": amount(v), "per": unit, "size": size, "cell": cell_name(at, i)}
-        offers.append({"unit": unit, "equipment": size, "breaks": [], "minimum": minimum, "charges": [base]})
+        base = {"label": "Freight", "amount": amount(v), "per": unit, "size": size, "cell": reading.where(at, i)}
+        doubt = [unclear_prices[i]] if i in unclear_prices else []
+        offers.append(
+            {"unit": unit, "equipment": size, "breaks": [], "minimum": minimum, "charges": [base], "doubts": doubt}
+        )
     mode = _mode(tab, {"break"} if breaks else {o["unit"] for o in offers}, before)
     for offer in offers:
+        why = [*doubts, *offer.pop("doubts")]
         for i, c, v in figures:
-            if c["is"] != "charge" or not amount(v) or not _for_box(c, offer["equipment"], columns):
+            if c["is"] != "charge" or not _for_box(c, offer["equipment"], columns):
                 continue
+            if not amount(v) and i not in unclear_charges:
+                continue
+            why += [f"{c['label']}: {unclear_charges[i]}"] if i in unclear_charges else []
             per = _per(c["header"], c["label"], offer["unit"])
             offer["charges"].append(
-                {"label": c["label"][:200], "amount": amount(v), "per": per, "size": None, "cell": cell_name(at, i)}
+                {"label": c["label"][:200], "amount": amount(v), "per": per, "size": None, "cell": reading.where(at, i)}
             )
-        for origin in _places(last["origin"]):
-            for destination in _places(last["destination"]):
+        shared["check"] = ". ".join(why) or None
+        for origin in _places(last["origin"]) or [""]:
+            for destination in _places(last["destination"]) or [""]:
                 reading.rows.append({**shared, **offer, "mode": mode, "origin": origin, "destination": destination})
     # fmt: skip
 
