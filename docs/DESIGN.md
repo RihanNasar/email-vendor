@@ -28,7 +28,8 @@ map, the customer's tracking page, sign-in. Positions are worked out from dates,
 
 **The website** has three live scenes of white clay (`docs/scenes`), and examples made of the app's own pieces. It is
 always white, whatever is chosen in the app. It lets people do things instead of reading lists: the crane (`quay.tsx`,
-`desk.tsx`), the clock (`day.tsx`), the tags and the printer (`faq.tsx`), the menu on cables (`halyard.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
+`desk.tsx`), the clock (`day.tsx`), the tags and the printer (`faq.tsx`), the menu on cables (`halyard.tsx`), the ship that sails
+along the menu and loads a box at every part of the page (`voyage.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
 (`connects.tsx`). Everything else is behind seven doors (`everything.tsx`). All of it is what the app does today: change it with the
 app. Everything works with the keyboard, and without the 3D.
 The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
@@ -40,6 +41,8 @@ where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashe
 labels, no small line above a heading.
 
 **Layout.** 1280px for Today and lists, 920px for a quote or shipment. All nine places are in the bar at the top from 1280px on.
+The place you are on is our mark: an ink flag on a mast that stands on the bar's line and moves to where you go
+(`app/top-nav.tsx`). It is the only ink on the bar, so *New* is white. Counts there are ochre, because a person must act.
 Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
 Quote and shipment pages also open inside Today, so size them with container queries, not screen width.
 
