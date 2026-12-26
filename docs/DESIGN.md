@@ -1,0 +1,57 @@
+# Design guide
+
+People work in this eight hours a day, on a desktop, between phone calls. They also check it on a phone at a
+terminal gate. It should feel like good equipment: clear, quick, hard to misuse.
+
+**The idea.** White space does the work. The ground is Cloud Dancer (Pantone 11-4201, `#F0EEE9`); a lighter white lies on
+it with a soft shadow; ink is the only strong colour. If a screen feels busy, take something away before restyling it.
+
+**One thing at a time.** Each page puts one thing in front, on the raised white surface (`.relief`): the late jobs, the
+offers to choose from, the price to send. Everything else is one line that says how it stands and opens on request
+(`Fold`). *Today* shows five jobs at most; opening one gives it the whole screen, and the next follows.
+
+**How much to show.** A list row answers three questions: who or where, what to do, by when. No more than five columns.
+A number is shown once per screen. Filters used now and then live behind one button. Leaving something out is fine only
+when it is one click away, and never for fraud warnings, holds, lateness or money that is wrong.
+
+**Colour has a job.**
+- `ground`, `panel`, `sunken`: three whites. Selected and hovered rows use them, not a colour.
+- `action` (ink): the primary button. One per view.
+- `flag` ochre: a person must act. `over` clay: late, failed, on hold, or costing money. `clear` green: verified, paid.
+- Only `flag` and `over` tags are tinted; other states are plain words. Never colour alone. Links are ink, underlined.
+- Dark mode turns it around: Cloud Dancer becomes the type.
+
+**Maps** (`src/map`) are white relief with one thin line, shown only where something moves: a shipment, the shipments
+map, the customer's tracking page, sign-in. Positions are worked out from dates, so say so where it could read as live.
+
+**The website** has three live scenes of white clay (`docs/scenes`), and examples made of the app's own pieces. It is always light and a shade
+whiter than the app (`.site` in `index.css`), whatever the device is set to. It lets people do things instead of reading
+lists: the crane (`quay.tsx`, `desk.tsx`), the wrong line (`game.tsx`), the telegraph (`crew.tsx`) and what you work with
+(`connects.tsx`). The full list is one click away (`everything.tsx`). All of it is what the app does today: change it with the
+app. Everything works with the keyboard, and without the 3D.
+The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
+
+**Trust.** Values AI read and nobody confirmed sit in a **dashed box**. Checked values stand plain, or in a solid box
+where a box is needed (`TrustBox`, `ContainerNo` in `src/ui/freight.tsx`). Dashes mean nothing else.
+
+**Type.** One family, Host Grotesk. Titles (`font-head`) are larger, not heavier. Sentence case everywhere. No all-caps
+labels, no small line above a heading.
+
+**Layout.** One column: 760px for Today, 920px for a quote or shipment, 1120px for lists. Generous room above a title.
+Thin lines between rows, no boxes in boxes, no bars down the side of a row. Heads are `PageHeader` or `LaneHeader`.
+Quote and shipment pages also open inside Today, so size them with container queries, not screen width.
+
+**Words.** Plain and short. Say what happened and what to do next. Buttons name the action ("Send quote", not
+"Submit"). Errors come from the server ready to show. No exclamation marks, no emojis, no em dashes. Say "vendor"
+in the UI (the API says "partner"), and "Outgoing mail" for the page at `/approvals`.
+
+**States.** Every screen handles: loading (skeleton shaped like the content), empty (why, and the next step),
+no matches (a way to clear the filter), error (retry), and view-only users (`useCan()` hides or disables edits).
+
+**Sending mail.** Anything queued shows `useSendToast()` with Undo. Drafts that need approval say so.
+
+**Phone.** One pane at a time, tables become lists, the main action stays within reach. 44px targets on touch. No
+sideways page scroll at 360px. Only wrap a genuinely wide table in its own scroll area.
+
+**Code.** Use `src/ui` before writing markup. Types from `S["..."]`. Server state in TanStack Query with `keys`;
+changes through `useAction`. Filters and tabs live in the URL. Keep a file under ~350 lines; split by part of the screen.

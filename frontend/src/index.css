@@ -1,76 +1,138 @@
+@import "@fontsource-variable/host-grotesk/wght.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Cloud Dancer, Pantone 11-4201, is the ground. Lighter white lies on it; ink is the only strong colour. */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 217 91% 60%;
-    --radius: 0.5rem;
+    color-scheme: light;
+    --ground: 240 238 233;
+    --panel: 250 249 246;
+    --sunken: 231 228 221;
+    --ink: 28 27 25;
+    --muted: 99 95 88;
+    --line: 221 217 209;
+    --edge: 138 132 122;
+    --hull: 240 238 233;
+    --hull-deep: 221 217 209;
+    --hull-ink: 28 27 25;
+    --hull-muted: 99 95 88;
+    --action: 28 27 25;
+    --action-hover: 66 63 58;
+    --action-ink: 250 249 246;
+    --action-soft: 231 228 221;
+    --flag: 190 142 66;
+    --flag-ink: 28 27 25;
+    --flag-soft: 243 233 214;
+    --flag-text: 112 76 18;
+    --over: 154 58 36;
+    --over-soft: 245 229 222;
+    --clear: 58 92 68;
+    --clear-soft: 226 233 223;
+    --transit: 76 86 94;
+    --transit-soft: 227 229 227;
+    --sea: 240 238 233;
+    --sea-shoal: 229 225 217;
+    --sea-text: 99 95 88;
+    --land: 250 249 246;
+    --land-coast: 214 209 199;
+    --shadow: 74 66 52;
   }
-}
-
-@layer base {
-  * {
-    @apply border-border;
+  /* The website is always light, and a shade whiter than the app. */
+  .site {
+    --ground: 248 247 244;
+    --panel: 255 255 255;
+    --sunken: 240 238 233;
+    --line: 227 224 217;
+    --sea: 240 238 233;
+    --sea-shoal: 230 227 220;
+    --land: 252 251 249;
+  }
+  .dark {
+    color-scheme: dark;
+    --ground: 24 23 21;
+    --panel: 33 32 29;
+    --sunken: 44 42 38;
+    --ink: 240 238 233;
+    --muted: 169 164 155;
+    --line: 53 51 46;
+    --edge: 124 119 110;
+    --hull: 24 23 21;
+    --hull-deep: 53 51 46;
+    --hull-ink: 240 238 233;
+    --hull-muted: 169 164 155;
+    --action: 240 238 233;
+    --action-hover: 255 255 255;
+    --action-ink: 24 23 21;
+    --action-soft: 44 42 38;
+    --flag: 206 168 100;
+    --flag-ink: 24 23 21;
+    --flag-soft: 56 47 30;
+    --flag-text: 226 194 136;
+    --over: 236 150 126;
+    --over-soft: 62 38 30;
+    --clear: 156 192 164;
+    --clear-soft: 36 48 39;
+    --transit: 172 183 190;
+    --transit-soft: 44 48 51;
+    --sea: 24 23 21;
+    --sea-shoal: 29 28 25;
+    --sea-text: 169 164 155;
+    --land: 40 38 35;
+    --land-coast: 66 63 57;
+    --shadow: 0 0 0;
   }
 
+  * { @apply border-line; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    @apply bg-slate-50 text-foreground;
-    font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI",
-      "Roboto", sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
+    @apply bg-ground font-sans text-base text-ink antialiased;
+  }
+  h1, h2, h3 { @apply font-head; text-wrap: balance; }
+  button, a, input, select, textarea, [tabindex] { @apply outline-none; }
+  :focus-visible { @apply ring-2 ring-action ring-offset-2 ring-offset-ground; }
+  input::placeholder, textarea::placeholder { @apply text-muted; opacity: 0.8; }
+  /* iOS zooms the page when a focused field is under 16px. */
+  @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
 
-@layer utilities {
-  /* Hide scrollbar for Chrome, Safari and Opera */
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
+@layer components {
+  /* One typeface. Titles are larger, not heavier. */
+  .font-head { font-weight: 500; letter-spacing: -0.028em; }
+  .link { @apply underline decoration-edge/50 underline-offset-[3px] hover:decoration-current; }
+  /* A list or table lies open on the page. */
+  .sheet { @apply border-t border-line; }
+  /* White on white: the one thing on the page to act on is lifted off the ground by a soft shadow. */
+  .relief { @apply rounded-lg bg-panel shadow-relief; }
+  .relief > .sheet, .fold .sheet { @apply border-t-0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  .data-table { @apply w-full border-collapse text-base; }
+  .data-table th { @apply h-10 whitespace-nowrap border-b border-line px-3 text-left text-sm font-normal text-muted; }
+  .data-table td { @apply h-16 border-b border-line px-3 align-middle; }
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+  /* Under a strong rule the first and last columns line up with its ends. */
+  .sheet .data-table :is(th, td):first-child { @apply pl-0; }
+  .sheet .data-table :is(th, td):last-child { @apply pr-0; }
+  .data-table tbody tr[data-link] { @apply cursor-pointer transition-colors hover:bg-panel/70; }
+  /* The website's pictures fade into the page. */
+  .scene-top { mask-image: linear-gradient(transparent, #000 22%, #000 86%, transparent); }
+  .scene-round { mask-image: radial-gradient(closest-side, #000 84%, transparent); }
+}
 
-  /* Hide scrollbar for IE, Edge and Firefox */
-  .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+/* The website's boxes: ribbed clay, seen from the front with a little of the top. */
+@layer components {
+  .clay-box {
+    @apply bg-panel text-ink;
+    background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(var(--shadow) / 0.055) 7px 8px, transparent 8px 12px);
+    box-shadow: inset 0 0 0 1px rgb(var(--line)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 14px 24px -14px rgb(var(--shadow) / 0.35);
   }
-  
-  /* Shimmer animation for AI button */
-  @keyframes shimmer {
-    100% {
-      transform: translateX(100%);
-    }
-  }
-
-  /* Custom scrollbar styling */
-  .scrollbar-custom::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-
-  .scrollbar-custom::-webkit-scrollbar-track {
-    @apply bg-gray-100 rounded-full;
-  }
-
-  .scrollbar-custom::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full hover:bg-gray-400;
-  }
+  .clay-box:hover, .clay-box-on { box-shadow: inset 0 0 0 1px rgb(var(--ink)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 26px 34px -16px rgb(var(--shadow) / 0.4); }
+  .unbox { animation: unbox 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
 }
