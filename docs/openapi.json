@@ -929,6 +929,99 @@
     ]
    }
   },
+  "/api/v1/settings/mailbox/microsoft/start": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Start Microsoft",
+    "operationId": "start_microsoft_api_v1_settings_mailbox_microsoft_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MicrosoftStartIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MicrosoftStart"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/settings/mailbox/microsoft/finish": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Finish Microsoft",
+    "description": "The browser brings back what Microsoft gave it. Only the person who started it can finish it.",
+    "operationId": "finish_microsoft_api_v1_settings_mailbox_microsoft_finish_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MicrosoftFinishIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailboxOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/labels": {
    "get": {
     "tags": [
@@ -13270,6 +13363,29 @@
       "type": "boolean",
       "title": "Has Password"
      },
+     "provider": {
+      "type": "string",
+      "enum": [
+       "password",
+       "microsoft"
+      ],
+      "title": "Provider"
+     },
+     "signed_in_as": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signed In As"
+     },
+     "microsoft_available": {
+      "type": "boolean",
+      "title": "Microsoft Available"
+     },
      "transport": {
       "type": "string",
       "enum": [
@@ -13310,6 +13426,9 @@
      "smtp_server",
      "smtp_port",
      "has_password",
+     "provider",
+     "signed_in_as",
+     "microsoft_available",
      "transport",
      "last_sync_at",
      "last_error"
@@ -13570,6 +13689,67 @@
      "files"
     ],
     "title": "MessageOut"
+   },
+   "MicrosoftFinishIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Code"
+     },
+     "state": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "State"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "state"
+    ],
+    "title": "MicrosoftFinishIn"
+   },
+   "MicrosoftStart": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "approval_url": {
+      "type": "string",
+      "title": "Approval Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "approval_url"
+    ],
+    "title": "MicrosoftStart"
+   },
+   "MicrosoftStartIn": {
+    "properties": {
+     "shared_address": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared Address"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "MicrosoftStartIn"
    },
    "MilestoneOut": {
     "properties": {

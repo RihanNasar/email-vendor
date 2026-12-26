@@ -1374,6 +1374,9 @@ class MailboxOut(BaseModel):
     smtp_server: str
     smtp_port: int
     has_password: bool  # the password itself never leaves the server
+    provider: Literal["password", "microsoft"]
+    signed_in_as: Optional[str]  # with Microsoft: who signed in. Another address than email_address when it is shared
+    microsoft_available: bool  # whether this installation can offer it
     transport: Literal["smtp", "console"]
     last_sync_at: Optional[Utc]
     last_error: Optional[str]
@@ -1386,6 +1389,21 @@ class MailboxIn(In):
     imap_port: int = Field(993, ge=1, le=65535)
     smtp_server: str = Field(max_length=255)
     smtp_port: int = Field(587, ge=1, le=65535)
+
+
+class MicrosoftStartIn(In):
+    # An address several people share. None: the mailbox of whoever signs in.
+    shared_address: Optional[Email] = None
+
+
+class MicrosoftStart(BaseModel):
+    url: str  # send the browser here
+    approval_url: str  # for the IT team, where only they may allow a new app
+
+
+class MicrosoftFinishIn(In):
+    code: str = Field(min_length=1, max_length=4000)
+    state: str = Field(min_length=1, max_length=200)
 
 
 class MailboxTest(BaseModel):

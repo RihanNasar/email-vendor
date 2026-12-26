@@ -30,6 +30,8 @@ from app.core.security import changes_need, public_access
 
 log = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# It writes down whole addresses, and some of those are a key in themselves.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager

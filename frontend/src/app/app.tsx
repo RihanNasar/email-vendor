@@ -35,6 +35,7 @@ const CustomerPage = page(() => import("@/features/customers/customer"), "Custom
 const Reports = page(() => import("@/features/reports/reports"), "Reports");
 const Clients = page(() => import("@/features/clients/clients"), "Clients");
 const SettingsPage = page(() => import("@/features/settings/settings"), "SettingsPage");
+const MicrosoftReturn = page(() => import("@/features/settings/microsoft"), "MicrosoftReturn");
 const RatePortal = page(() => import("@/features/portal/rate"), "RatePortal");
 const HubPortal = page(() => import("@/features/portal/hub"), "HubPortal");
 const QuotePortal = page(() => import("@/features/portal/quote"), "QuotePortal");
@@ -81,6 +82,7 @@ export function App() {
                 <Route path="/welcome" element={<Welcome />} />
                 <Route path="/forgot" element={<Forgot />} />
                 <Route path="/reset" element={<Reset />} />
+                <Route path="/connect/microsoft" element={<MicrosoftReturn />} />
                 <Route path="/p/rate/:token" element={<RatePortal />} />
                 <Route path="/p/hub/:token" element={<HubPortal />} />
                 <Route path="/p/quote/:token" element={<QuotePortal />} />

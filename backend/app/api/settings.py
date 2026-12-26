@@ -8,15 +8,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings as env
 from app.core.db import get_db, utcnow
-from app.core.security import allowed, check_file_link, current_user
+from app.core.security import RateLimiter, allowed, check_file_link, current_user
 from app.domain import schemas as s
 from app.domain import settings_store
 from app.domain.events import Actor, record
 from app.domain.models import File as FileRow
 from app.domain.models import Label, Template, User
+from app.mail import microsoft
 from app.services import files, links
 
 router = APIRouter()
+sign_in_limiter = RateLimiter(limit=20, seconds=600)
 
 
 @router.get("/settings/company", response_model=s.CompanySettings)
@@ -48,6 +50,9 @@ def get_mailbox(user: User = Depends(current_user), db: Session = Depends(get_db
         smtp_server=box.smtp_server,
         smtp_port=box.smtp_port,
         has_password=bool(box.password),
+        provider=box.provider,
+        signed_in_as=box.signed_in_as or None,
+        microsoft_available=microsoft.available(),
         transport=env.mail_transport,
         last_sync_at=status.get("last_sync_at"),
         last_error=status.get("last_error"),
@@ -66,6 +71,8 @@ def _with_saved_password(db: Session, body: s.MailboxIn) -> settings_store.Mailb
         )
         if not same_target:
             raise HTTPException(400, "Enter the password again when you change the address or server")
+        if saved.microsoft:
+            raise HTTPException(400, "Enter the password")
         password = saved.password
     if "gmail" in body.smtp_server:
         password = password.replace(" ", "")
@@ -88,6 +95,33 @@ def save_mailbox(body: s.MailboxIn, user: User = Depends(allowed("manage")), db:
     settings_store.save_mailbox(db, **body.model_dump(exclude={"password"}), password=body.password)
     settings_store.put(db, "mailbox_status", {})
     record(db, "workspace", 0, "settings", f"Connected mailbox {body.email_address}", Actor.user(user))
+    db.commit()
+    return get_mailbox(user, db)
+
+
+@router.post("/settings/mailbox/microsoft/start", response_model=s.MicrosoftStart)
+def start_microsoft(body: s.MicrosoftStartIn, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
+    sign_in_limiter.check(str(user.id))
+    if not microsoft.available():
+        raise HTTPException(409, "Signing in with Microsoft is not set up on this server yet")
+    url = microsoft.start(db, user.id, body.shared_address)
+    db.commit()
+    return s.MicrosoftStart(url=url, approval_url=microsoft.approval_url(bool(body.shared_address)))
+
+
+@router.post("/settings/mailbox/microsoft/finish", response_model=s.MailboxOut)
+def finish_microsoft(body: s.MicrosoftFinishIn, user: User = Depends(allowed("manage")), db: Session = Depends(get_db)):
+    """The browser brings back what Microsoft gave it. Only the person who started it can finish it."""
+    sign_in_limiter.check(str(user.id))
+    if not microsoft.available():
+        raise HTTPException(409, "Signing in with Microsoft is not set up on this server yet")
+    try:
+        found = microsoft.finish(db, user.id, body.code, body.state)
+    except microsoft.Problem as exc:
+        raise HTTPException(400, str(exc)) from exc
+    settings_store.save_microsoft_mailbox(db, **found)
+    settings_store.put(db, "mailbox_status", {})
+    record(db, "workspace", 0, "settings", f"Connected mailbox {found['email_address']}", Actor.user(user))
     db.commit()
     return get_mailbox(user, db)
 

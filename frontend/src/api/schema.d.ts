@@ -373,6 +373,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/mailbox/microsoft/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Microsoft */
+        post: operations["start_microsoft_api_v1_settings_mailbox_microsoft_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/mailbox/microsoft/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Microsoft
+         * @description The browser brings back what Microsoft gave it. Only the person who started it can finish it.
+         */
+        post: operations["finish_microsoft_api_v1_settings_mailbox_microsoft_finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/labels": {
         parameters: {
             query?: never;
@@ -3879,6 +3916,15 @@ export interface components {
             /** Has Password */
             has_password: boolean;
             /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "password" | "microsoft";
+            /** Signed In As */
+            signed_in_as: string | null;
+            /** Microsoft Available */
+            microsoft_available: boolean;
+            /**
              * Transport
              * @enum {string}
              */
@@ -3969,6 +4015,25 @@ export interface components {
             source: string;
             /** Files */
             files: components["schemas"]["FileOut"][];
+        };
+        /** MicrosoftFinishIn */
+        MicrosoftFinishIn: {
+            /** Code */
+            code: string;
+            /** State */
+            state: string;
+        };
+        /** MicrosoftStart */
+        MicrosoftStart: {
+            /** Url */
+            url: string;
+            /** Approval Url */
+            approval_url: string;
+        };
+        /** MicrosoftStartIn */
+        MicrosoftStartIn: {
+            /** Shared Address */
+            shared_address?: string | null;
         };
         /** MilestoneOut */
         MilestoneOut: {
@@ -7506,6 +7571,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MailboxTest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_microsoft_api_v1_settings_mailbox_microsoft_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicrosoftStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_microsoft_api_v1_settings_mailbox_microsoft_finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicrosoftFinishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailboxOut"];
                 };
             };
             /** @description Validation Error */

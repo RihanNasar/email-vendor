@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     # "smtp" sends for real. "console" only records the message: use it for demos.
     mail_transport: Literal["smtp", "console"] = "smtp"
 
+    # Lets people connect a Microsoft 365 or Outlook.com mailbox by signing in. From an app registration at
+    # entra.microsoft.com, see docs/CONNECTING.md. "common" takes any company and private accounts.
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant: str = "common"
+
     # The website. Off by default: opening sign-up lets anyone start a trial on this server.
     signup_enabled: bool = False
     # Shown on the website and in billing for "write to us".

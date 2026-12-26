@@ -275,7 +275,7 @@ class Worker:
             asked = settings_store.get(db, "sync_requested")
         if not box.connected:
             return
-        identity = (box.email_address, box.password, box.imap_server, box.imap_port)
+        identity = box.identity
         if identity != state.identity:  # somebody just fixed the settings: do not make them wait
             state.identity, state.failures, state.next_try = identity, 0, 0.0
         tried = status.get("last_try_at") or status.get("last_sync_at")
@@ -304,7 +304,7 @@ class Worker:
     def _save_status(started: datetime, error: Optional[str], identity: tuple) -> None:
         with SessionLocal() as db:
             box = settings_store.mailbox(db)
-            if identity != (box.email_address, box.password, box.imap_server, box.imap_port):
+            if identity != box.identity:
                 return  # about another mailbox
             status = dict(settings_store.get(db, "mailbox_status") or {})
             status |= {"last_error": error, "last_try_at": started.isoformat()}

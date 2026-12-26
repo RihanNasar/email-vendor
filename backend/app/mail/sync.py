@@ -326,18 +326,27 @@ def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
         for folder in ("inbox", "sent"):
             key = f"mailbox_cursor_{folder}"
             saved = settings_store.get(db, key) or {}
-            if saved.get("mailbox") != [box.email_address, box.imap_server]:
+            if saved.get("mailbox") != box.source:
                 saved = {}
             db.commit()
-            cursor = transport.Cursor(saved.get("uidvalidity", ""), saved.get("last_uid", 0))
+            cursor = transport.Cursor(
+                saved.get("uidvalidity", ""),
+                saved.get("last_uid", 0),
+                saved.get("link", ""),
+                saved.get("first", False),
+                saved.get("seen_at", ""),
+            )
             tries: dict[str, int] = dict(saved.get("tries") or {})
-            skip = [int(uid) for uid, n in tries.items() if n >= MAX_TRIES]
+            skip = [uid if box.microsoft else int(uid) for uid, n in tries.items() if n >= MAX_TRIES]
 
             failed: list[int] = []
 
             def remember(cursor=cursor, tries=tries, key=key, failed=failed) -> None:
                 value = {
-                    "mailbox": [box.email_address, box.imap_server],
+                    "mailbox": box.source,
+                    "link": cursor.link,
+                    "first": cursor.first,
+                    "seen_at": cursor.seen_at,
                     "uidvalidity": cursor.uidvalidity,
                     # Not past one that has to be tried again: somebody may have read it on a phone by then.
                     "last_uid": min([cursor.last_uid, *(uid - 1 for uid in failed)]),
@@ -352,6 +361,7 @@ def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
                 known=_known(db),
                 cursor=cursor,
                 skip=skip,
+                again=tries,
                 sent_folder=folder == "sent",
             )
             try:
@@ -372,7 +382,7 @@ def sync_mailbox(stop: Callable[[], bool] = lambda: False) -> int:
                         db.rollback()
                         log.exception("Could not store a mail")
                         tries[str(fetched.uid)] = tries.get(str(fetched.uid), 0) + 1
-                        if tries[str(fetched.uid)] < MAX_TRIES:
+                        if tries[str(fetched.uid)] < MAX_TRIES and not box.microsoft:  # there tries is enough
                             failed.append(fetched.uid)
                         continue
                     tries.pop(str(fetched.uid), None)

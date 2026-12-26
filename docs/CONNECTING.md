@@ -3,6 +3,25 @@
 Everything here is set up by an owner or admin under **Settings, Connections**. Keys are stored encrypted and never
 shown again.
 
+## A mailbox at Microsoft 365 or Outlook.com
+
+People sign in at Microsoft, under **Settings, Mailbox**. No password is typed or kept here, and it works where a company
+has switched IMAP and SMTP off, because mail is read and sent through Microsoft Graph (`mail/microsoft.py`).
+
+Whoever runs the server does this once, for all clients:
+
+1. At [entra.microsoft.com](https://entra.microsoft.com), *App registrations, New registration*. Accounts: *any organizational
+   directory and personal Microsoft accounts*.
+2. Redirect URI, type **Web**: `<PUBLIC_APP_URL>/connect/microsoft`.
+3. *API permissions*, Microsoft Graph, **delegated**: `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `Mail.ReadWrite.Shared`,
+   `Mail.Send.Shared`, `offline_access`.
+4. *Certificates & secrets, New client secret*. Set `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`. Note when the secret
+   runs out: from that day no Microsoft mailbox works until there is a new one.
+5. Get the app *publisher verified*. Without it most companies only let their IT team approve it. The screen makes a link for them.
+
+For an address several people share, sign in as someone with *Full Access* and *Send As* for it, and fill in the shared address.
+The sign-in lasts as long as it is used. A changed password or a removed account ends it, and the screen then says so.
+
 ## Shipping lines
 
 Purser asks the line about each open sea shipment every four hours (change it under Agents, *Carrier tracking*). It looks

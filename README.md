@@ -71,6 +71,7 @@ The backend is one container (`backend/Dockerfile`), the frontend is static file
 | `OPENAI_API_KEY` | Turns AI on. `AI_MODEL` picks the model. |
 | `WEB_CONCURRENCY` | Processes that answer requests, 2 by default. About one per CPU core. |
 | `MAIL_TRANSPORT` | `smtp` sends for real (the default). `console` only pretends. |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Lets people connect a Microsoft 365 or Outlook.com mailbox. See [docs/CONNECTING.md](docs/CONNECTING.md). |
 | `VITE_API_BASE_URL` | When building the frontend: the backend's address. Defaults to `frontend/.env.production`. |
 
 ### The website, sign-up and plans

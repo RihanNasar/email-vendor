@@ -12,7 +12,7 @@ backend/app
   core/        config, database, tenancy, roles, login and signed links, migrations, leases
   domain/      models.py (all tables), schemas.py (the API contract), outbox, events, settings, refs
   services/    business rules for quotes, partners, customers, shipments, invoices, files, insights
-  mail/        parser, transport (IMAP/SMTP), sync (inbound), intake (what a mail means), sender (outbound)
+  mail/        parser, transport (IMAP/SMTP), microsoft (Graph), sync (inbound), intake (what a mail means), sender (outbound)
   ai/          one client, the prompts, and rule-based fallbacks for when there is no key
   automation/  registry (what each agent may do), config, runner (what they do)
   api/         thin routes: parse, call a service, commit, return a schema
