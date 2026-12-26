@@ -61,6 +61,8 @@ OutboxKind = Literal[
     "status_update",
     "document_request",
     "cutoff_reminder",
+    "vendor_request",
+    "replacement_request",
     "invoice_dispute",
     "outcome_notice",
 ]
@@ -79,6 +81,42 @@ AgentKey = Literal[
     "quote_followup",
     "free_time_watch",
     "invoice_auditor",
+    "carrier_tracking",
+    "disruption_watch",
+    "vendor_chaser",
+]
+ProblemKind = Literal[
+    "driver",
+    "vehicle",
+    "road",
+    "weather",
+    "port",
+    "missed_pickup",
+    "missed_departure",
+    "customs",
+    "late_addition",
+    "damage",
+    "documents",
+    "other",
+]
+ConnectionKind = Literal["webhook", "slack", "whatsapp", "carrier"]
+Topic = Literal[
+    "shipment.problem",
+    "shipment.solved",
+    "shipment.delay",
+    "shipment.free_time",
+    "invoice.difference",
+    "shipment.created",
+    "shipment.milestone",
+    "shipment.status",
+    "shipment.dates",
+    "shipment.updated",
+    "shipment.document",
+    "quote.won",
+    "quote.lost",
+    "invoice.added",
+    "invoice.approved",
+    "invoice.paid",
 ]
 
 
@@ -613,6 +651,7 @@ class ShipmentRow(ShipmentBrief):
     etd: Optional[date]
     eta: Optional[date]
     exception: Optional[str]
+    exception_kind: Optional[ProblemKind]
     free_time: Optional[FreeTime]
     milestones: list[MilestoneOut]
     docs_missing: int
@@ -620,6 +659,25 @@ class ShipmentRow(ShipmentBrief):
     next_step: str  # "Confirm departure", "Get packing list"
     next_step_on: Optional[date]
     created_at: Utc
+
+
+class TrackingEvent(BaseModel):
+    on: date  # the day at that place
+    sure: Literal["ACT", "EST", "PLN"]  # it happened, is expected, is planned
+    text: str  # "Departed"
+    place: Optional[str]
+    vessel: Optional[str]
+    box: Optional[str]
+
+
+class TrackingOut(BaseModel):
+    """What the shipping line's own system reports, newest first."""
+
+    carrier: str
+    checked_at: Optional[Utc]  # None: not asked yet
+    error: Optional[str]
+    events: list[TrackingEvent]
+    can_check: bool  # the connection is on, so asking now makes sense
 
 
 class ShipmentOut(ShipmentRow, Cargo):
@@ -630,6 +688,7 @@ class ShipmentOut(ShipmentRow, Cargo):
     vessel: Optional[str]
     booking_no: Optional[str]
     customer_ref: Optional[str]
+    external_ref: Optional[str]  # its number in the client's own TMS or ERP
     exception_at: Optional[Utc]
     free_days: Optional[int]
     free_time_from: Optional[date]
@@ -648,6 +707,8 @@ class ShipmentOut(ShipmentRow, Cargo):
     files: list[FileOut]
     invoices: list["InvoiceRow"]
     tracking_url: str
+    tracking: Optional[TrackingOut]  # None: no connected line carries it
+    can_ask_vendor: bool
 
 
 class ShipmentIn(In, Cargo):
@@ -664,6 +725,7 @@ class ShipmentIn(In, Cargo):
 class ShipmentPatch(In):
     status: Optional[ShipmentStatus] = None
     exception: Optional[str] = None  # send null to clear
+    exception_kind: Optional[ProblemKind] = None
     customer_id: Optional[int] = None
     partner_id: Optional[int] = None
     owner_id: Optional[int] = None
@@ -677,6 +739,7 @@ class ShipmentPatch(In):
     bl_no: Optional[str] = None
     booking_no: Optional[str] = None
     customer_ref: Optional[str] = None
+    external_ref: Optional[str] = None
     etd: Optional[date] = None
     eta: Optional[date] = None
     free_days: Optional[int] = Field(None, ge=0, le=365)
@@ -768,6 +831,11 @@ class InvoiceIn(In):
     due_on: Optional[date] = None
     file_id: Optional[int] = None
     note: Optional[str] = None
+
+
+class EdiResult(Out):
+    invoices: list[InvoiceRow]
+    left_out: list[str]  # ready to show: what was not added, and why
 
 
 class InvoicePatch(In):
@@ -1280,6 +1348,224 @@ class MailboxTest(BaseModel):
     message: str
 
 
+class ReplacementIn(In):
+    partner_ids: list[int] = Field(min_length=1, max_length=12)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+# --- Connections to other systems ---------------------------------------------------------
+
+HeaderName = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]*$", max_length=60)]
+Secret = Annotated[str, Field(max_length=2000, pattern=r"^[\x20-\x7e]*$")]
+
+
+class ConnectionPatch(In):
+    """Secrets are never sent back. Leave them out to keep what is saved."""
+
+    name: Optional[str] = Field(None, min_length=1, max_length=120)
+    active: Optional[bool] = None
+    topics: Optional[list[Topic]] = None
+    url: Optional[Secret] = None
+    # A system behind a gateway often wants a key of its own in a header. Also for "another line".
+    header_name: Optional[HeaderName] = None
+    header_value: Optional[Secret] = None
+    # WhatsApp Business (Cloud API)
+    phone_number_id: Optional[str] = Field(None, pattern=r"^\d{5,20}$")
+    token: Optional[Secret] = None
+    to_numbers: Optional[list[Annotated[str, Field(pattern=r"^\+?\d{7,15}$")]]] = Field(None, max_length=10)
+    template: Optional[str] = Field(None, pattern=r"^[a-z0-9_]{1,512}$")
+    language: Optional[str] = Field(None, pattern=r"^[a-z]{2,3}(_[A-Z]{2})?$")
+    # Shipping lines
+    provider: Optional[Literal["maersk", "hapag", "cma", "dcsa"]] = None
+    carrier: Optional[str] = Field(None, max_length=120)
+    scac: Optional[str] = Field(None, pattern=r"^([A-Z]{4})?$")
+    partner_id: Optional[int] = None
+    client_id: Optional[Secret] = None
+    client_secret: Optional[Secret] = None
+
+
+class ConnectionIn(ConnectionPatch):
+    kind: ConnectionKind
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ConnectionOut(BaseModel):
+    id: int
+    kind: ConnectionKind
+    name: str
+    active: bool
+    topics: list[Topic]
+    host: Optional[str] = None  # never the whole address: for Slack that is the key
+    header_name: Optional[str] = None
+    phone_number_id: Optional[str] = None
+    to_numbers: Optional[list[str]] = None
+    template: Optional[str] = None
+    language: Optional[str] = None
+    provider: Optional[Literal["maersk", "hapag", "cma", "dcsa"]] = None
+    carrier: Optional[str] = None
+    scac: Optional[str] = None
+    partner_id: Optional[int] = None
+    last_ok_at: Optional[Utc]
+    last_error: Optional[str]
+    next_try_at: Optional[Utc]
+    waiting: int  # messages still to go
+    failed: int  # given up on, in the last 30 days
+    created_at: Utc
+
+
+class ConnectionMade(ConnectionOut):
+    signing_secret: Optional[str]  # shown this once
+
+
+class SigningSecret(BaseModel):
+    signing_secret: str
+
+
+class TopicOut(BaseModel):
+    key: Topic
+    label: str
+    alert: bool  # needs a person; the rest is for systems
+
+
+class ApiKeyIn(In):
+    name: str = Field(min_length=1, max_length=120)
+    can_write: bool = False
+
+
+class ApiKeyOut(Out):
+    id: int
+    name: str
+    start: str
+    can_write: bool
+    created_by: Optional[str]
+    last_used_at: Optional[Utc]
+    created_at: Utc
+
+
+class ApiKeyMade(ApiKeyOut):
+    key: str  # shown this once
+
+
+# What another system sees and may send. Separate from the app's own shapes, so those can change freely.
+
+
+class SystemMilestone(Out):
+    code: str
+    label: str
+    planned_on: Optional[date]
+    done_at: Optional[Utc]
+
+
+class SystemShipment(BaseModel):
+    ref: str
+    external_ref: Optional[str]
+    status: ShipmentStatus
+    mode: Optional[Mode]
+    customer: Optional[str]
+    customer_ref: Optional[str]
+    vendor: Optional[str]
+    shipper: Optional[str]
+    consignee: Optional[str]
+    origin: Optional[str]
+    origin_country: Optional[str]
+    destination: Optional[str]
+    destination_country: Optional[str]
+    incoterm: Optional[str]
+    commodity: Optional[str]
+    packages: Optional[str]
+    weight_kg: Optional[float]
+    volume_cbm: Optional[float]
+    equipment: Optional[str]
+    carrier: Optional[str]
+    vessel: Optional[str]
+    container_no: Optional[str]
+    bl_no: Optional[str]
+    booking_no: Optional[str]
+    etd: Optional[date]
+    eta: Optional[date]
+    delivered_at: Optional[Utc]
+    problem: Optional[str]
+    problem_kind: Optional[ProblemKind]
+    currency: Currency
+    cost_total: Optional[float]
+    sell_total: Optional[float]
+    milestones: list[SystemMilestone]
+    created_at: Utc
+    updated_at: Utc
+    url: str
+
+
+class SystemShipmentPatch(In):
+    external_ref: Optional[str] = Field(None, max_length=100)
+    customer_ref: Optional[str] = Field(None, max_length=100)
+    shipper: Optional[str] = Field(None, max_length=255)
+    consignee: Optional[str] = Field(None, max_length=255)
+    carrier: Optional[str] = Field(None, max_length=255)
+    vessel: Optional[str] = Field(None, max_length=255)
+    container_no: Optional[str] = Field(None, max_length=255)
+    bl_no: Optional[str] = Field(None, max_length=100)
+    booking_no: Optional[str] = Field(None, max_length=100)
+    etd: Optional[date] = None
+    eta: Optional[date] = None
+    packages: Optional[str] = Field(None, max_length=255)
+    weight_kg: Optional[Money] = None
+    volume_cbm: Optional[Money] = None
+    problem: Optional[str] = Field(None, max_length=1000)  # null: solved
+
+
+class SystemShipmentIn(SystemShipmentPatch):
+    """external_ref makes sending it twice harmless."""
+
+    external_ref: str = Field(min_length=1, max_length=100)
+    mode: Optional[Mode] = None
+    origin: str = Field(min_length=1, max_length=255)
+    origin_country: Optional[str] = Field(None, max_length=100)
+    destination: str = Field(min_length=1, max_length=255)
+    destination_country: Optional[str] = Field(None, max_length=100)
+    incoterm: Optional[str] = Field(None, max_length=10)
+    commodity: Optional[str] = None
+    equipment: Optional[str] = Field(None, max_length=100)
+    customer_name: Optional[str] = Field(None, max_length=255)
+    customer_email: Optional[Email] = None
+    vendor_email: Optional[Email] = None  # one of your vendors here
+
+
+class SystemMilestoneIn(In):
+    code: Literal["booked", "picked_up", "departed", "arrived", "customs_cleared", "out_for_delivery", "delivered"]
+    done_at: Optional[datetime] = None  # None: now
+    note: Optional[str] = Field(None, max_length=500)
+
+
+class SystemInvoice(BaseModel):
+    id: int
+    number: str
+    status: InvoiceStatus
+    vendor: str
+    vendor_email: str
+    shipment_ref: Optional[str]
+    shipment_external_ref: Optional[str]
+    currency: Currency
+    total: float
+    expected_total: Optional[float]
+    lines: list[ChargeLine]
+    differences: list[str]
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    paid_at: Optional[Utc]
+    updated_at: Utc
+    url: str
+
+
+class SystemPage(BaseModel, Generic[T]):
+    items: list[T]
+    next: Optional[str]  # pass as after= for the next page; null on the last
+
+
+class SystemEdiResult(BaseModel):
+    invoices: list[SystemInvoice]
+    left_out: list[str]
+
+
 class SearchHit(BaseModel):
     type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice"]
     id: int
@@ -1552,6 +1838,27 @@ class PublicHubJob(BaseModel):
     milestones: list[MilestoneOut]
     agreed_total: Optional[float]
     currency: Currency
+    problem: Optional[str]  # only what this vendor reported
+
+
+class PublicProblemIn(In):
+    """A vendor says something went wrong."""
+
+    shipment_id: int
+    kind: Literal[
+        "driver",
+        "vehicle",
+        "road",
+        "weather",
+        "port",
+        "missed_pickup",
+        "missed_departure",
+        "customs",
+        "damage",
+        "other",
+    ]
+    note: Optional[str] = Field(None, max_length=500)
+    new_date: Optional[date] = None  # when the next step will happen instead
 
 
 class PublicHubInvoice(BaseModel):

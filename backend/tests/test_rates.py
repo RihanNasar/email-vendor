@@ -332,7 +332,7 @@ def test_upload_check_and_use(client, db):
     assert used["status"] == "active" and used["activated_by"]
     assert used["activated_at"].endswith("Z") and "+" not in used["activated_at"]
     assert [x["id"] for x in client.get(f"{API}/rate-sheets", params={"partner_id": who.id}).json()] == [out["id"]]
-    bad = client.post(f"{API}/partners/{who.id}/rate-sheets", files={"file": ("a.pdf", b"%PDF-1.4 x")})
+    bad = client.post(f"{API}/partners/{who.id}/rate-sheets", files={"file": ("a.png", b"\x89PNG x")})
     assert bad.status_code == 400 and "Excel" in bad.json()["detail"]
     assert db.query(m.File).count() == 1
 

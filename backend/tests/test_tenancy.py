@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import aliased
 
@@ -13,8 +14,9 @@ from app.core.db import Base, SessionLocal
 from app.core.security import hash_password
 from app.domain import models as m
 from app.domain import settings_store
+from app.domain.events import SYSTEM
 from app.main import app
-from app.services import workspaces
+from app.services import connections, workspaces
 from tests.conftest import WORKSPACE, make_user, sign_in
 
 OWNED = [mapper.class_ for mapper in Base.registry.mappers if issubclass(mapper.class_, m.Owned)]
@@ -44,12 +46,18 @@ def test_everything_that_belongs_to_a_client_is_marked_as_such():
 
 def test_the_rival_finds_nothing_through_any_route(two, db):
     full, rival = two
-    ids = {}
+    connections.create_key(db, "TMS", True, SYSTEM)
+    db.commit()
+    ids = {"ref": db.scalar(select(func.max(m.Shipment.ref)))}
+    machine = TestClient(app)
+    machine.headers["Authorization"] = (
+        f"Bearer {rival.post('/api/v1/api-keys', json={'name': 'x', 'can_write': True}).json()['key']}"
+    )
     for param, model in {
         "thread_id": m.Thread, "item_id": m.OutboxItem, "quote_id": m.Quote, "partner_id": m.Partner, "customer_id": m.Customer,
         "shipment_id": m.Shipment, "invoice_id": m.Invoice, "label_id": m.Label, "template_id": m.Template, "offer_id": m.Offer,
         "request_id": m.RateRequest, "milestone_id": m.Milestone, "slot_id": m.DocumentSlot, "document_id": m.DocumentSlot,
-        "sheet_id": m.RateSheet,
+        "sheet_id": m.RateSheet, "connection_id": m.Connection, "key_id": m.ApiKey,
     }.items():  # fmt: skip
         # Someone else's id that the rival cannot own by accident: it has no rows at all.
         ids[param] = db.scalar(select(func.max(model.id)))
@@ -70,7 +78,7 @@ def test_the_rival_finds_nothing_through_any_route(two, db):
         url = re.sub(r"{(\w+)}", lambda p: str(ids.get(p[1], "booked")), path)
         for method, spec in methods.items():
             body = _example(spec)
-            answer = rival.request(method, url, **body)
+            answer = (machine if "/system/" in path else rival).request(method, url, **body)
             # An event list may be empty; deleting something that is not there may be "ok". Nothing may come back.
             fine = answer.status_code in (400, 404, 409, 422) or answer.json() in (
                 [],

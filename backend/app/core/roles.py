@@ -44,6 +44,8 @@ MAIL_KIND_NEEDS = {
     "quote_followup": "quotes",
     "outcome_notice": "quotes",
     "invoice_dispute": "invoices",
+    "vendor_request": "shipments",
+    "replacement_request": "shipments",
 }
 
 

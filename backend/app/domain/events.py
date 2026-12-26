@@ -1,4 +1,5 @@
-"""History. Anything a person might later ask "who did that?" about goes through record()."""
+"""History. Anything a person might later ask "who did that?" about goes through record(), which also passes it on to
+the systems and channels that asked to hear about it."""
 
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -6,6 +7,7 @@ from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.domain import topics
 from app.domain.models import Event, Partner, User
 
 
@@ -51,6 +53,7 @@ def record(
     )
     db.add(event)
     db.flush()
+    topics.announce(db, event)
     return event
 
 

@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
 
+    # Connections to other systems may only go to public https addresses, so nobody can use this server to reach into
+    # the network it runs in. Turn on only when every client is trusted and their TMS is inside that network.
+    allow_private_connections: bool = False
+    whatsapp_api_version: str = "v23.0"
+
     # Background worker: mail sync, outbox, agents.
     enable_worker: bool = True
     enable_email_monitoring: bool = True

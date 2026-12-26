@@ -408,8 +408,10 @@ def to_out(db: Session, sheet: RateSheet) -> s.RateSheetOut:
 
 def looks_like_rates(db: Session, partner: Partner, file: File) -> Optional[RateSheet]:
     """A sheet that came by mail. Silent when it is any other spreadsheet."""
-    if not file.filename.lower().endswith((".xlsx", ".xlsm", ".csv")):
+    if not file.filename.lower().endswith((".xlsx", ".xlsm", ".csv", ".pdf")):
         return None
+    if file.filename.lower().endswith(".pdf") and (file.doc_type or "other") != "other":
+        return None  # a bill of lading also has a port of loading and a list of figures
     if db.scalar(select(RateSheet.id).where(RateSheet.file_id == file.id)):
         return None
     try:

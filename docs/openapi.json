@@ -1392,6 +1392,429 @@
     }
    }
   },
+  "/api/v1/connections/topics": {
+   "get": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "List Topics",
+    "operationId": "list_topics_api_v1_connections_topics_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TopicOut"
+         },
+         "type": "array",
+         "title": "Response List Topics Api V1 Connections Topics Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/connections": {
+   "get": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "List Connections",
+    "operationId": "list_connections_api_v1_connections_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ConnectionOut"
+         },
+         "type": "array",
+         "title": "Response List Connections Api V1 Connections Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Add Connection",
+    "description": "For another system the answer holds the signing secret, this once.",
+    "operationId": "add_connection_api_v1_connections_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConnectionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionMade"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/connections/{connection_id}": {
+   "patch": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Change Connection",
+    "operationId": "change_connection_api_v1_connections__connection_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "connection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Connection Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConnectionPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Remove Connection",
+    "operationId": "remove_connection_api_v1_connections__connection_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "connection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Connection Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/connections/{connection_id}/test": {
+   "post": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Test Connection",
+    "operationId": "test_connection_api_v1_connections__connection_id__test_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "connection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Connection Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MailboxTest"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/connections/{connection_id}/signing-secret": {
+   "post": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "New Signing Secret",
+    "description": "The old one stops working at once.",
+    "operationId": "new_signing_secret_api_v1_connections__connection_id__signing_secret_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "connection_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Connection Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SigningSecret"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/api-keys": {
+   "get": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "List Keys",
+    "operationId": "list_keys_api_v1_api_keys_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ApiKeyOut"
+         },
+         "type": "array",
+         "title": "Response List Keys Api V1 Api Keys Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Make Key",
+    "operationId": "make_key_api_v1_api_keys_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApiKeyIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApiKeyMade"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/api-keys/{key_id}": {
+   "delete": {
+    "tags": [
+     "connections"
+    ],
+    "summary": "Remove Key",
+    "operationId": "remove_key_api_v1_api_keys__key_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "key_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Key Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/threads": {
    "get": {
     "tags": [
@@ -2572,7 +2995,10 @@
         "cutoff_watch",
         "quote_followup",
         "free_time_watch",
-        "invoice_auditor"
+        "invoice_auditor",
+        "carrier_tracking",
+        "disruption_watch",
+        "vendor_chaser"
        ],
        "type": "string",
        "title": "Key"
@@ -5335,6 +5761,214 @@
     }
    }
   },
+  "/api/v1/shipments/{shipment_id}/track": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Track Shipment",
+    "description": "Ask the shipping line now, instead of waiting for the next round.",
+    "operationId": "track_shipment_api_v1_shipments__shipment_id__track_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "shipment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Shipment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShipmentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/{shipment_id}/replacements": {
+   "get": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Suggest Replacements",
+    "description": "Vendors who could take over, best first.",
+    "operationId": "suggest_replacements_api_v1_shipments__shipment_id__replacements_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "shipment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Shipment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PartnerSuggestion"
+         },
+         "title": "Response Suggest Replacements Api V1 Shipments  Shipment Id  Replacements Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Ask Replacements",
+    "description": "Draft an email to each. Returned as pending.",
+    "operationId": "ask_replacements_api_v1_shipments__shipment_id__replacements_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "shipment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Shipment Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReplacementIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/OutboxOut"
+         },
+         "title": "Response Ask Replacements Api V1 Shipments  Shipment Id  Replacements Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/shipments/{shipment_id}/ask-vendor": {
+   "post": {
+    "tags": [
+     "shipments"
+    ],
+    "summary": "Ask Vendor",
+    "description": "Draft an email to the vendor about the open problem, the late step or the missing paper. Returned as pending.",
+    "operationId": "ask_vendor_api_v1_shipments__shipment_id__ask_vendor_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "shipment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Shipment Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OutboxOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/shipments/{shipment_id}/events": {
    "get": {
     "tags": [
@@ -5606,6 +6240,53 @@
       }
      }
     }
+   }
+  },
+  "/api/v1/invoices/edi": {
+   "post": {
+    "tags": [
+     "invoices"
+    ],
+    "summary": "Upload Edi",
+    "description": "X12 210 and 310, and EDIFACT INVOIC. Every bill in the file is added and checked.",
+    "operationId": "upload_edi_api_v1_invoices_edi_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_edi_api_v1_invoices_edi_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EdiResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
    }
   },
   "/api/v1/invoices/{invoice_id}": {
@@ -6240,6 +6921,521 @@
     }
    }
   },
+  "/api/v1/system/shipments": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Read Shipments",
+    "operationId": "read_shipments_api_v1_system_shipments_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "updated_since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Updated Since"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "planned",
+          "booked",
+          "in_transit",
+          "arrived",
+          "customs",
+          "delivered",
+          "cancelled"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemPage_SystemShipment_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Create Shipment",
+    "description": "Sent twice with the same external_ref, the second time changes the first.",
+    "operationId": "create_shipment_api_v1_system_shipments_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SystemShipmentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemShipment"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/shipments/{ref}": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Read Shipment",
+    "description": "ref: S-1001, or the number in your own system.",
+    "operationId": "read_shipment_api_v1_system_shipments__ref__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ref"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemShipment"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Change Shipment",
+    "description": "Only the fields you send change. null empties one.",
+    "operationId": "change_shipment_api_v1_system_shipments__ref__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ref"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SystemShipmentPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemShipment"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/shipments/{ref}/milestones": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Complete Step",
+    "operationId": "complete_step_api_v1_system_shipments__ref__milestones_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Ref"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SystemMilestoneIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemShipment"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/invoices": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Read Invoices",
+    "description": "status=approved is what may be paid.",
+    "operationId": "read_invoices_api_v1_system_invoices_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "received",
+          "approved",
+          "disputed",
+          "paid"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "updated_since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Updated Since"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemPage_SystemInvoice_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/invoices/{invoice_id}/paid": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Mark Paid",
+    "description": "Only a bill that a person approved here.",
+    "operationId": "mark_paid_api_v1_system_invoices__invoice_id__paid_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "invoice_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Invoice Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemInvoice"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/system/invoices/edi": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Hand In Edi",
+    "description": "X12 210 and 310, and EDIFACT INVOIC, for whoever receives them over AS2 or a network.",
+    "operationId": "hand_in_edi_api_v1_system_invoices_edi_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_hand_in_edi_api_v1_system_invoices_edi_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemEdiResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
   "/api/v1/public/rate/{token}": {
    "get": {
     "tags": [
@@ -6454,6 +7650,58 @@
       "application/json": {
        "schema": {
         "$ref": "#/components/schemas/PublicMilestoneIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PublicHub"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/public/hub/{token}/problem": {
+   "post": {
+    "tags": [
+     "public"
+    ],
+    "summary": "Public Problem",
+    "operationId": "public_problem_api_v1_public_hub__token__problem_post",
+    "parameters": [
+     {
+      "name": "token",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PublicProblemIn"
        }
       }
      }
@@ -6830,7 +8078,10 @@
        "cutoff_watch",
        "quote_followup",
        "free_time_watch",
-       "invoice_auditor"
+       "invoice_auditor",
+       "carrier_tracking",
+       "disruption_watch",
+       "vendor_chaser"
       ],
       "title": "Key"
      },
@@ -6962,6 +8213,146 @@
     "additionalProperties": false,
     "type": "object",
     "title": "AgentPatch"
+   },
+   "ApiKeyIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "can_write": {
+      "type": "boolean",
+      "title": "Can Write",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "ApiKeyIn"
+   },
+   "ApiKeyMade": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "start": {
+      "type": "string",
+      "title": "Start"
+     },
+     "can_write": {
+      "type": "boolean",
+      "title": "Can Write"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "key": {
+      "type": "string",
+      "title": "Key"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "start",
+     "can_write",
+     "created_by",
+     "last_used_at",
+     "created_at",
+     "key"
+    ],
+    "title": "ApiKeyMade"
+   },
+   "ApiKeyOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "start": {
+      "type": "string",
+      "title": "Start"
+     },
+     "can_write": {
+      "type": "boolean",
+      "title": "Can Write"
+     },
+     "created_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created By"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "start",
+     "can_write",
+     "created_by",
+     "last_used_at",
+     "created_at"
+    ],
+    "title": "ApiKeyOut"
    },
    "AskAction": {
     "properties": {
@@ -7250,6 +8641,26 @@
     ],
     "title": "BillingStep"
    },
+   "Body_hand_in_edi_api_v1_system_invoices_edi_post": {
+    "properties": {
+     "vendor_email": {
+      "type": "string",
+      "title": "Vendor Email"
+     },
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "vendor_email",
+     "file"
+    ],
+    "title": "Body_hand_in_edi_api_v1_system_invoices_edi_post"
+   },
    "Body_import_partners_api_v1_partners_import_post": {
     "properties": {
      "file": {
@@ -7331,6 +8742,26 @@
      "file"
     ],
     "title": "Body_public_tracking_file_api_v1_public_track__token__files_post"
+   },
+   "Body_upload_edi_api_v1_invoices_edi_post": {
+    "properties": {
+     "partner_id": {
+      "type": "integer",
+      "title": "Partner Id"
+     },
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     }
+    },
+    "type": "object",
+    "required": [
+     "partner_id",
+     "file"
+    ],
+    "title": "Body_upload_edi_api_v1_invoices_edi_post"
    },
    "Body_upload_file_api_v1_files_post": {
     "properties": {
@@ -7930,6 +9361,976 @@
     "type": "object",
     "title": "ConfirmFieldsIn",
     "description": "Mark AI-read values as checked without changing them. Empty list: all of them."
+   },
+   "ConnectionIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "topics": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "shipment.problem",
+          "shipment.solved",
+          "shipment.delay",
+          "shipment.free_time",
+          "invoice.difference",
+          "shipment.created",
+          "shipment.milestone",
+          "shipment.status",
+          "shipment.dates",
+          "shipment.updated",
+          "shipment.document",
+          "quote.won",
+          "quote.lost",
+          "invoice.added",
+          "invoice.approved",
+          "invoice.paid"
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topics"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "header_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^[A-Za-z0-9-]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Name"
+     },
+     "header_value": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Value"
+     },
+     "phone_number_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^\\d{5,20}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Number Id"
+     },
+     "token": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token"
+     },
+     "to_numbers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "pattern": "^\\+?\\d{7,15}$"
+        },
+        "type": "array",
+        "maxItems": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Numbers"
+     },
+     "template": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z0-9_]{1,512}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "maersk",
+         "hapag",
+         "cma",
+         "dcsa"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "scac": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^([A-Z]{4})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scac"
+     },
+     "partner_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partner Id"
+     },
+     "client_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Id"
+     },
+     "client_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Secret"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "webhook",
+       "slack",
+       "whatsapp",
+       "carrier"
+      ],
+      "title": "Kind"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "kind"
+    ],
+    "title": "ConnectionIn"
+   },
+   "ConnectionMade": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "webhook",
+       "slack",
+       "whatsapp",
+       "carrier"
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "topics": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "shipment.problem",
+        "shipment.solved",
+        "shipment.delay",
+        "shipment.free_time",
+        "invoice.difference",
+        "shipment.created",
+        "shipment.milestone",
+        "shipment.status",
+        "shipment.dates",
+        "shipment.updated",
+        "shipment.document",
+        "quote.won",
+        "quote.lost",
+        "invoice.added",
+        "invoice.approved",
+        "invoice.paid"
+       ]
+      },
+      "type": "array",
+      "title": "Topics"
+     },
+     "host": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Host"
+     },
+     "header_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Name"
+     },
+     "phone_number_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Number Id"
+     },
+     "to_numbers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Numbers"
+     },
+     "template": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "maersk",
+         "hapag",
+         "cma",
+         "dcsa"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "scac": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scac"
+     },
+     "partner_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partner Id"
+     },
+     "last_ok_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ok At"
+     },
+     "last_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Error"
+     },
+     "next_try_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Try At"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "failed": {
+      "type": "integer",
+      "title": "Failed"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "signing_secret": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signing Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "active",
+     "topics",
+     "last_ok_at",
+     "last_error",
+     "next_try_at",
+     "waiting",
+     "failed",
+     "created_at",
+     "signing_secret"
+    ],
+    "title": "ConnectionMade"
+   },
+   "ConnectionOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "webhook",
+       "slack",
+       "whatsapp",
+       "carrier"
+      ],
+      "title": "Kind"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "active": {
+      "type": "boolean",
+      "title": "Active"
+     },
+     "topics": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "shipment.problem",
+        "shipment.solved",
+        "shipment.delay",
+        "shipment.free_time",
+        "invoice.difference",
+        "shipment.created",
+        "shipment.milestone",
+        "shipment.status",
+        "shipment.dates",
+        "shipment.updated",
+        "shipment.document",
+        "quote.won",
+        "quote.lost",
+        "invoice.added",
+        "invoice.approved",
+        "invoice.paid"
+       ]
+      },
+      "type": "array",
+      "title": "Topics"
+     },
+     "host": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Host"
+     },
+     "header_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Name"
+     },
+     "phone_number_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Number Id"
+     },
+     "to_numbers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Numbers"
+     },
+     "template": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "maersk",
+         "hapag",
+         "cma",
+         "dcsa"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "scac": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scac"
+     },
+     "partner_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partner Id"
+     },
+     "last_ok_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ok At"
+     },
+     "last_error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Error"
+     },
+     "next_try_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Try At"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "failed": {
+      "type": "integer",
+      "title": "Failed"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "active",
+     "topics",
+     "last_ok_at",
+     "last_error",
+     "next_try_at",
+     "waiting",
+     "failed",
+     "created_at"
+    ],
+    "title": "ConnectionOut"
+   },
+   "ConnectionPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "topics": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "shipment.problem",
+          "shipment.solved",
+          "shipment.delay",
+          "shipment.free_time",
+          "invoice.difference",
+          "shipment.created",
+          "shipment.milestone",
+          "shipment.status",
+          "shipment.dates",
+          "shipment.updated",
+          "shipment.document",
+          "quote.won",
+          "quote.lost",
+          "invoice.added",
+          "invoice.approved",
+          "invoice.paid"
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topics"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "header_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^[A-Za-z0-9-]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Name"
+     },
+     "header_value": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Header Value"
+     },
+     "phone_number_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^\\d{5,20}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone Number Id"
+     },
+     "token": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Token"
+     },
+     "to_numbers": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "pattern": "^\\+?\\d{7,15}$"
+        },
+        "type": "array",
+        "maxItems": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Numbers"
+     },
+     "template": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z0-9_]{1,512}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "maersk",
+         "hapag",
+         "cma",
+         "dcsa"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Provider"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "scac": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^([A-Z]{4})?$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scac"
+     },
+     "partner_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Partner Id"
+     },
+     "client_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Id"
+     },
+     "client_secret": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000,
+        "pattern": "^[\\x20-\\x7e]*$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Client Secret"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ConnectionPatch",
+    "description": "Secrets are never sent back. Leave them out to keep what is saved."
    },
    "CustomerBrief": {
     "properties": {
@@ -8827,6 +11228,30 @@
      "ai"
     ],
     "title": "DraftOut"
+   },
+   "EdiResult": {
+    "properties": {
+     "invoices": {
+      "items": {
+       "$ref": "#/components/schemas/InvoiceRow"
+      },
+      "type": "array",
+      "title": "Invoices"
+     },
+     "left_out": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "invoices",
+     "left_out"
+    ],
+    "title": "EdiResult"
    },
    "EventOut": {
     "properties": {
@@ -10988,6 +13413,8 @@
        "status_update",
        "document_request",
        "cutoff_reminder",
+       "vendor_request",
+       "replacement_request",
        "invoice_dispute",
        "outcome_notice"
       ],
@@ -12761,6 +15188,17 @@
       "type": "string",
       "pattern": "^[A-Z]{3}$",
       "title": "Currency"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
      }
     },
     "type": "object",
@@ -12774,7 +15212,8 @@
      "eta",
      "milestones",
      "agreed_total",
-     "currency"
+     "currency",
+     "problem"
     ],
     "title": "PublicHubJob"
    },
@@ -13113,6 +15552,62 @@
      "plans"
     ],
     "title": "PublicPlans"
+   },
+   "PublicProblemIn": {
+    "properties": {
+     "shipment_id": {
+      "type": "integer",
+      "title": "Shipment Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "driver",
+       "vehicle",
+       "road",
+       "weather",
+       "port",
+       "missed_pickup",
+       "missed_departure",
+       "customs",
+       "damage",
+       "other"
+      ],
+      "title": "Kind"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "new_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Date"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "shipment_id",
+     "kind"
+    ],
+    "title": "PublicProblemIn",
+    "description": "A vendor says something went wrong."
    },
    "PublicQuote": {
     "properties": {
@@ -16081,6 +18576,37 @@
     ],
     "title": "RateSkipped"
    },
+   "ReplacementIn": {
+    "properties": {
+     "partner_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Partner Ids"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "partner_ids"
+    ],
+    "title": "ReplacementIn"
+   },
    "ReplyIn": {
     "properties": {
      "body": {
@@ -17402,6 +19928,31 @@
       ],
       "title": "Exception"
      },
+     "exception_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "driver",
+         "vehicle",
+         "road",
+         "weather",
+         "port",
+         "missed_pickup",
+         "missed_departure",
+         "customs",
+         "late_addition",
+         "damage",
+         "documents",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exception Kind"
+     },
      "free_time": {
       "anyOf": [
        {
@@ -17523,6 +20074,17 @@
        }
       ],
       "title": "Customer Ref"
+     },
+     "external_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Ref"
      },
      "exception_at": {
       "anyOf": [
@@ -17689,6 +20251,20 @@
      "tracking_url": {
       "type": "string",
       "title": "Tracking Url"
+     },
+     "tracking": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TrackingOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "can_ask_vendor": {
+      "type": "boolean",
+      "title": "Can Ask Vendor"
      }
     },
     "type": "object",
@@ -17709,6 +20285,7 @@
      "etd",
      "eta",
      "exception",
+     "exception_kind",
      "free_time",
      "milestones",
      "docs_missing",
@@ -17723,6 +20300,7 @@
      "vessel",
      "booking_no",
      "customer_ref",
+     "external_ref",
      "exception_at",
      "free_days",
      "free_time_from",
@@ -17740,7 +20318,9 @@
      "cutoffs",
      "files",
      "invoices",
-     "tracking_url"
+     "tracking_url",
+     "tracking",
+     "can_ask_vendor"
     ],
     "title": "ShipmentOut"
    },
@@ -17776,6 +20356,31 @@
        }
       ],
       "title": "Exception"
+     },
+     "exception_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "driver",
+         "vehicle",
+         "road",
+         "weather",
+         "port",
+         "missed_pickup",
+         "missed_departure",
+         "customs",
+         "late_addition",
+         "damage",
+         "documents",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exception Kind"
      },
      "customer_id": {
       "anyOf": [
@@ -17921,6 +20526,17 @@
        }
       ],
       "title": "Customer Ref"
+     },
+     "external_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Ref"
      },
      "etd": {
       "anyOf": [
@@ -18383,6 +20999,31 @@
       ],
       "title": "Exception"
      },
+     "exception_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "driver",
+         "vehicle",
+         "road",
+         "weather",
+         "port",
+         "missed_pickup",
+         "missed_departure",
+         "customs",
+         "late_addition",
+         "damage",
+         "documents",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exception Kind"
+     },
      "free_time": {
       "anyOf": [
        {
@@ -18447,6 +21088,7 @@
      "etd",
      "eta",
      "exception",
+     "exception_kind",
      "free_time",
      "milestones",
      "docs_missing",
@@ -18456,6 +21098,19 @@
      "created_at"
     ],
     "title": "ShipmentRow"
+   },
+   "SigningSecret": {
+    "properties": {
+     "signing_secret": {
+      "type": "string",
+      "title": "Signing Secret"
+     }
+    },
+    "type": "object",
+    "required": [
+     "signing_secret"
+    ],
+    "title": "SigningSecret"
    },
    "SignupDone": {
     "properties": {
@@ -18611,6 +21266,1256 @@
      "workspace_id"
     ],
     "title": "SwitchIn"
+   },
+   "SystemEdiResult": {
+    "properties": {
+     "invoices": {
+      "items": {
+       "$ref": "#/components/schemas/SystemInvoice"
+      },
+      "type": "array",
+      "title": "Invoices"
+     },
+     "left_out": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Left Out"
+     }
+    },
+    "type": "object",
+    "required": [
+     "invoices",
+     "left_out"
+    ],
+    "title": "SystemEdiResult"
+   },
+   "SystemInvoice": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "received",
+       "approved",
+       "disputed",
+       "paid"
+      ],
+      "title": "Status"
+     },
+     "vendor": {
+      "type": "string",
+      "title": "Vendor"
+     },
+     "vendor_email": {
+      "type": "string",
+      "title": "Vendor Email"
+     },
+     "shipment_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipment Ref"
+     },
+     "shipment_external_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipment External Ref"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "expected_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Total"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/ChargeLine"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "differences": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Differences"
+     },
+     "issued_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issued On"
+     },
+     "due_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due On"
+     },
+     "paid_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paid At"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "status",
+     "vendor",
+     "vendor_email",
+     "shipment_ref",
+     "shipment_external_ref",
+     "currency",
+     "total",
+     "expected_total",
+     "lines",
+     "differences",
+     "issued_on",
+     "due_on",
+     "paid_at",
+     "updated_at",
+     "url"
+    ],
+    "title": "SystemInvoice"
+   },
+   "SystemMilestone": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "planned_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Planned On"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "label",
+     "planned_on",
+     "done_at"
+    ],
+    "title": "SystemMilestone"
+   },
+   "SystemMilestoneIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "enum": [
+       "booked",
+       "picked_up",
+       "departed",
+       "arrived",
+       "customs_cleared",
+       "out_for_delivery",
+       "delivered"
+      ],
+      "title": "Code"
+     },
+     "done_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "SystemMilestoneIn"
+   },
+   "SystemPage_SystemInvoice_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SystemInvoice"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "next"
+    ],
+    "title": "SystemPage[SystemInvoice]"
+   },
+   "SystemPage_SystemShipment_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SystemShipment"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "next"
+    ],
+    "title": "SystemPage[SystemShipment]"
+   },
+   "SystemShipment": {
+    "properties": {
+     "ref": {
+      "type": "string",
+      "title": "Ref"
+     },
+     "external_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Ref"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "planned",
+       "booked",
+       "in_transit",
+       "arrived",
+       "customs",
+       "delivered",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "sea",
+         "air",
+         "road",
+         "rail"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "customer": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer"
+     },
+     "customer_ref": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Ref"
+     },
+     "vendor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vendor"
+     },
+     "shipper": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipper"
+     },
+     "consignee": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consignee"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin"
+     },
+     "origin_country": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin Country"
+     },
+     "destination": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Destination"
+     },
+     "destination_country": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Destination Country"
+     },
+     "incoterm": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incoterm"
+     },
+     "commodity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commodity"
+     },
+     "packages": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Packages"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "volume_cbm": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume Cbm"
+     },
+     "equipment": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "vessel": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vessel"
+     },
+     "container_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Container No"
+     },
+     "bl_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bl No"
+     },
+     "booking_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Booking No"
+     },
+     "etd": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Etd"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "delivered_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Delivered At"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "problem_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "driver",
+         "vehicle",
+         "road",
+         "weather",
+         "port",
+         "missed_pickup",
+         "missed_departure",
+         "customs",
+         "late_addition",
+         "damage",
+         "documents",
+         "other"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem Kind"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency"
+     },
+     "cost_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Total"
+     },
+     "sell_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sell Total"
+     },
+     "milestones": {
+      "items": {
+       "$ref": "#/components/schemas/SystemMilestone"
+      },
+      "type": "array",
+      "title": "Milestones"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ref",
+     "external_ref",
+     "status",
+     "mode",
+     "customer",
+     "customer_ref",
+     "vendor",
+     "shipper",
+     "consignee",
+     "origin",
+     "origin_country",
+     "destination",
+     "destination_country",
+     "incoterm",
+     "commodity",
+     "packages",
+     "weight_kg",
+     "volume_cbm",
+     "equipment",
+     "carrier",
+     "vessel",
+     "container_no",
+     "bl_no",
+     "booking_no",
+     "etd",
+     "eta",
+     "delivered_at",
+     "problem",
+     "problem_kind",
+     "currency",
+     "cost_total",
+     "sell_total",
+     "milestones",
+     "created_at",
+     "updated_at",
+     "url"
+    ],
+    "title": "SystemShipment"
+   },
+   "SystemShipmentIn": {
+    "properties": {
+     "external_ref": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "External Ref"
+     },
+     "customer_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Ref"
+     },
+     "shipper": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipper"
+     },
+     "consignee": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consignee"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "vessel": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vessel"
+     },
+     "container_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Container No"
+     },
+     "bl_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bl No"
+     },
+     "booking_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Booking No"
+     },
+     "etd": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Etd"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "packages": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Packages"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "volume_cbm": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume Cbm"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "sea",
+         "air",
+         "road",
+         "rail"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "origin": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Origin"
+     },
+     "origin_country": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin Country"
+     },
+     "destination": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Destination"
+     },
+     "destination_country": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Destination Country"
+     },
+     "incoterm": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incoterm"
+     },
+     "commodity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commodity"
+     },
+     "equipment": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment"
+     },
+     "customer_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Name"
+     },
+     "customer_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Email"
+     },
+     "vendor_email": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vendor Email"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "external_ref",
+     "origin",
+     "destination"
+    ],
+    "title": "SystemShipmentIn",
+    "description": "external_ref makes sending it twice harmless."
+   },
+   "SystemShipmentPatch": {
+    "properties": {
+     "external_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Ref"
+     },
+     "customer_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Ref"
+     },
+     "shipper": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shipper"
+     },
+     "consignee": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consignee"
+     },
+     "carrier": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Carrier"
+     },
+     "vessel": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vessel"
+     },
+     "container_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Container No"
+     },
+     "bl_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Bl No"
+     },
+     "booking_no": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Booking No"
+     },
+     "etd": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Etd"
+     },
+     "eta": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta"
+     },
+     "packages": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 255
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Packages"
+     },
+     "weight_kg": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weight Kg"
+     },
+     "volume_cbm": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 1000000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Volume Cbm"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "SystemShipmentPatch"
    },
    "TemplateIn": {
     "properties": {
@@ -19407,6 +23312,163 @@
      "token"
     ],
     "title": "TokenOut"
+   },
+   "TopicOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "shipment.problem",
+       "shipment.solved",
+       "shipment.delay",
+       "shipment.free_time",
+       "invoice.difference",
+       "shipment.created",
+       "shipment.milestone",
+       "shipment.status",
+       "shipment.dates",
+       "shipment.updated",
+       "shipment.document",
+       "quote.won",
+       "quote.lost",
+       "invoice.added",
+       "invoice.approved",
+       "invoice.paid"
+      ],
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "alert": {
+      "type": "boolean",
+      "title": "Alert"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "alert"
+    ],
+    "title": "TopicOut"
+   },
+   "TrackingEvent": {
+    "properties": {
+     "on": {
+      "type": "string",
+      "format": "date",
+      "title": "On"
+     },
+     "sure": {
+      "type": "string",
+      "enum": [
+       "ACT",
+       "EST",
+       "PLN"
+      ],
+      "title": "Sure"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "place": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place"
+     },
+     "vessel": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vessel"
+     },
+     "box": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Box"
+     }
+    },
+    "type": "object",
+    "required": [
+     "on",
+     "sure",
+     "text",
+     "place",
+     "vessel",
+     "box"
+    ],
+    "title": "TrackingEvent"
+   },
+   "TrackingOut": {
+    "properties": {
+     "carrier": {
+      "type": "string",
+      "title": "Carrier"
+     },
+     "checked_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checked At"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/TrackingEvent"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "can_check": {
+      "type": "boolean",
+      "title": "Can Check"
+     }
+    },
+    "type": "object",
+    "required": [
+     "carrier",
+     "checked_at",
+     "error",
+     "events",
+     "can_check"
+    ],
+    "title": "TrackingOut",
+    "description": "What the shipping line's own system reports, newest first."
    },
    "UrlOut": {
     "properties": {

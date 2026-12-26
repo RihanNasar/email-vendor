@@ -27,7 +27,18 @@ from app.domain.models import (
     Thread,
 )
 from app.mail import parser
-from app.services import customers, cutoffs, invoices, partners, quotes, rates, shipments, threads
+from app.services import (
+    customers,
+    cutoffs,
+    disruptions,
+    edi_invoices,
+    invoices,
+    partners,
+    quotes,
+    rates,
+    shipments,
+    threads,
+)
 
 log = logging.getLogger(__name__)
 
@@ -198,7 +209,7 @@ def _vendor_invoices(
     db: Session, thread: Thread, message: Message, partner: Partner, found: list[tuple[Optional[File], Any]]
 ) -> None:
     for file, reading in found:
-        if file and db.scalar(select(Invoice.id).where(Invoice.file_id == file.id)):
+        if file and invoices.already_read(db, file, reading.number):
             continue
         same = db.scalar(
             select(Invoice).where(
@@ -212,9 +223,12 @@ def _vendor_invoices(
             text = f"They sent invoice {same.number} again. It is already on file, so it was not added twice."
             record(db, "thread", thread.id, "invoice", text, TRIAGE)
             continue
-        clue = "\n".join(
-            [message.subject, message.body_text, (file.text if file else "") or "", reading.reference or ""]
-        )
+        if file and (file.extracted or {}).get("edi"):
+            clue = reading.reference or ""  # one file can hold bills for many jobs
+        else:
+            clue = "\n".join(
+                [message.subject, message.body_text, (file.text if file else "") or "", reading.reference or ""]
+            )
         shipment = shipments.find_by_reference(db, clue) or thread.shipment
         invoice = invoices.create(
             db,
@@ -277,6 +291,21 @@ def _booking_cutoffs(db: Session, thread: Thread, message: Message, text: str, p
         thread.shipment_id, thread.shipment = shipment.id, shipment
     for said in cutoffs.from_mail(db, shipment, found, Actor.agent("cutoff_watch")):
         record(db, "thread", thread.id, "cutoff", f"{shipment.ref}. {said}", Actor.agent("cutoff_watch"))
+
+
+def _disruption(db: Session, thread: Thread, message: Message, text: str, partner: Optional[Partner]) -> None:
+    if agent_config.mode(db, "disruption_watch") == "off" or thread.warnings:
+        return
+    if disruptions.find(text, from_customer=partner is None) is None:
+        return
+    shipment = thread.shipment or shipments.find_by_reference(db, f"{message.subject}\n{text}")
+    if shipment is None or not _is_party(shipment, thread, message):
+        return
+    actor = Actor.agent("disruption_watch")
+    if what := disruptions.from_mail(db, shipment, text, from_customer=partner is None, actor=actor):
+        if thread.shipment_id is None:
+            thread.shipment_id, thread.shipment = shipment.id, shipment
+        record(db, "thread", thread.id, "problem", f"{what}: marked on {shipment.ref}", actor)
 
 
 def _answer_status(db: Session, thread: Thread, message: Message, shipment: Shipment) -> None:
@@ -392,7 +421,7 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
     )
     db.commit()
 
-    offer, bills = None, []
+    offer, bills, unread = None, [], []
     if partner and not automatic and triage.category not in ("invoice", "spam", "status_check"):
         if triage.category == "rate_reply" or request:
             equipment = request.quote.equipment if request else None
@@ -402,7 +431,12 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
             if offer:
                 triage.category = "rate_reply"
     if partner and triage.category != "spam":
-        sources = [(f, f.text) for f in files if f.doc_type == "vendor_invoice" and f.text]
+        sent_as_data = [f for f in files if (f.extracted or {}).get("edi")]
+        for file in sent_as_data:
+            found_here = edi_invoices.read(db, partner, file)
+            bills += [(file, reading) for reading in found_here.invoices]
+            unread += [f"{file.filename}: {why}" for why in found_here.problems]
+        sources = [(f, f.text) for f in files if f.doc_type == "vendor_invoice" and f.text and f not in sent_as_data]
         if not sources and triage.category == "invoice" and not files:
             sources = [(None, f"{message.subject}\n{text}")]
         for file, content in sources:
@@ -426,11 +460,15 @@ def process(db: Session, thread: Thread, message: Message, *, again: bool = Fals
             _vendor_answer(db, thread, message, request, waiting, offer)
         if bills:
             _vendor_invoices(db, thread, message, partner, bills)
+        for why in unread:
+            record(db, "thread", thread.id, "unclear", why, TRIAGE)
     elif not automatic:
         if triage.category in (*_REQUESTS, "question", "other", "document"):
             _customer_request(db, thread, message, triage.category, found)
 
     _booking_cutoffs(db, thread, message, text, papers)
+    if not again:
+        _disruption(db, thread, message, text, partner)
     if partner:
         _rate_sheets(db, thread, partner, files)
     if triage.category in ("status_check", "document", "question", "other") or (files and not bills):

@@ -16,6 +16,7 @@ from app.core.db import utcnow
 from app.domain import outbox, settings_store
 from app.domain.events import SYSTEM, Actor, record
 from app.domain.models import (
+    Connection,
     Customer,
     Label,
     Message,
@@ -27,10 +28,11 @@ from app.domain.models import (
     Shipment,
     Template,
     Thread,
+    Tracking,
     User,
 )
 from app.domain.refs import next_ref
-from app.services import files, invoices, rates, shipments, workspaces
+from app.services import carriers, disruptions, files, invoices, rates, shipments, workspaces
 
 LOGIN = "demo@purser.example"
 PASSWORD = "demo-password"
@@ -621,6 +623,45 @@ class _Demo:
                 slot.file = self.pdf(f"{label} {shipment.ref}.pdf", label.upper(), lines, shipment_id=shipment.id)
                 slot.file.doc_type, slot.status = slot.doc_type, "verified"
 
+    def tracked(self, shipment: Shipment) -> None:
+        """What a connected shipping line would have reported. The connection is off, so nobody is really asked."""
+        line = Connection(kind="carrier", name="Gulf Line tracking", active=False, topics=[], failures=0,
+                          config={"provider": "dcsa", "carrier": "Gulf Line", "header_name": "X-Api-Key", "host": "api.gulfline.example"})  # fmt: skip
+        self.db.add(line)
+        self.db.flush()
+        steps = [
+            ("EQUIPMENT", "GTIN", "ACT", -22, "CNSHA", None),
+            ("EQUIPMENT", "LOAD", "ACT", -21, "CNSHA", "Gulf Pearl"),
+            ("TRANSPORT", "DEPA", "ACT", -20, "CNSHA", "Gulf Pearl"),
+            ("TRANSPORT", "ARRI", "ACT", -11, "SGSIN", "Gulf Pearl"),
+            ("TRANSPORT", "DEPA", "ACT", -10, "SGSIN", "Gulf Pearl"),
+            ("TRANSPORT", "ARRI", "EST", 4, "SAJED", "Gulf Pearl"),
+        ]
+        events = [
+            carriers.read(
+                {
+                    "eventType": kind,
+                    "transportEventTypeCode" if kind == "TRANSPORT" else "equipmentEventTypeCode": code,
+                    "eventClassifierCode": sure,
+                    "eventDateTime": f"{self.today + timedelta(days=ahead)}T09:00:00+00:00",
+                    "eventCreatedDateTime": f"{self.today}T05:00:00Z",
+                    "equipmentReference": shipment.container_no if kind == "EQUIPMENT" else None,
+                    "transportCall": {
+                        "UNLocationCode": port,
+                        "modeOfTransport": "VESSEL",
+                        "exportVoyageNumber": "121W",
+                        "vessel": {"vesselName": vessel},
+                    },
+                }
+            )
+            for kind, code, sure, ahead, port, vessel in steps
+        ]
+        row = Tracking(shipment_id=shipment.id, connection_id=line.id, checked_at=self.now - timedelta(minutes=50), said={},
+                       events=sorted(events, key=lambda e: e["at"], reverse=True))  # fmt: skip
+        self.db.add(row)
+        self.db.flush()
+        carriers.apply(self.db, shipment, row, events, "Gulf Line")
+
     def live_shipments(self) -> None:
         db, c, p = self.db, self.customers, self.partners
         # Free time about to run out.
@@ -638,6 +679,7 @@ class _Demo:
             "Held at customs: HS code on the invoice does not match the declaration",
             self.now - timedelta(hours=9),
         )
+        s2.exception_kind = "customs"
         record(db, "shipment", s2.id, "exception", s2.exception, Actor.partner(p["Red"])).created_at = s2.exception_at
         # At sea, arriving soon with papers missing.
         s3 = self.live("Najd", "Gulf", LANES[0], done={"booked": 25, "picked_up": 22, "departed": 20}, eta=4, cost=[("Ocean freight", 1840), ("Origin charges", 210)],
@@ -647,11 +689,19 @@ class _Demo:
         subject, body = shipments.document_request_email(db, s3)
         outbox.queue(db, author="document_chaser", kind="document_request", title=f"Ask for missing documents on {s3.ref}", to=[c["Najd"].email], subject=subject,
                      body=body, shipment=s3, reason="It arrives in 4 days and customs needs these papers.", dedupe_key=f"document_request:{s3.id}:1")  # fmt: skip
-        # On the road, on time.
+        self.tracked(s3)
+        # On the road, until the truck gave up.
         self.documents(
-            self.live("Verde", "Desert", LANES[3], done={"booked": 3, "picked_up": 1.5, "departed": 1.2}, eta=1, cost=[("Freight", 6100)], sell=7050, currency="SAR",
+            s4 := self.live("Verde", "Desert", LANES[3], done={"booked": 3, "picked_up": 1.5, "departed": 1.2}, eta=1, cost=[("Freight", 6100)], sell=7050, currency="SAR",
                       vessel="Truck RUH 4471", etd=self.today - timedelta(days=1), shipper="Verde Foods FZE", consignee="Verde Foods Riyadh"),
             "commercial_invoice", "packing_list")  # fmt: skip
+        disruptions.mark(
+            db,
+            s4,
+            "vehicle",
+            "“The truck broke down before the border, the repair takes until tomorrow noon.”",
+            Actor.agent("disruption_watch"),
+        )
         # Booked, with the first cut-off tomorrow.
         s5 = self.live("Tamkeen", "Gulf", LANES[0], done={"booked": 1}, eta=27, cost=[("Ocean freight", 1910), ("Origin charges", 210)], sell=2480,
                        booking_no="GLB7741205", vessel="Gulf Crest 124W", carrier="Gulf Line", etd=self.today + timedelta(days=4))  # fmt: skip
