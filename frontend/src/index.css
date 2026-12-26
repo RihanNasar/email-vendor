@@ -40,6 +40,16 @@
     --land-coast: 214 209 199;
     --shadow: 74 66 52;
   }
+  /* The website is always light, and a shade whiter than the app. */
+  .site {
+    --ground: 248 247 244;
+    --panel: 255 255 255;
+    --sunken: 240 238 233;
+    --line: 227 224 217;
+    --sea: 240 238 233;
+    --sea-shoal: 230 227 220;
+    --land: 252 251 249;
+  }
   .dark {
     color-scheme: dark;
     --ground: 24 23 21;
@@ -113,4 +123,16 @@
   /* The website's pictures fade into the page. */
   .scene-top { mask-image: linear-gradient(transparent, #000 22%, #000 86%, transparent); }
   .scene-round { mask-image: radial-gradient(closest-side, #000 84%, transparent); }
+}
+
+/* The website's boxes: ribbed clay, seen from the front with a little of the top. */
+@layer components {
+  .clay-box {
+    @apply bg-panel text-ink;
+    background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(var(--shadow) / 0.055) 7px 8px, transparent 8px 12px);
+    box-shadow: inset 0 0 0 1px rgb(var(--line)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 14px 24px -14px rgb(var(--shadow) / 0.35);
+  }
+  .clay-box:hover, .clay-box-on { box-shadow: inset 0 0 0 1px rgb(var(--ink)), inset 0 5px 0 rgb(var(--sunken)), inset 0 -5px 0 rgb(var(--sunken)), 0 26px 34px -16px rgb(var(--shadow) / 0.4); }
+  .unbox { animation: unbox 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
 }

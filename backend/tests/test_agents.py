@@ -237,4 +237,4 @@ def test_the_website_names_the_agents_there_are():
     for part, modes in ((quiet, ("off", "auto")), (ask, ("off", "ask")), (trust, ("off", "ask", "auto"))):
         named = {a.name for a in AGENTS.values() if a.allowed_modes == modes}
         assert all(f'["{name}"' in part for name in named), named
-    assert text.count('["') == len(AGENTS) and {"quote", "invoice_dispute", "rate_request"} <= ALWAYS_ASK_KINDS
+    assert sum(text.count(f'["{a.name}"') for a in AGENTS.values()) == len(AGENTS) and {"quote", "invoice_dispute", "rate_request"} <= ALWAYS_ASK_KINDS

@@ -1,31 +1,27 @@
 /** The website. What it does, what it will not do, what it costs. Every claim here is something the app does today. */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { S } from "@/api/client";
 import { Logo } from "@/app/shell";
 import { NAME } from "@/lib/brand";
 import { plural } from "@/lib/format";
-import { Button, buttonClass, Fold } from "@/ui";
+import { setSite } from "@/lib/theme";
+import { Button, buttonClass, Dialog, Fold } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
 import { Connects } from "./connects";
-import { Crew, CREW_SIZE } from "./crew";
+import { Telegraph } from "./crew";
 import { Everything } from "./everything";
+import { Game } from "./game";
+import { Quay } from "./quay";
 import { Scene } from "./scene";
-import { Sheets } from "./sheets";
-import { Story } from "./story";
-
-const WORDS: Record<number, string> = { 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen" };
-const NEVER: [string, string][] = [
-  ["Send a price by itself", "Quotes, rate requests and disputes always wait for a person, whatever you set."],
-  ["Let AI do the sums", "AI may read an email. Rates, margins and bill checks are worked out by plain code, and show where each figure came from."],
-  ["Hide what it is unsure of", "What software read and nobody confirmed is marked, with the words it came from."],
-];
 
 const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, plans: [] };
 
 export function Landing() {
   const plans = usePlans();
+  useLayoutEffect(() => { setSite(true); return () => setSite(false); }, []);
+  const [all, setAll] = useState(false);
   const [interval, setInterval] = useState<Interval>("month");
   useEffect(() => { document.title = `${NAME}, for freight forwarders`; return () => { document.title = NAME; }; }, []);
   // On a private install there is nothing to sell: go to the door.
@@ -47,7 +43,7 @@ export function Landing() {
       <header className="sticky top-0 z-40 bg-ground/95">
         <div className={`${wrap} flex h-[72px] items-center gap-2 md:gap-6`}>
           <Logo className="mr-auto" />
-          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#how" className="rounded-sm hover:text-ink">How it works</a><a href="#connects" className="rounded-sm hover:text-ink">Connections</a><a href="#everything" className="rounded-sm hover:text-ink">Features</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
+          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#help" className="rounded-sm hover:text-ink">How it helps</a><a href="#play" className="rounded-sm hover:text-ink">Play</a><a href="#crew" className="rounded-sm hover:text-ink">Who decides</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
           {(p.signup_open || mail) && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
           {start({ size: "md", className: p.signup_open || mail ? "max-sm:hidden" : undefined })}
         </div>
@@ -63,52 +59,35 @@ export function Landing() {
           <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
         </section>
 
-        <section className={`${wrap} py-24 md:py-40`}>
+        <section className={`${wrap} py-24 md:py-44`}>
           <p className="max-w-[24ch] font-head text-[34px] leading-[1.12] md:text-[clamp(42px,4.5vw,64px)] md:leading-[1.06]">A purser is the officer on a ship who looks after the papers and the money. <span className="text-muted">This one looks after yours.</span></p>
         </section>
 
-        <section id="how" aria-labelledby="how-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
-          <h2 id="how-title" className="mb-10 max-w-[16ch] text-[34px] leading-[1.1] md:mb-16 md:text-[52px]">From the first email to the checked bill</h2>
-          <Story />
+        <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+          <h2 id="help-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">What is on your desk today?</h2>
+          <p className="mb-10 mt-4 text-lg text-muted md:mb-14">Pick a box. The crane does the rest.</p>
+          <Quay />
         </section>
 
-        <section className={`${wrap} grid items-center gap-x-10 gap-y-2 pb-24 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:pb-40`}>
-          <Scene name="stack" alt="A stack of white containers with a single red one coming out of it" sizes="(min-width: 768px) 60vw, 100vw" controls="bottom-0 right-0" className="scene-round -mx-5 aspect-[1440/1260] md:-ml-[8vw] md:mr-0" />
-          <div>
-            <h2 className="max-w-[12ch] text-[34px] leading-[1.1] md:text-[52px]">It finds the one that is wrong</h2>
-            <p className="mt-5 max-w-[44ch] text-lg text-muted">Each line of a carrier's bill is held against the price you agreed. The one that is off comes forward, with the cell of the rate sheet it should have matched.</p>
+        <section id="play" aria-labelledby="play-title" className="scroll-mt-20 pb-6 md:pb-12">
+          <div className={wrap}>
+            <div className="mb-10 grid items-center gap-x-10 gap-y-4 md:mb-14 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+              <div><h2 id="play-title" className="max-w-[12ch] text-[34px] leading-[1.08] md:text-[60px]">Find the one that is wrong</h2><p className="mt-4 max-w-[40ch] text-lg text-muted">Carrier bills have one, now and then. Be the purser for a minute.</p></div>
+              <Scene name="stack" alt="A stack of white containers with a single red one coming out of it" sizes="(min-width: 768px) 45vw, 100vw" controls="bottom-0 right-0" className="scene-round aspect-[1440/1100]" />
+            </div>
+            <Game />
           </div>
         </section>
 
-        <section aria-labelledby="sheets-title" className={`${wrap} pb-24 md:pb-40`}>
-          <h2 id="sheets-title" className="max-w-[18ch] text-[34px] leading-[1.1] md:text-[52px]">Send it whatever the carrier sent you</h2>
-          <p className="mb-8 mt-4 max-w-[52ch] text-lg text-muted">Every carrier has its own idea of a rate sheet. None of them has to change it.</p>
-          <Sheets />
+        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-24 md:py-40`}>
+          <h2 id="crew-title" className="max-w-[15ch] text-[34px] leading-[1.08] md:text-[60px]">You are the captain. How fast?</h2>
+          <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Sixteen agents, one lever here, one for each in the app. Pull it.</p>
+          <Telegraph />
         </section>
 
-        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
-          <h2 id="crew-title" className="max-w-[18ch] text-[34px] leading-[1.1] md:text-[52px]">A crew of {WORDS[CREW_SIZE] ?? CREW_SIZE}, and you are the captain</h2>
-          <p className="mb-12 mt-4 max-w-[52ch] text-lg text-muted md:mb-16">Each does one job and shows why it did it. You decide how far each may go, or switch it off.</p>
-          <Crew />
-        </section>
-
-        <section className="bg-ink text-ground">
-          <div className={`${wrap} py-20 md:py-32`}>
-            <h2 className="max-w-[14ch] text-[34px] leading-[1.1] md:text-[52px]">Three things it will never do</h2>
-            <ul className="mt-10 grid gap-x-10 gap-y-8 md:mt-20 md:grid-cols-3">{NEVER.map(([title, text]) => <li key={title} className="border-t border-ground/25 pt-5"><h3 className="text-xl">{title}</h3><p className="mt-2 max-w-[44ch] text-ground/75">{text}</p></li>)}</ul>
-          </div>
-        </section>
-
-        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 py-24 md:py-36`}>
-          <h2 id="connects-title" className="max-w-[16ch] text-[34px] leading-[1.1] md:text-[52px]">It talks to what you already have</h2>
-          <p className="mt-4 max-w-[52ch] text-lg text-muted">Built in, set up under Settings with your own keys. Nothing else to buy or run in between.</p>
-          <div className="mt-12 md:mt-16"><Connects /></div>
-          <p className="mt-8 text-sm text-muted">Names belong to their owners, who are not partners of ours. The CargoWise and SAP connections are new: try them against your test system first.</p>
-        </section>
-
-        <section id="everything" aria-labelledby="everything-title" className={`${wrap} scroll-mt-20 pb-12 md:pb-24`}>
-          <h2 id="everything-title" className="mb-10 max-w-[14ch] md:mb-16 text-[34px] leading-[1.1] md:text-[52px]">Everything in it</h2>
-          <Everything />
+        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+          <h2 id="connects-title" className="mb-10 max-w-[12ch] md:mb-14 text-[34px] leading-[1.08] md:text-[60px]">What do you work with?</h2>
+          <Connects />
         </section>
 
         {p.plans.length > 0 && <section id="pricing" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}>
@@ -134,6 +113,8 @@ export function Landing() {
             <Fold title="What happens to our data?"><p className="max-w-[64ch] text-muted">Every company's data is kept apart, and your mailbox password is stored encrypted. Text from your mail is sent to an AI service to be read when AI is switched on. Card details are typed on Stripe's page and never reach us.</p></Fold>
             <Fold title="How do we stop?"><p className="max-w-[64ch] text-muted">Under Settings, Plan, with one button. It runs until the end of what you paid for, and after that you can still look things up.</p></Fold>
           </div>
+          <Button className="mt-8" onClick={() => setAll(true)}>The full list, for the thorough</Button>
+          <Dialog open={all} onOpenChange={setAll} size="lg" title="Everything in it"><Everything /></Dialog>
         </section>
 
         <section className="overflow-x-clip">

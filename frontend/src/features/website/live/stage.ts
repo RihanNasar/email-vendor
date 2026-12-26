@@ -37,6 +37,18 @@ export function start(canvas: HTMLCanvasElement, name: SceneName, size: readonly
   air.color = rgb((c) => soft[c] * Math.PI); for (const s of sky) s.l.color = rgb((c) => ((0.73 - share[c]) * Math.PI) / sky.length / s.up); sun.l.color = rgb((c) => ((1 - soft[c] - (0.73 - share[c])) * Math.PI) / sun.up);
   for (const s of sky) s.l.shadow.autoUpdate = false;
 
+  // What to do without, one step at a time, on a machine that is short of breath. Only after the last does it give up.
+  let level = 0;
+  const lighter = () => {
+    level++;
+    if (level === 1) ratio = Math.min(ratio, 1);
+    else if (level === 2) { for (const s of sky) s.l.castShadow = false; }
+    else if (level === 3) { sun.l.shadow.mapSize.set(512, 512); sun.l.shadow.map?.dispose(); sun.l.shadow.map = null; ratio = Math.min(ratio, 0.7); }
+    else if (level === 4) { sun.l.castShadow = false; ratio = 0.5; }
+    else return false;
+    fit(); return true;
+  };
+
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 1100), base = new T.Vector3(...view.dir).normalize();
   let ratio = Math.min(devicePixelRatio, small ? 2 : 1.5);
   const fit = () => {
@@ -60,7 +72,7 @@ export function start(canvas: HTMLCanvasElement, name: SceneName, size: readonly
   const leave = () => { pointer = null; }, drop = () => { held = null; pointer = null; };
   canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerdown", down); canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", drop); canvas.addEventListener("pointerleave", leave); window.addEventListener("pointermove", look, { passive: true });
 
-  let frame = 0, last = 0, time = 0, drawn = 0, spent = 0, counted = 0, going = false, told = false;
+  let frame = 0, last = 0, time = 0, drawn = 0, spent = 0, counted = 0, going = false, told = false, stuck = 0;
   const draw = (dt: number) => {
     time += dt; play.at(time);
     const ease = Math.min(1, dt * 5); turn += (wantTurn + leanX * 0.05 + Math.sin(time * 0.21) * view.sway - turn) * ease; tilt += (wantTilt + leanY * -0.025 - tilt) * ease;
@@ -68,15 +80,18 @@ export function start(canvas: HTMLCanvasElement, name: SceneName, size: readonly
     camera.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(450).add(at); camera.lookAt(at); camera.updateMatrixWorld();
     if (drawn % 3 === 0) { const hit = held ? null : find(); if (hit?.boxes !== over?.boxes || hit?.id !== over?.id) { over?.boxes.point(null); hit?.boxes.point(hit.id); over = hit; canvas.style.cursor = hit ? "pointer" : ""; } }
     for (const b of play.boxes) b.update(dt); for (const b of play.moving) b.update(dt);
-    if (drawn < 2) for (const s of sky) s.l.shadow.needsUpdate = true; else sky[drawn % sky.length].l.shadow.needsUpdate = true; // the weak ones take turns
+    if (drawn < 2) for (const s of sky) s.l.shadow.needsUpdate = true; else if (level < 2) sky[drawn % sky.length].l.shadow.needsUpdate = true; // the weak ones take turns
     renderer.render(scene, camera); drawn++;
   };
   const tick = (now: number) => {
     if (!going) return; frame = requestAnimationFrame(tick);
     const gap = now - last; last = now; draw(Math.min(0.05, gap / 1000));
     if (drawn > 1 && !told) { told = true; on.ready(); }
-    if (drawn > 6) { spent += Math.min(gap, 1000); counted++; }
-    if (counted === 45 || (spent > 2500 && counted > 4)) { const mean = spent / counted; spent = counted = 0; if (mean > 24 && mean < 90 && ratio > 1) { ratio = Math.max(1, ratio * 0.7); fit(); } else if (mean > 60 && !import.meta.env.DEV) on.slow(); }
+    // The first frames compile things, and one long gap is somebody else's work. Neither says how fast this machine is.
+    if (drawn > 12 && gap < 700) { spent += gap; counted++; stuck = 0; }
+    // Unless every frame is like that: then there is no graphics card, and a still picture is kinder than a stutter.
+    else if (gap >= 700 && gap < 8000 && ++stuck > 3 && !import.meta.env.DEV) return on.slow();
+    if (counted >= 40 || (spent > 2200 && counted > 5)) { const mean = spent / counted; spent = counted = 0; if (mean > 34 && !lighter() && mean > 140) on.slow(); }
   };
   const recolour = () => { setTheme(isDark()); repaint(); floor.material.color.copy(groundColor()); for (const b of [...play.boxes, ...play.moving]) b.repaint(); for (const w of play.waters) w.repaint(); if (!going) draw(0); };
   const theme = new MutationObserver(recolour); theme.observe(document.documentElement, { attributeFilter: ["class"] });

@@ -11,18 +11,9 @@ const ALL: [string, string[]][] = [
   ["Your company", ["Seven roles, each with its own work list", "Reports on speed, win rate, margin and lanes", "Ask a question in plain words, get an answer from your records", "A history of who did what, agents included", "Several client companies on one installation, kept apart", "Works on a phone, in light and dark"]],
 ];
 
-/** On a phone one line per area, opened on demand. Wider screens show it all. */
 export const Everything = () => (
   <>
-    <div className="border-t border-line md:hidden">{ALL.map(([title, items]) => <Fold key={title} title={title} note={items.length}><ul className="divide-y divide-line">{items.map((x) => <li key={x} className="py-2.5">{x}</li>)}</ul></Fold>)}</div>
-    <div className="hidden gap-x-12 md:block md:columns-2 lg:columns-3">
-      {ALL.map(([title, items]) => (
-        <section key={title} className="mb-12 break-inside-avoid" aria-label={title}>
-          <h3 className="border-b border-ink pb-3 text-xl">{title}</h3>
-          <ul className="divide-y divide-line">{items.map((x) => <li key={x} className="py-2.5">{x}</li>)}</ul>
-        </section>
-      ))}
-    </div>
-    <p className="mt-6 text-muted md:mt-0">Rate sheets, and agents that send by themselves, come with the Team plan. Everything else is in both.</p>
+    <div className="border-t border-line">{ALL.map(([title, items]) => <Fold key={title} title={title} note={items.length}><ul className="divide-y divide-line">{items.map((x) => <li key={x} className="py-2.5">{x}</li>)}</ul></Fold>)}</div>
+    <p className="mt-6 text-muted">Rate sheets, and agents that send by themselves, come with the Team plan. Everything else is in both.</p>
   </>
 );

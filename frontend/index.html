@@ -11,7 +11,9 @@
       // Runs before first paint so a dark theme does not flash white.
       try {
         var t = localStorage.getItem("fp-theme");
-        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
+        // The website at / is always light. Whoever is signed in sees the app there.
+        if (location.pathname === "/" && !localStorage.getItem("fp-token")) document.documentElement.classList.add("site");
+        else if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
           document.documentElement.classList.add("dark");
       } catch (e) {}
     </script>

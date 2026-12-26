@@ -51,11 +51,10 @@ export function Sheets() {
   return (
     <div>
       <Segmented label="What the carrier sent" value={kind} onChange={setKind} options={[{ value: "excel", label: "Excel" }, { value: "pdf", label: "PDF" }, { value: "scan", label: "A bad scan" }, { value: "edi", label: "EDI bill" }]} />
-      <div className="mt-8 grid items-center gap-x-16 gap-y-10 md:min-h-[400px] lg:grid-cols-2">
+      <div className="mt-6 grid gap-y-8">
         <Paper kind={kind} />
-        <div aria-live="polite"><h3 className="max-w-[24ch] text-2xl">{SAID[kind].title}</h3><p className="mt-2 max-w-[48ch] text-muted">{SAID[kind].text}</p><div className="mt-5"><Result kind={kind} /></div></div>
+        <div aria-live="polite"><h3 className="max-w-[34ch] text-xl">{SAID[kind].title}</h3><p className="mt-2 max-w-[48ch] text-muted">{SAID[kind].text}</p><div className="mt-5"><Result kind={kind} /></div></div>
       </div>
-      <p className="mt-6 text-sm text-muted">An example. The company and prices are made up.</p>
     </div>
   );
 }
