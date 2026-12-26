@@ -20,6 +20,7 @@ from app.domain import channels, plans, settings_store
 from app.domain.events import Actor, record
 from app.domain.models import (
     Customer,
+    CustomerInvoice,
     Invoice,
     Message,
     OutboxItem,
@@ -83,6 +84,7 @@ def queue(
     shipment: Optional[Shipment] = None,
     partner: Optional[Partner] = None,
     invoice: Optional[Invoice] = None,
+    customer_invoice: Optional[CustomerInvoice] = None,
     rate_request: Optional[RateRequest] = None,
     user: Optional[User] = None,
     dedupe_key: Optional[str] = None,
@@ -126,6 +128,7 @@ def queue(
         shipment_id=shipment.id if shipment else None,
         partner_id=partner.id if partner else None,
         invoice_id=invoice.id if invoice else None,
+        customer_invoice_id=customer_invoice.id if customer_invoice else None,
         rate_request_id=rate_request.id if rate_request else None,
         decided_by_id=user.id if user else None,
     )

@@ -5,23 +5,25 @@ import { cn } from "@/lib/cn";
 import { NAME } from "@/lib/brand";
 
 const LINES = ["Maersk", "Hapag-Lloyd", "CMA CGM"];
-const HAVE = ["Gmail", ...LINES, "CargoWise", "SAP S/4HANA", "Our own system", "EDI", "Slack", "WhatsApp"];
+const HAVE = ["Gmail", "WhatsApp", "Excel", ...LINES, "CargoWise", "SAP S/4HANA", "Our own system", "EDI", "Slack"];
 const and = (x: string[]) => (x.length < 2 ? (x[0] ?? "") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`);
 
 function story(on: string[]): [string, string][] {
-  const has = (x: string) => on.includes(x), lines = LINES.filter(has), chat = ["Slack", "WhatsApp"].filter(has), out: [string, string][] = [];
+  const has = (x: string) => on.includes(x), lines = LINES.filter(has), out: [string, string][] = [];
   if (has("Gmail")) out.push(["Your mailbox", "stays where it is. Requests, offers and bills are read from it, and answers leave from it."]);
+  if (has("WhatsApp")) out.push(["WhatsApp", "messages sit next to your email. Voice notes are written out, and you answer from the same place."]);
+  if (has("Excel")) out.push(["Your Excel sheet", "is read as it is, and handed back up to date whenever you want it."]);
   if (has("CargoWise")) out.push(["CargoWise", "sends the shipment over, and gets every step and new date back."]);
   if (lines.length) out.push([and(lines), `${lines.length > 1 ? "report" : "reports"} when the cargo leaves and arrives. Nobody looks it up.`]);
   if (has("EDI")) out.push(["EDI invoices", "are opened, split up and checked, X12 and EDIFACT alike."]);
   if (has("SAP S/4HANA")) out.push(["SAP", "gets the bills you approved. Parked, and each one once."]);
   if (has("Our own system")) out.push(["Your own system", "hears about every change, and can write back with a key."]);
-  if (chat.length) out.push([and(chat), `${chat.length > 1 ? "stay" : "stays"} silent, until something needs a person.`]);
+  if (has("Slack")) out.push(["Slack", "stays silent, until something needs a person."]);
   return out;
 }
 
 export function Connects() {
-  const [on, setOn] = useState<string[]>(["Gmail", "Maersk", "CargoWise"]), lines = story(on);
+  const [on, setOn] = useState<string[]>(["Gmail", "WhatsApp", "Excel"]), lines = story(on);
   return (
     <div>
       <div role="group" aria-label="What you use" className="flex flex-wrap gap-2 md:gap-3">

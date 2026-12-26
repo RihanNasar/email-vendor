@@ -19,9 +19,20 @@ from app.core.config import settings
 from app.core.db import utcnow
 from app.domain import channels, settings_store
 from app.domain.events import SYSTEM, Actor, record
-from app.domain.models import File, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread, User
+from app.domain.models import (
+    CustomerInvoice,
+    File,
+    Invoice,
+    Message,
+    OutboxItem,
+    Quote,
+    RateRequest,
+    Shipment,
+    Thread,
+    User,
+)
 from app.mail import transport
-from app.services import cutoffs, disruptions, files, quotes, shipments, threads, whatsapp
+from app.services import cutoffs, disruptions, files, quotes, receivables, shipments, threads, whatsapp
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +91,10 @@ def overtaken(db: Session, item: OutboxItem) -> Optional[str]:
     elif item.kind == "status_update" and item.author == "customer_updates":
         if shipment is None or shipment.status == "cancelled":
             return "The shipment was cancelled"
+    elif item.kind == "payment_reminder":
+        bill = db.get(CustomerInvoice, item.customer_invoice_id) if item.customer_invoice_id else None
+        if bill is None or bill.status != "open":
+            return "They have paid"
     elif item.kind == "invoice_dispute":
         invoice = db.get(Invoice, item.invoice_id) if item.invoice_id else None
         if invoice is None or not invoice.findings or invoice.status in ("approved", "paid"):
@@ -187,6 +202,8 @@ def _conversation(db: Session, item: OutboxItem) -> Thread:
         "status_update": "status_check",
         "document_request": "document",
         "invoice_dispute": "invoice",
+        "customer_invoice": "invoice",
+        "payment_reminder": "invoice",
     }.get(item.kind, "other")
     thread = Thread(
         subject=item.subject,
@@ -271,6 +288,7 @@ def _keep_books(db: Session, item: OutboxItem, box, result: transport.SendResult
                 record(db, kind, entity_id, "sent", text, actor, outbox_id=item.id)
     if item.kind in ("rate_request", "rate_reminder", "quote"):
         quotes.mark_sent(db, item, message_ref=result.message_ref)
+    receivables.mark_sent(db, item)
     db.commit()
 
 

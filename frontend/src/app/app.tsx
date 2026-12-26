@@ -27,6 +27,7 @@ const QuotePage = page(() => import("@/features/quotes/quote"), "QuotePage");
 const Shipments = page(() => import("@/features/shipments/shipments"), "Shipments");
 const ShipmentPage = page(() => import("@/features/shipments/shipment"), "ShipmentPage");
 const Invoices = page(() => import("@/features/invoices/invoices"), "Invoices");
+const CustomerInvoices = page(() => import("@/features/receivables/bills"), "CustomerInvoices");
 const Vendors = page(() => import("@/features/vendors/vendors"), "Vendors");
 const VendorPage = page(() => import("@/features/vendors/vendor"), "VendorPage");
 const RatesPage = page(() => import("@/features/rates/sheet"), "RatesPage");
@@ -39,6 +40,7 @@ const MicrosoftReturn = page(() => import("@/features/settings/microsoft"), "Mic
 const RatePortal = page(() => import("@/features/portal/rate"), "RatePortal");
 const HubPortal = page(() => import("@/features/portal/hub"), "HubPortal");
 const QuotePortal = page(() => import("@/features/portal/quote"), "QuotePortal");
+const InvoicePortal = page(() => import("@/features/portal/invoice"), "InvoicePortal");
 const TrackPortal = page(() => import("@/features/portal/track"), "TrackPortal");
 
 const queryClient = new QueryClient({
@@ -86,6 +88,7 @@ export function App() {
                 <Route path="/p/rate/:token" element={<RatePortal />} />
                 <Route path="/p/hub/:token" element={<HubPortal />} />
                 <Route path="/p/quote/:token" element={<QuotePortal />} />
+                <Route path="/p/invoice/:token" element={<InvoicePortal />} />
                 <Route path="/p/track/:token" element={<TrackPortal />} />
                 <Route element={<RequireSession />}>
                   <Route index element={<Desk />} />
@@ -96,6 +99,7 @@ export function App() {
                   <Route path="quotes/:id" element={<QuotePage />} />
                   <Route path="shipments" element={<Shipments />} />
                   <Route path="shipments/:id" element={<ShipmentPage />} />
+                  <Route path="invoices/customers/:id?" element={<CustomerInvoices />} />
                   <Route path="invoices/:id?" element={<Invoices />} />
                   <Route path="vendors" element={<Vendors />} />
                   <Route path="vendors/:id" element={<VendorPage />} />

@@ -1,19 +1,24 @@
-/** "What is on your desk today?" Eight boxes with a problem on each. The crane fetches the one you pick, and it opens. */
+/** "What is on your desk today?" Twelve boxes with a problem on each. The crane fetches the one you pick, and it opens. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { DeskBank, DeskBill, DeskDemurrage, DeskMail, DeskQuote, DeskTruck, DeskWhere } from "./desk";
+import { DeskChat, DeskInvoice, DeskPaid, DeskSheet } from "./desk-more";
 import { Sheets } from "./sheets";
 
 interface Problem { box: string; answer: string; text: string; view: ReactNode }
 const PROBLEMS: Problem[] = [
   { box: "Quotes go out too late", answer: "The quote is ready when you sit down", text: "Your contract rates and every vendor's answer, side by side. Pick one and see the reply.", view: <DeskQuote /> },
   { box: "It's all buried in email", answer: "The mail fills in the form", text: "Touch a field to see which words it came from.", view: <DeskMail /> },
+  { box: "The rest is on WhatsApp", answer: "One inbox, whatever they use", text: "Chats, voice notes and photos land next to your email. Let them type and see what is read.", view: <DeskChat /> },
+  { box: "Our jobs live in Excel", answer: "Keep the sheet. It keeps up.", text: "Read as it is, whatever the columns are called. And only what somebody changed counts.", view: <DeskSheet /> },
   { box: "The rate sheet is a bad scan", answer: "Send it as it is", text: "Whatever the carrier has sent you. Try the bad one.", view: <Sheets /> },
   { box: "\"Where is my shipment?\"", answer: "They hear it before they ask", text: "Push the ship along, and watch what your customer gets.", view: <DeskWhere /> },
   { box: "The truck broke down", answer: "There is a plan B before the coffee is cold", text: "Choose who to ask. Nothing leaves before you approve it.", view: <DeskTruck /> },
   { box: "\"We changed our bank\"", answer: "It reads the address twice", text: "One of these two is not your carrier. Which one?", view: <DeskBank /> },
   { box: "Demurrage, again", answer: "You see the bill before it exists", text: "Let the days go by and see when it speaks up.", view: <DeskDemurrage /> },
   { box: "The carrier billed too much", answer: "Every line is held against your contract", text: "And the question to the carrier is already written.", view: <DeskBill /> },
+  { box: "Did we ever invoice that?", answer: "The invoice is ready on delivery day", text: "From the price they accepted, plus what vendors charged on top. That part is what everybody forgets.", view: <DeskInvoice /> },
+  { box: "They still have not paid", answer: "The reminder writes itself", text: "Let the days go by.", view: <DeskPaid /> },
 ];
 const HANG = 40, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

@@ -29,6 +29,9 @@ TOPICS = {
     "invoice.added": "A vendor bill comes in",
     "invoice.approved": "A vendor bill is approved",
     "invoice.paid": "A vendor bill is marked as paid",
+    "customer_invoice.issued": "An invoice to a customer is made",
+    "customer_invoice.paid": "A customer has paid",
+    "customer_invoice.void": "An invoice to a customer is cancelled",
 }
 # What needs a person. The rest is for systems.
 ALERTS = ("shipment.problem", "shipment.delay", "shipment.free_time", "invoice.difference")
@@ -47,6 +50,9 @@ _SIMPLE = {
     ("quote", "won"): "quote.won",
     ("quote", "lost"): "quote.lost",
     ("invoice", "created"): "invoice.added",
+    ("customer_invoice", "issued"): "customer_invoice.issued",
+    ("customer_invoice", "paid"): "customer_invoice.paid",
+    ("customer_invoice", "void"): "customer_invoice.void",
 }
 
 
@@ -69,7 +75,7 @@ def of(db: "Session", event: Event) -> list[str]:
 
 def announce(db: "Session", event: Event) -> None:
     """In the same transaction as the event itself: either both are saved or neither."""
-    if event.entity_type not in ("shipment", "quote", "invoice"):
+    if event.entity_type not in ("shipment", "quote", "invoice", "customer_invoice"):
         return
     about = of(db, event)
     if not about:

@@ -15,6 +15,7 @@ import { Everything } from "./everything";
 import { Game } from "./game";
 import { Quay } from "./quay";
 import { Scene } from "./scene";
+import { Voyage } from "./voyage";
 
 const NOTHING_FOR_SALE: S["PublicPlans"] = { currency: "USD", trial_days: 0, signup_open: false, contact_email: null, plans: [] };
 
@@ -45,7 +46,7 @@ export function Landing() {
       <header className="sticky top-0 z-40 bg-ground/95">
         <div className={`${wrap} flex h-[72px] items-center gap-2 md:gap-6`}>
           <Logo className="mr-auto" />
-          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#help" className="rounded-sm hover:text-ink">How it helps</a><a href="#play" className="rounded-sm hover:text-ink">Play</a><a href="#crew" className="rounded-sm hover:text-ink">Who decides</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
+          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#voyage" className="rounded-sm hover:text-ink">One job</a><a href="#help" className="rounded-sm hover:text-ink">How it helps</a><a href="#play" className="rounded-sm hover:text-ink">Play</a><a href="#crew" className="rounded-sm hover:text-ink">Who decides</a>{p.plans.length > 0 && <a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a>}</nav>
           {(p.signup_open || mail) && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
           {start({ size: "md", className: p.signup_open || mail ? "max-sm:hidden" : undefined })}
         </div>
@@ -55,7 +56,7 @@ export function Landing() {
         <section className="overflow-x-clip">
           <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-12 md:pt-20`}>
             <h1 className="text-[44px] leading-[1.02] md:text-[clamp(46px,5.9vw,84px)]">Your inbox does <br className="max-md:hidden" />the freight work. <span className="text-muted">You say yes.</span></h1>
-            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the plan B, the check of the carrier's bill.</p>
+            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the email, the WhatsApp messages and the Excel sheet your forwarding desk runs on, and prepares what comes next. From the first hello to the paid invoice.</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, no card</p>}</div>
           </div>
           <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
@@ -63,6 +64,12 @@ export function Landing() {
 
         <section className={`${wrap} py-24 md:py-44`}>
           <p className="max-w-[24ch] font-head text-[34px] leading-[1.12] md:text-[clamp(42px,4.5vw,64px)] md:leading-[1.06]">A purser is the officer on a ship who looks after the papers and the money. <span className="text-muted">This one looks after yours.</span></p>
+        </section>
+
+        <section id="voyage" aria-labelledby="voyage-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+          <h2 id="voyage-title" className="max-w-[14ch] text-[34px] leading-[1.08] md:text-[60px]">One job, from hello to paid</h2>
+          <p className="mb-8 mt-4 max-w-[44ch] text-lg text-muted md:mb-10">Other tools help with a piece of it. Here nothing is typed twice, because it never leaves the ship.</p>
+          <Voyage />
         </section>
 
         <section id="help" aria-labelledby="help-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
@@ -83,7 +90,7 @@ export function Landing() {
 
         <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 py-24 md:py-40`}>
           <h2 id="crew-title" className="max-w-[15ch] text-[34px] leading-[1.08] md:text-[60px]">You are the captain. How fast?</h2>
-          <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Sixteen agents, one lever here, one for each in the app. Pull it.</p>
+          <p className="mb-12 mt-4 max-w-[44ch] text-lg text-muted md:mb-16">Eighteen agents, one lever here, one for each in the app. Pull it.</p>
           <Telegraph />
         </section>
 
@@ -106,12 +113,14 @@ export function Landing() {
         <section className={`${wrap} pb-24 md:pb-36`} aria-label="Questions">
           <h2 className="mb-6 text-[28px] md:text-[34px]">Before you ask</h2>
           <div className="border-t border-line">
-            <Fold title="Do we have to change how we work?"><p className="max-w-[64ch] text-muted">No. You connect the mailbox you use now. Customers and vendors keep writing to the same address and never need an account.</p></Fold>
-            <Fold title="Which mailboxes work?"><p className="max-w-[64ch] text-muted">Any that allow IMAP and SMTP with a password or app password, such as Gmail. Signing in with Microsoft 365 is not there yet.</p></Fold>
+            <Fold title="Do we have to change how we work?"><p className="max-w-[64ch] text-muted">No. You connect the mailbox you use now, your WhatsApp Business number if you have one, and bring in the Excel sheet you keep your jobs in. Customers and vendors keep writing to the same address and number, and never need an account.</p></Fold>
+            <Fold title="Which mailboxes work?"><p className="max-w-[64ch] text-muted">Gmail, and any other mailbox that allows IMAP and SMTP. Not sure about yours? Try it during the trial. Nothing in your mailbox is moved or deleted.</p></Fold>
             <Fold title="Does it replace our transport system?"><p className="max-w-[64ch] text-muted">No, it works beside it. CargoWise can send shipments here and gets steps and dates back. SAP S/4HANA gets the vendor bills you approved. Any other system can use the API, and every change can be sent to it.</p></Fold>
+            <Fold title="Does it do our accounting?"><p className="max-w-[64ch] text-muted">No. It makes the invoices to your customers, reminds them, and checks what vendors bill you. Your books stay where they are: they can fetch every invoice from here and report back what is paid. It does not file e-invoices with a tax authority.</p></Fold>
+            <Fold title="What do we need for WhatsApp?"><p className="max-w-[64ch] text-muted">A number on WhatsApp Business, set up at Meta, who charge for some messages. They also decide the rules: you can write freely for 24 hours after somebody wrote to you, and with an approved template after that.</p></Fold>
             <Fold title="How sure is it about a scanned rate sheet?"><p className="max-w-[64ch] text-muted">As sure as it says. A clean office scan usually reads in full. On a bad one, more rows wait for you to check, and until you do they are not used for a quote or a bill.</p></Fold>
             <Fold title="Is the tracking live?"><p className="max-w-[64ch] text-muted">The shipping lines you connect are asked every few hours, and report departures, arrivals and new dates. The position on a map is worked out from those dates. It is not a satellite signal.</p></Fold>
-            <Fold title="Can an agent do something expensive?"><p className="max-w-[64ch] text-muted">No agent can send a price, a rate request or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise.</p></Fold>
+            <Fold title="Can an agent do something expensive?"><p className="max-w-[64ch] text-muted">No agent can send a price, a rate request, an invoice or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise.</p></Fold>
             <Fold title="What happens to our data?"><p className="max-w-[64ch] text-muted">Every company's data is kept apart, and your mailbox password is stored encrypted. Text from your mail is sent to an AI service to be read when AI is switched on. Card details are typed on Stripe's page and never reach us.</p></Fold>
             <Fold title="How do we stop?"><p className="max-w-[64ch] text-muted">Under Settings, Plan, with one button. It runs until the end of what you paid for, and after that you can still look things up.</p></Fold>
           </div>

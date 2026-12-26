@@ -18,6 +18,7 @@ from app.domain import schemas as s
 from app.domain.models import (
     AICall,
     Customer,
+    CustomerInvoice,
     Event,
     Invoice,
     Offer,
@@ -27,7 +28,7 @@ from app.domain.models import (
     Shipment,
     Thread,
 )
-from app.services import cutoffs, invoices, partners, rates, shipments
+from app.services import cutoffs, invoices, partners, rates, receivables, shipments
 from app.services.invoices import money
 
 MAX_ITEMS = 60
@@ -92,6 +93,7 @@ def desk(db: Session, can: Optional[Collection[str]] = None) -> s.DeskOut:
         *_approval_items(db, can),
         *(_shipment_items(db, now.date()) if mine("shipments") else []),
         *(_invoice_items(db, now.date()) if mine("invoices") else []),
+        *(_customer_invoice_items(db, now.date()) if mine("invoices") else []),
         *(_rate_items(db) if mine("contacts") else []),
         *(_vendor_items(db, now.date()) if mine("contacts") else []),
     ]
@@ -428,6 +430,62 @@ def _invoice_items(db: Session, today: date) -> list[s.DeskItem]:
     return result
 
 
+def _customer_invoice_items(db: Session, today: date) -> list[s.DeskItem]:
+    """Money to ask for, and money that is late. A late one with a reminder waiting is under Outgoing mail already."""
+    reminded = select(OutboxItem.customer_invoice_id).where(
+        OutboxItem.customer_invoice_id.is_not(None),
+        OutboxItem.kind == "payment_reminder",
+        OutboxItem.status.in_(("pending", "scheduled", "sending")),
+    )
+    rows = db.scalars(
+        select(CustomerInvoice)
+        .where(
+            or_(
+                CustomerInvoice.status == "draft",
+                (CustomerInvoice.status == "open")
+                & (CustomerInvoice.due_on < today)
+                & CustomerInvoice.id.not_in(reminded),
+                # It has a number, but taking the mail back stopped it from leaving.
+                (CustomerInvoice.status == "open") & CustomerInvoice.sent_at.is_(None),
+            )
+        )
+        .options(*receivables.LOAD)
+        .order_by(CustomerInvoice.due_on, CustomerInvoice.id)
+        .limit(100)
+    )
+    result = []
+    for row in rows:
+        late, job = receivables.overdue(row, today), row.shipment.ref if row.shipment else None
+        who = receivables._who(row)
+        if late:
+            title, detail, action = f"{who} is late with {row.number}", f"due {_days(row.due_on, today)}", "Remind them"
+        elif row.status == "open":
+            title, detail, action = f"{row.number} for {who} was not sent", "It has a number already", "Send it"
+        else:
+            more = len(receivables.extras(db, row.shipment, row.currency))
+            title, action = f"Invoice {who}{f' for {job}' if job else ''}", "Check and send"
+            detail = _join(
+                "Delivered" if row.shipment and row.shipment.status == "delivered" else "",
+                f"{_plural(more, 'extra cost')} not charged on yet" if more else "",
+            )
+        result.append(
+            s.DeskItem(
+                key=f"customer-invoice-{row.id}",
+                group="money",
+                severity="over" if late else "soon",
+                title=title,
+                detail=_join(money(row.total, row.currency) if row.total else "", detail),
+                party=who,
+                due_at=shipments.end_of_day(row.due_on) if late else None,
+                amount=row.total or None,
+                currency=row.currency,
+                action=action,
+                href=f"/invoices/customers/{row.id}",
+            )
+        )
+    return result
+
+
 def _rate_items(db: Session) -> list[s.DeskItem]:
     return [
         s.DeskItem(
@@ -598,6 +656,7 @@ def report(db: Session, days: int = 90) -> s.ReportOut:
         # Only where both sides are known. A win without a cost on file would otherwise look like pure profit.
         margin=round(margin, 2),
         margin_pct=_pct(margin, priced),
+        owed=receivables.owed(db),
         overcharges_found=round(sum(x for x in over if x and x > 0), 2),
         demurrage_exposure=round(sum(x for x in exposure if x), 2),
         weekly=[
@@ -639,6 +698,9 @@ def hit(row: Any) -> s.SearchHit:
         parts = ("partner", row.company, _join(row.contact_name, row.email), "vendors")
     elif isinstance(row, Customer):
         parts = ("customer", row.name, _join(row.contact_name, row.email), "customers")
+    elif isinstance(row, CustomerInvoice):
+        detail = _join(receivables._who(row), money(row.total, row.currency), row.status)
+        parts = ("customer_invoice", f"Invoice {row.number}", detail, "invoices/customers")
     elif isinstance(row, Invoice):
         detail = _join(row.partner.company, money(row.total, row.currency), row.status)
         parts = ("invoice", f"Invoice {row.number}", detail, "invoices")
@@ -665,6 +727,7 @@ def search(db: Session, q: str, limit: int = 20) -> list[s.SearchHit]:
             (),
         ),
         (Invoice, [Invoice.number], [], (joinedload(Invoice.partner),)),
+        (CustomerInvoice, [CustomerInvoice.number], [CustomerInvoice.reference], (*receivables.LOAD,)),
         (Partner, [Partner.company, Partner.email], [Partner.contact_name], ()),
         (Customer, [Customer.name, Customer.email], [Customer.contact_name, Customer.domain], ()),
         (Thread, [Thread.subject], [Thread.contact_name, Thread.contact_email], ()),

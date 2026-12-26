@@ -3,13 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import * as D from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Bot, Building2, CheckSquare, ClipboardPaste, FileText, Inbox, Loader2, MessageCircleQuestion, Receipt, Settings, Ship, Truck } from "lucide-react";
+import { BarChart3, Bot, Building2, CheckSquare, ClipboardPaste, FileSpreadsheet, FileText, Inbox, Loader2, MessageCircleQuestion, Receipt, Settings, Ship, Truck } from "lucide-react";
 import { call, client, type S } from "@/api/client";
 import { keys, useAction, useMe } from "@/api/hooks";
 import { useDebounced } from "@/lib/use-debounced";
 import { Button } from "@/ui";
 
-const ICON = { thread: Inbox, quote: FileText, shipment: Ship, partner: Truck, customer: Building2, invoice: Receipt };
+const ICON = { thread: Inbox, quote: FileText, shipment: Ship, partner: Truck, customer: Building2, invoice: Receipt, customer_invoice: Receipt };
 const item = "flex min-h-11 cursor-default select-none items-center gap-3 rounded-sm px-3 py-1.5 data-[selected=true]:bg-action-soft [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-muted";
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -39,6 +39,8 @@ function Palette({ close }: { close: () => void }) {
   const pages: [string, string, ReactNode][] = [
     ["New quote from a pasted message", "/quotes?new=1", <ClipboardPaste key="n" />],
     ["Outgoing mail", "/approvals", <CheckSquare key="o" />],
+    ["Read your Excel job sheet", "/shipments?sheet=1", <FileSpreadsheet key="x" />],
+    ["Invoice a customer", "/invoices/customers?new=1", <Receipt key="i" />],
     ["Reports", "/reports", <BarChart3 key="r" />],
     ["Agents", "/agents", <Bot key="a" />],
     ["Settings", "/settings", <Settings key="s" />],

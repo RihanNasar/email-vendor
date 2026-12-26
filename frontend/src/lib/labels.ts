@@ -96,6 +96,8 @@ export const OUTBOX_KIND: Record<S["OutboxOut"]["kind"], string> = {
   replacement_request: "Request to take over",
   invoice_dispute: "Invoice query",
   outcome_notice: "Outcome note",
+  customer_invoice: "Invoice",
+  payment_reminder: "Payment reminder",
 };
 
 export const PROBLEM_KIND: Record<NonNullable<S["ShipmentRow"]["exception_kind"]>, string> = {

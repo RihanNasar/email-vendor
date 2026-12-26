@@ -17,7 +17,7 @@ from app.domain import channels, outbox
 from app.domain.events import Actor, record
 from app.domain.models import Event, Invoice, Message, OutboxItem, Quote, RateRequest, Shipment, Thread
 from app.mail import sender
-from app.services import carriers, cutoffs, disruptions, invoices, quotes, shipments
+from app.services import carriers, cutoffs, disruptions, invoices, quotes, receivables, shipments
 
 log = logging.getLogger(__name__)
 
@@ -387,7 +387,13 @@ def vendor_chaser(db: Session) -> None:
         )
 
 
+def payment_chaser(db: Session) -> None:
+    receivables.chase(db, **agent_config.options(db, "payment_chaser"))
+
+
 JOBS: dict[str, Callable[[Session], None]] = {
+    "biller": receivables.prepare_due,
+    "payment_chaser": payment_chaser,
     "rate_finder": quoting.rate_finder,
     "rate_buyer": quoting.rate_buyer,
     "price_builder": quoting.price_builder,

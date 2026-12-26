@@ -6,7 +6,7 @@ import { fmtMoney, plural } from "@/lib/format";
 import { RouteMap } from "@/map";
 
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn("rounded-lg bg-panel p-5 shadow-relief md:p-8", className)}>{children}</div>;
-const Note = ({ children }: { children: ReactNode }) => <p className="mt-5 flex items-start gap-3 rounded-md bg-sunken px-4 py-3 text-sm"><Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /><span aria-live="polite">{children}</span></p>;
+export const Note = ({ children }: { children: ReactNode }) => <p className="mt-5 flex items-start gap-3 rounded-md bg-sunken px-4 py-3 text-sm"><Mail className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden /><span aria-live="polite">{children}</span></p>;
 const range = "h-11 w-full cursor-grab accent-ink active:cursor-grabbing";
 
 const OFFERS = [["Gulf Line", "Your contract rate, row 5 of their sheet", 4475], ["Eastwind", "Answered by email, 31 days", 4690], ["Harbour Gate", "Filled in through their link, 27 days", 4810]] as const;

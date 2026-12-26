@@ -27,7 +27,7 @@ from app.core.db import utcnow
 from app.domain import schemas as s
 from app.domain import settings_store, topics
 from app.domain.events import Actor, record
-from app.domain.models import ApiKey, Connection, Delivery, Event, Invoice, Partner, Quote, Shipment
+from app.domain.models import ApiKey, Connection, CustomerInvoice, Delivery, Event, Invoice, Partner, Quote, Shipment
 from app.services import cargowise, checks, sap, whatsapp
 
 log = logging.getLogger(__name__)
@@ -282,6 +282,29 @@ def system_invoice(invoice: Invoice) -> s.SystemInvoice:
     )
 
 
+def system_customer_invoice(row: CustomerInvoice) -> s.SystemCustomerInvoice:
+    plain = (
+        "number",
+        "status",
+        "currency",
+        "lines",
+        "subtotal",
+        "tax_pct",
+        "tax_amount",
+        "total",
+        "issued_on",
+        "due_on",
+    )
+    return s.SystemCustomerInvoice(
+        **{name: getattr(row, name) for name in (*plain, "paid_on", "reference", "updated_at")},
+        customer=row.customer.name if row.customer else None,
+        customer_tax_number=row.customer.tax_number if row.customer else None,
+        shipment_ref=row.shipment.ref if row.shipment else None,
+        shipment_external_ref=row.shipment.external_ref if row.shipment else None,
+        url=_link(f"/invoices/customers/{row.id}"),
+    )
+
+
 def _quote(quote: Quote) -> dict[str, Any]:
     plain = ("ref", "stage", "kind", "origin", "destination", "commodity", "sell_currency", "sell_total", "cost_total")
     return {name: getattr(quote, name) for name in plain} | {
@@ -293,7 +316,8 @@ def _quote(quote: Quote) -> dict[str, Any]:
 
 def payload(db: Session, event: Event, topic: str) -> Optional[dict[str, Any]]:
     """How things stand now, which may be later than the event. None when what it was about is gone."""
-    model = {"shipment": Shipment, "invoice": Invoice, "quote": Quote}[event.entity_type]
+    models = {"shipment": Shipment, "invoice": Invoice, "quote": Quote, "customer_invoice": CustomerInvoice}
+    model = models[event.entity_type]
     row = db.get(model, event.entity_id)
     if row is None:
         return None
@@ -309,6 +333,8 @@ def payload(db: Session, event: Event, topic: str) -> Optional[dict[str, Any]]:
         return body | {"shipment": system_shipment(row).model_dump(mode="json")}
     if event.entity_type == "invoice":
         return body | {"invoice": system_invoice(row).model_dump(mode="json")}
+    if event.entity_type == "customer_invoice":
+        return body | {"customer_invoice": system_customer_invoice(row).model_dump(mode="json")}
     return body | {"quote": _quote(row)}
 
 
@@ -320,6 +346,9 @@ def alert(db: Session, event: Event) -> Optional[tuple[str, str, str]]:
     if event.entity_type == "invoice" and (bill := db.get(Invoice, event.entity_id)):
         job = f", {bill.shipment.ref}" if bill.shipment else ""
         return f"{bill.partner.company}{job}", event.text, _link(f"/invoices/{bill.id}")
+    if event.entity_type == "customer_invoice" and (ours := db.get(CustomerInvoice, event.entity_id)):
+        who = ours.customer.name if ours.customer else ours.contact_name or "Customer"
+        return f"{who}, {ours.number}", event.text, _link(f"/invoices/customers/{ours.id}")
     if event.entity_type == "quote" and (quote := db.get(Quote, event.entity_id)):
         return quote.ref, event.text, _link(f"/quotes/{quote.id}")
     return None

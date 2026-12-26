@@ -134,6 +134,28 @@ AGENTS: dict[str, AgentSpec] = {
             ("off", "ask"),
         ),
         AgentSpec(
+            "biller",
+            "Billing",
+            "When a job is delivered, prepares the customer's invoice from the price they accepted, and points out what "
+            "vendors charged on top. A person checks and sends it.",
+            "auto",
+            ("off", "auto"),
+        ),
+        AgentSpec(
+            "payment_chaser",
+            "Payment chaser",
+            "Writes a friendly reminder when a customer's invoice is late. Always asks you first, because you may know that "
+            "they have paid.",
+            "ask",
+            ("off", "ask"),
+            options={"after_days": 3, "repeat_days": 7, "max_reminders": 3},
+            option_labels={
+                "after_days": "Days late before the first reminder",
+                "repeat_days": "Days between reminders",
+                "max_reminders": "Reminders per invoice",
+            },
+        ),
+        AgentSpec(
             "carrier_tracking",
             "Carrier tracking",
             "Asks the shipping lines you connected in Settings where each shipment is. Ticks off departure and arrival, "
@@ -170,4 +192,7 @@ AGENTS: dict[str, AgentSpec] = {
 }
 
 # These always wait for a person, even if the agent is on auto.
-ALWAYS_ASK_KINDS = {"quote", "invoice_dispute", "rate_request", "replacement_request"}
+ALWAYS_ASK_KINDS = {
+    *("quote", "invoice_dispute", "rate_request", "replacement_request"),
+    *("customer_invoice", "payment_reminder"),
+}

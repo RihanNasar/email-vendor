@@ -89,9 +89,14 @@ Make a key and send it as `Authorization: Bearer pur_...`. The full description 
 | `POST /api/v1/system/shipments/{ref}/milestones` | `{"code": "departed", "done_at": "..."}` |
 | `GET /api/v1/system/invoices?status=approved` | Bills that may be paid |
 | `POST /api/v1/system/invoices/{id}/paid` | Only for a bill a person approved |
+| `GET /api/v1/system/customer-invoices?updated_since=` | Your own invoices to customers, for the books. Drafts are left out |
+| `POST /api/v1/system/customer-invoices/{number}/paid` | `{"paid_on": "2027-02-03"}`. Ends the reminders |
 | `POST /api/v1/system/invoices/edi` | A file, and `vendor_email`. For what you receive over AS2 or a network |
 
 A key cannot send mail, set a price or approve a bill.
+
+Invoices to customers are a normal PDF. They are not reported to a tax authority: where e-invoicing is the law (Saudi Arabia's
+ZATCA, India's IRN, Italy's SdI and others), issue the legal invoice from your accounting system and mark it as paid here.
 
 ## CargoWise
 

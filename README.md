@@ -1,15 +1,20 @@
 # Purser
 
 A work desk for freight forwarders, and for the vendors and dealers they buy from. One installation serves many client
-companies, each with its own data, team, mailbox and agents. It reads the shared mailbox and
-turns it into work that moves: requests become quotes, vendors get asked for rates, a won quote becomes a shipment, and
-vendor bills are checked against the price that was agreed.
+companies, each with its own data, team, mailbox and agents. It reads the shared mailbox, the
+WhatsApp number and the Excel sheet jobs are kept in, and turns them into work that moves: requests become quotes, vendors get asked
+for rates, a won quote becomes a shipment, vendor bills are checked against the price that was agreed, and the customer gets an
+invoice and a reminder.
 
 **What it does**
 
 - **Desk**: one list of what needs a person now, most urgent first.
 - **Inbox**: conversations sorted by what they are about, with the shipment details already read out of them, and
   warnings when a mail looks like payment fraud.
+- **Mailboxes**: Gmail and any IMAP mailbox with a password, Microsoft 365 and Outlook.com by signing in, shared addresses too.
+- **WhatsApp**: messages to a WhatsApp Business number are conversations next to the email. Voice messages are written out, and
+  vendors can be asked for rates there.
+- **Excel**: the team's own job sheet is read as it is, and handed back up to date. Only cells somebody changed count.
 - **Quotes**: ask several vendors at once, compare their offers side by side, add margin, send the customer a link.
 - **Vendor links**: vendors answer rate requests, update shipments and send documents and invoices from a link. No account.
 - **Customer links**: customers accept or decline a quote and follow their shipment from a link.
@@ -19,6 +24,8 @@ vendor bills are checked against the price that was agreed.
 - **Invoices**: every vendor bill is compared line by line with the agreed rate, or with the contract that held on the day
   the cargo left. Each difference points at the line on the bill and the cell in the rate sheet. EDI invoices (X12 210 and
   310, EDIFACT INVOIC) are read too.
+- **Getting paid**: the customer's invoice is prepared when a job is delivered, from the price they accepted, with what vendors charged
+  on top pointed out. It goes out as a PDF and a page, and a reminder is written when it is late. Each job shows what it really made.
 - **Carrier tracking**: Maersk, Hapag-Lloyd, CMA CGM and other lines on the DCSA standard are asked where cargo is. Departures,
   arrivals and dates follow by themselves, and cargo that stays behind is flagged.
 - **Problems on the way**: a sick driver, a closed road or cargo added late is noticed in the mail, or reported by the vendor on
@@ -26,9 +33,9 @@ vendor bills are checked against the price that was agreed.
 - **Connections**: CargoWise and SAP S/4HANA are connected directly, and any other TMS or ERP hears about every change and can update shipments with a key. Slack and WhatsApp get only what
   needs a person. See [docs/CONNECTING.md](docs/CONNECTING.md).
 - **Scorecards and reports**: response time, price against the market, on-time record, win rate and margin by lane.
-- **Agents**: sixteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
-  them, one compares the offers and prices the quote, others chase rates, documents and answers, read cut-offs from booking emails and tell customers when cargo moves. Prices, rate requests
-  and money disputes always wait for a person. Every mail has an undo window.
+- **Agents**: eighteen of them, each set to off, ask me first, or automatic. One picks vendors for a request and writes to
+  them, one compares the offers and prices the quote, others chase rates, documents, answers and payments, read cut-offs from booking emails and tell customers when cargo moves. Prices, rate requests,
+  invoices and money disputes always wait for a person. Every mail has an undo window.
 - **Ask**: questions about quotes, vendors and shipments, answered from your own records, with a button for the next step.
 - **Clients**: whoever runs the installation adds companies, sets an AI budget for each, sees how much they use it, and
   can pause them. Looking into a client is view only and is written in the client's history.
@@ -122,5 +129,5 @@ After changing `models.py`: `alembic revision --autogenerate -m "what changed"`,
 Locked out? `python -m app.cli reset-password you@example.com`.
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the parts fit and the rules that keep it safe
-- [docs/CONNECTING.md](docs/CONNECTING.md): shipping lines, TMS and ERP, EDI, Slack and WhatsApp
+- [docs/CONNECTING.md](docs/CONNECTING.md): Microsoft mailboxes, WhatsApp, shipping lines, TMS and ERP, EDI, Slack
 - [docs/DESIGN.md](docs/DESIGN.md): the look, and how screens are built

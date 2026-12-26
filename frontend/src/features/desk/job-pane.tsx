@@ -7,6 +7,7 @@ import { useOutboxActions, type Item } from "@/features/approvals/use-outbox";
 import { ThreadPane } from "@/features/inbox/thread-pane";
 import { usePatchThreads, type Patch } from "@/features/inbox/use-inbox";
 import { InvoiceDetail } from "@/features/invoices/invoice-detail";
+import { BillDetail } from "@/features/receivables/bill";
 import { QuotePage } from "@/features/quotes/quote";
 import { RatesPage } from "@/features/rates/sheet";
 import { ShipmentPage } from "@/features/shipments/shipment";
@@ -16,7 +17,7 @@ import { Button, buttonClass, Empty, IconButton } from "@/ui";
 import { toast } from "sonner";
 import type { Job, Kind } from "./queue";
 
-const PAGE: Record<Kind, string> = { thread: "inbox", draft: "approvals?id=", invoice: "invoices", quote: "quotes", shipment: "shipments", vendor: "vendors", rates: "rates" };
+const PAGE: Record<Kind, string> = { thread: "inbox", draft: "approvals?id=", invoice: "invoices", quote: "quotes", shipment: "shipments", vendor: "vendors", rates: "rates", "customer-invoice": "invoices/customers" };
 const pageOf = (kind: Kind, id: number) => (kind === "draft" ? `/${PAGE.draft}${id}` : `/${PAGE[kind]}/${id}`);
 
 interface Props {
@@ -66,6 +67,7 @@ function Work({ at: { kind, id }, done, drafts, left, onNext, onClose, onOpen }:
       return done ? <Empty icon={<Check />} title="This email is dealt with" action={<Link to={pageOf("draft", id)} className={buttonClass()}>See what happened to it</Link>} /> : null;
     }
     case "invoice": return <Scroll><InvoiceDetail id={id} back="/" /></Scroll>;
+    case "customer-invoice": return <Scroll><BillDetail id={id} back="/" onGone={onNext} /></Scroll>;
     case "quote": return <Scroll><QuotePage id={id} /></Scroll>;
     case "shipment": return <Scroll><ShipmentPage id={id} /></Scroll>;
     case "rates": return <Scroll><RatesPage id={id} /></Scroll>;

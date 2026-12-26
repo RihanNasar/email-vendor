@@ -65,6 +65,8 @@ OutboxKind = Literal[
     "replacement_request",
     "invoice_dispute",
     "outcome_notice",
+    "customer_invoice",
+    "payment_reminder",
 ]
 AgentMode = Literal["off", "ask", "auto"]
 AgentKey = Literal[
@@ -81,6 +83,8 @@ AgentKey = Literal[
     "quote_followup",
     "free_time_watch",
     "invoice_auditor",
+    "biller",
+    "payment_chaser",
     "carrier_tracking",
     "disruption_watch",
     "vendor_chaser",
@@ -117,6 +121,9 @@ Topic = Literal[
     "invoice.added",
     "invoice.approved",
     "invoice.paid",
+    "customer_invoice.issued",
+    "customer_invoice.paid",
+    "customer_invoice.void",
 ]
 
 
@@ -706,6 +713,8 @@ class ShipmentOut(ShipmentRow, Cargo):
     cutoffs: list[CutoffOut]
     files: list[FileOut]
     invoices: list["InvoiceRow"]
+    customer_invoices: list["CustomerInvoiceRow"]  # ours to them
+    profit: Optional["JobProfit"]
     tracking_url: str
     tracking: Optional[TrackingOut]  # None: no connected line carries it
     can_ask_vendor: bool
@@ -907,6 +916,101 @@ class InvoicePatch(In):
     lines: Optional[list[ChargeLine]] = None
     due_on: Optional[date] = None
     note: Optional[str] = None
+
+
+# --- Our invoices to customers -----------------------------------------------------------
+
+
+class ExtraCharge(BaseModel):
+    """Something this job cost on top that is on none of our invoices yet."""
+
+    label: str
+    amount: Optional[float]  # in the currency of the invoice. None: no exchange rate
+    why: str
+
+
+class JobProfit(BaseModel):
+    currency: Currency
+    billed: float
+    cost: float
+    profit: float
+    expected: bool  # no vendor bill yet, so the cost is what was agreed
+
+
+class CustomerInvoiceRow(BaseModel):
+    id: int
+    number: Optional[str]  # none while it is a draft
+    status: Literal["draft", "open", "paid", "void"]
+    overdue: bool
+    who: str
+    customer: Optional[CustomerBrief]
+    shipment: Optional[ShipmentBrief]
+    currency: Currency
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    sent_at: Optional[Utc]
+    viewed_at: Optional[Utc]
+    paid_on: Optional[date]
+    created_at: Utc
+
+
+class CustomerInvoiceOut(CustomerInvoiceRow):
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_label: str
+    tax_pct: float
+    tax_amount: float
+    bill_to: Optional[str]
+    contact_name: Optional[str]
+    contact_email: Optional[str]
+    reference: Optional[str]
+    note: Optional[str]
+    void_reason: Optional[str]
+    payment_terms_days: int
+    extras: list[ExtraCharge]
+    settings_missing: list[str]  # "your bank details": has to be filled in before it can go out
+    profit: Optional[JobProfit]
+    file: Optional[FileOut]
+    public_url: Optional[str]
+
+
+class CustomerInvoiceIn(In):
+    shipment_id: Optional[int] = None
+    customer_id: Optional[int] = None
+
+
+class CustomerInvoicePatch(In):
+    customer_id: Optional[int] = None
+    currency: Optional[Currency] = None
+    lines: Optional[list[ChargeLine]] = Field(None, max_length=200)
+    tax_pct: Optional[float] = Field(None, ge=0, le=100)
+    due_on: Optional[date] = None
+    bill_to: Optional[str] = Field(None, max_length=1500)
+    contact_name: Optional[str] = Field(None, max_length=255)
+    contact_email: Optional[Email] = None
+    reference: Optional[str] = Field(None, max_length=100)
+    note: Optional[str] = Field(None, max_length=2000)
+
+
+class PaidIn(In):
+    paid_on: Optional[date] = None  # None: today
+
+
+class CancelInvoiceIn(In):
+    reason: str = Field(min_length=1, max_length=255)
+
+
+class Receivables(BaseModel):
+    """What customers owe, in the company's own currency."""
+
+    currency: Currency
+    open: float
+    overdue: float
+    over_30: float
+    count: int
+    overdue_count: int
+    left_out: int  # no exchange rate
 
 
 # --- Partners and customers ---------------------------------------------------------------
@@ -1146,6 +1250,9 @@ class CustomerRow(CustomerBrief):
 class CustomerOut(CustomerRow):
     domain: Optional[str]
     default_markup_pct: Optional[float]
+    payment_terms_days: Optional[int]
+    billing_address: Optional[str]
+    tax_number: Optional[str]
     notes: Optional[str]
     recent_quotes: list[QuoteRow]
     recent_shipments: list[ShipmentRow]
@@ -1158,6 +1265,9 @@ class CustomerIn(In):
     domain: Optional[str] = None
     phone: Optional[str] = None
     default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    billing_address: Optional[str] = Field(None, max_length=1000)
+    tax_number: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = None
 
 
@@ -1168,6 +1278,9 @@ class CustomerPatch(In):
     domain: Optional[str] = None
     phone: Optional[str] = None
     default_markup_pct: Optional[float] = Field(None, ge=0, le=500)
+    payment_terms_days: Optional[int] = Field(None, ge=0, le=365)
+    billing_address: Optional[str] = Field(None, max_length=1000)
+    tax_number: Optional[str] = Field(None, max_length=50)
     notes: Optional[str] = None
 
 
@@ -1405,6 +1518,7 @@ class ReportOut(BaseModel):
     margin: float
     margin_pct: Optional[float]
     overcharges_found: float
+    owed: Receivables  # by customers, today
     demurrage_exposure: float
     weekly: list[WeekPoint]
     lost_reasons: list[NameValue]
@@ -1428,6 +1542,14 @@ class CompanySettings(BaseModel):
     rate_request_hours: float = Field(24, gt=0, le=720)
     undo_seconds: int = Field(15, ge=0, le=300)
     invoice_tolerance_pct: float = Field(2, ge=0, le=100)
+    # On our invoices to customers
+    address: str = Field("", max_length=500)
+    tax_number: str = Field("", max_length=50)
+    tax_label: str = Field("VAT", min_length=1, max_length=20)
+    tax_pct: float = Field(0, ge=0, le=100)
+    payment_details: str = Field("", max_length=1000)  # bank, account, IBAN, SWIFT
+    payment_terms_days: int = Field(30, ge=0, le=365)
+    invoice_prefix: str = Field("INV", pattern=r"^[A-Z0-9]{1,10}$")
     # How many units of base currency one unit is worth: {"AED": 0.2723}
     exchange_rates: dict[Currency, Annotated[float, Field(gt=0)]] = {}
     exchange_rates_checked_on: Optional[date] = None
@@ -1731,6 +1853,27 @@ class SystemInvoice(BaseModel):
     url: str
 
 
+class SystemCustomerInvoice(BaseModel):
+    number: str
+    status: Literal["open", "paid", "void"]
+    customer: Optional[str]
+    customer_tax_number: Optional[str]
+    shipment_ref: Optional[str]
+    shipment_external_ref: Optional[str]
+    reference: Optional[str]
+    currency: Currency
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_pct: float
+    tax_amount: float
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    paid_on: Optional[date]
+    updated_at: Utc
+    url: str
+
+
 class SystemPage(BaseModel, Generic[T]):
     items: list[T]
     next: Optional[str]  # pass as after= for the next page; null on the last
@@ -1742,7 +1885,7 @@ class SystemEdiResult(BaseModel):
 
 
 class SearchHit(BaseModel):
-    type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice"]
+    type: Literal["thread", "quote", "shipment", "partner", "customer", "invoice", "customer_invoice"]
     id: int
     title: str
     detail: str
@@ -2094,6 +2237,30 @@ class PublicQuote(BaseModel):
     transit_days: Optional[int]
     valid_until: Optional[date]
     terms: Optional[str]
+    tracking_url: Optional[str]
+
+
+class PublicInvoice(BaseModel):
+    company: PublicCompany
+    address: str
+    tax_number: str
+    tax_label: str
+    payment_details: str
+    number: str
+    status: Literal["open", "paid", "cancelled"]
+    overdue: bool
+    bill_to: Optional[str]
+    reference: Optional[str]
+    job: Optional[str]
+    currency: Currency
+    lines: list[ChargeLine]
+    subtotal: float
+    tax_pct: float
+    tax_amount: float
+    total: float
+    issued_on: Optional[date]
+    due_on: Optional[date]
+    pdf_url: Optional[str]
     tracking_url: Optional[str]
 
 

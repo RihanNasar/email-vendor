@@ -1997,6 +1997,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Customer Invoices */
+        get: operations["list_customer_invoices_api_v1_customer_invoices_get"];
+        put?: never;
+        /**
+         * Make Customer Invoice
+         * @description A draft from the price that was agreed. Asked twice for one shipment, the same draft.
+         */
+        post: operations["make_customer_invoice_api_v1_customer_invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/owed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Is Owed */
+        get: operations["what_is_owed_api_v1_customer_invoices_owed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Customer Invoice */
+        get: operations["get_customer_invoice_api_v1_customer_invoices__bill_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Drop Customer Invoice
+         * @description Only a draft.
+         */
+        delete: operations["drop_customer_invoice_api_v1_customer_invoices__bill_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Customer Invoice */
+        patch: operations["change_customer_invoice_api_v1_customer_invoices__bill_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Customer Invoice
+         * @description Gives it a number the first time. Leaves after the undo window.
+         */
+        post: operations["send_customer_invoice_api_v1_customer_invoices__bill_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remind Customer
+         * @description Returned as pending.
+         */
+        post: operations["remind_customer_api_v1_customer_invoices__bill_id__remind_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer Paid */
+        post: operations["customer_paid_api_v1_customer_invoices__bill_id__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}/unpaid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer Did Not Pay */
+        post: operations["customer_did_not_pay_api_v1_customer_invoices__bill_id__unpaid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-invoices/{bill_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Customer Invoice
+         * @description It keeps its number and stays in the list.
+         */
+        post: operations["cancel_customer_invoice_api_v1_customer_invoices__bill_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/desk": {
         parameters: {
             query?: never;
@@ -2318,6 +2472,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/customer-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Customer Invoices
+         * @description Your own invoices to customers, for the books. Drafts are left out.
+         */
+        get: operations["read_customer_invoices_api_v1_system_customer_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/customer-invoices/{ref}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer Has Paid
+         * @description ref: the number on the invoice. Ends the reminders.
+         */
+        post: operations["customer_has_paid_api_v1_system_customer_invoices__ref__paid_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/invoices/edi": {
         parameters: {
             query?: never;
@@ -2536,6 +2730,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/invoice/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Invoice
+         * @description Remembers when they first looked.
+         */
+        get: operations["public_invoice_api_v1_public_invoice__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/track/{token}": {
         parameters: {
             query?: never;
@@ -2610,7 +2824,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
+            key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "biller" | "payment_chaser" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
             /** Name */
             name: string;
             /** Description */
@@ -2903,6 +3117,11 @@ export interface components {
             /** Cancel */
             cancel: boolean;
         };
+        /** CancelInvoiceIn */
+        CancelInvoiceIn: {
+            /** Reason */
+            reason: string;
+        };
         /** Cargo */
         Cargo: {
             /** Mode */
@@ -3018,6 +3237,41 @@ export interface components {
              */
             invoice_tolerance_pct: number;
             /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Tax Number
+             * @default
+             */
+            tax_number: string;
+            /**
+             * Tax Label
+             * @default VAT
+             */
+            tax_label: string;
+            /**
+             * Tax Pct
+             * @default 0
+             */
+            tax_pct: number;
+            /**
+             * Payment Details
+             * @default
+             */
+            payment_details: string;
+            /**
+             * Payment Terms Days
+             * @default 30
+             */
+            payment_terms_days: number;
+            /**
+             * Invoice Prefix
+             * @default INV
+             */
+            invoice_prefix: string;
+            /**
              * Exchange Rates
              * @default {}
              */
@@ -3069,7 +3323,7 @@ export interface components {
             /** Active */
             active?: boolean | null;
             /** Topics */
-            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[] | null;
+            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid" | "customer_invoice.issued" | "customer_invoice.paid" | "customer_invoice.void")[] | null;
             /** Url */
             url?: string | null;
             /** Header Name */
@@ -3148,7 +3402,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Topics */
-            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[];
+            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid" | "customer_invoice.issued" | "customer_invoice.paid" | "customer_invoice.void")[];
             /** Host */
             host?: string | null;
             /** Header Name */
@@ -3232,7 +3486,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Topics */
-            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[];
+            topics: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid" | "customer_invoice.issued" | "customer_invoice.paid" | "customer_invoice.void")[];
             /** Host */
             host?: string | null;
             /** Header Name */
@@ -3310,7 +3564,7 @@ export interface components {
             /** Active */
             active?: boolean | null;
             /** Topics */
-            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid")[] | null;
+            topics?: ("shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid" | "customer_invoice.issued" | "customer_invoice.paid" | "customer_invoice.void")[] | null;
             /** Url */
             url?: string | null;
             /** Header Name */
@@ -3391,8 +3645,144 @@ export interface components {
             phone?: string | null;
             /** Default Markup Pct */
             default_markup_pct?: number | null;
+            /** Payment Terms Days */
+            payment_terms_days?: number | null;
+            /** Billing Address */
+            billing_address?: string | null;
+            /** Tax Number */
+            tax_number?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** CustomerInvoiceIn */
+        CustomerInvoiceIn: {
+            /** Shipment Id */
+            shipment_id?: number | null;
+            /** Customer Id */
+            customer_id?: number | null;
+        };
+        /** CustomerInvoiceOut */
+        CustomerInvoiceOut: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "paid" | "void";
+            /** Overdue */
+            overdue: boolean;
+            /** Who */
+            who: string;
+            customer: components["schemas"]["CustomerBrief"] | null;
+            shipment: components["schemas"]["ShipmentBrief"] | null;
+            /** Currency */
+            currency: string;
+            /** Total */
+            total: number;
+            /** Issued On */
+            issued_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /** Viewed At */
+            viewed_at: string | null;
+            /** Paid On */
+            paid_on: string | null;
+            /** Created At */
+            created_at: string;
+            /** Lines */
+            lines: components["schemas"]["ChargeLine"][];
+            /** Subtotal */
+            subtotal: number;
+            /** Tax Label */
+            tax_label: string;
+            /** Tax Pct */
+            tax_pct: number;
+            /** Tax Amount */
+            tax_amount: number;
+            /** Bill To */
+            bill_to: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Contact Email */
+            contact_email: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Note */
+            note: string | null;
+            /** Void Reason */
+            void_reason: string | null;
+            /** Payment Terms Days */
+            payment_terms_days: number;
+            /** Extras */
+            extras: components["schemas"]["ExtraCharge"][];
+            /** Settings Missing */
+            settings_missing: string[];
+            profit: components["schemas"]["JobProfit"] | null;
+            file: components["schemas"]["FileOut"] | null;
+            /** Public Url */
+            public_url: string | null;
+        };
+        /** CustomerInvoicePatch */
+        CustomerInvoicePatch: {
+            /** Customer Id */
+            customer_id?: number | null;
+            /** Currency */
+            currency?: string | null;
+            /** Lines */
+            lines?: components["schemas"]["ChargeLine"][] | null;
+            /** Tax Pct */
+            tax_pct?: number | null;
+            /** Due On */
+            due_on?: string | null;
+            /** Bill To */
+            bill_to?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** CustomerInvoiceRow */
+        CustomerInvoiceRow: {
+            /** Id */
+            id: number;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "open" | "paid" | "void";
+            /** Overdue */
+            overdue: boolean;
+            /** Who */
+            who: string;
+            customer: components["schemas"]["CustomerBrief"] | null;
+            shipment: components["schemas"]["ShipmentBrief"] | null;
+            /** Currency */
+            currency: string;
+            /** Total */
+            total: number;
+            /** Issued On */
+            issued_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /** Viewed At */
+            viewed_at: string | null;
+            /** Paid On */
+            paid_on: string | null;
+            /** Created At */
+            created_at: string;
         };
         /** CustomerOut */
         CustomerOut: {
@@ -3422,6 +3812,12 @@ export interface components {
             domain: string | null;
             /** Default Markup Pct */
             default_markup_pct: number | null;
+            /** Payment Terms Days */
+            payment_terms_days: number | null;
+            /** Billing Address */
+            billing_address: string | null;
+            /** Tax Number */
+            tax_number: string | null;
             /** Notes */
             notes: string | null;
             /** Recent Quotes */
@@ -3443,6 +3839,12 @@ export interface components {
             phone?: string | null;
             /** Default Markup Pct */
             default_markup_pct?: number | null;
+            /** Payment Terms Days */
+            payment_terms_days?: number | null;
+            /** Billing Address */
+            billing_address?: string | null;
+            /** Tax Number */
+            tax_number?: string | null;
             /** Notes */
             notes?: string | null;
         };
@@ -3659,6 +4061,18 @@ export interface components {
             /** Amount */
             amount: number;
             ref?: components["schemas"]["RateRef"] | null;
+        };
+        /**
+         * ExtraCharge
+         * @description Something this job cost on top that is on none of our invoices yet.
+         */
+        ExtraCharge: {
+            /** Label */
+            label: string;
+            /** Amount */
+            amount: number | null;
+            /** Why */
+            why: string;
         };
         /**
          * FieldMeta
@@ -3878,6 +4292,19 @@ export interface components {
             source: string;
             /** Created At */
             created_at: string;
+        };
+        /** JobProfit */
+        JobProfit: {
+            /** Currency */
+            currency: string;
+            /** Billed */
+            billed: number;
+            /** Cost */
+            cost: number;
+            /** Profit */
+            profit: number;
+            /** Expected */
+            expected: boolean;
         };
         /**
          * JobSheetChoice
@@ -4394,7 +4821,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "cutoff_reminder" | "vendor_request" | "replacement_request" | "invoice_dispute" | "outcome_notice";
+            kind: "reply" | "missing_info" | "rate_request" | "rate_reminder" | "quote" | "quote_followup" | "status_update" | "document_request" | "cutoff_reminder" | "vendor_request" | "replacement_request" | "invoice_dispute" | "outcome_notice" | "customer_invoice" | "payment_reminder";
             /** Title */
             title: string;
             /** Reason */
@@ -4439,6 +4866,13 @@ export interface components {
             subject?: string | null;
             /** Body */
             body?: string | null;
+        };
+        /** Page[CustomerInvoiceRow] */
+        Page_CustomerInvoiceRow_: {
+            /** Items */
+            items: components["schemas"]["CustomerInvoiceRow"][];
+            /** Total */
+            total: number;
         };
         /** Page[CustomerRow] */
         Page_CustomerRow_: {
@@ -4488,6 +4922,11 @@ export interface components {
             items: components["schemas"]["ThreadRow"][];
             /** Total */
             total: number;
+        };
+        /** PaidIn */
+        PaidIn: {
+            /** Paid On */
+            paid_on?: string | null;
         };
         /** PartnerBrief */
         PartnerBrief: {
@@ -4918,6 +5357,53 @@ export interface components {
             respond_by: string | null;
             /** Url */
             url: string;
+        };
+        /** PublicInvoice */
+        PublicInvoice: {
+            company: components["schemas"]["PublicCompany"];
+            /** Address */
+            address: string;
+            /** Tax Number */
+            tax_number: string;
+            /** Tax Label */
+            tax_label: string;
+            /** Payment Details */
+            payment_details: string;
+            /** Number */
+            number: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paid" | "cancelled";
+            /** Overdue */
+            overdue: boolean;
+            /** Bill To */
+            bill_to: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Job */
+            job: string | null;
+            /** Currency */
+            currency: string;
+            /** Lines */
+            lines: components["schemas"]["ChargeLine"][];
+            /** Subtotal */
+            subtotal: number;
+            /** Tax Pct */
+            tax_pct: number;
+            /** Tax Amount */
+            tax_amount: number;
+            /** Total */
+            total: number;
+            /** Issued On */
+            issued_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Pdf Url */
+            pdf_url: string | null;
+            /** Tracking Url */
+            tracking_url: string | null;
         };
         /** PublicInvoiceIn */
         PublicInvoiceIn: {
@@ -5797,6 +6283,26 @@ export interface components {
             /** Why */
             why: string;
         };
+        /**
+         * Receivables
+         * @description What customers owe, in the company's own currency.
+         */
+        Receivables: {
+            /** Currency */
+            currency: string;
+            /** Open */
+            open: number;
+            /** Overdue */
+            overdue: number;
+            /** Over 30 */
+            over_30: number;
+            /** Count */
+            count: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Left Out */
+            left_out: number;
+        };
         /** RefusedOut */
         RefusedOut: {
             /** What */
@@ -5863,6 +6369,7 @@ export interface components {
             margin_pct: number | null;
             /** Overcharges Found */
             overcharges_found: number;
+            owed: components["schemas"]["Receivables"];
             /** Demurrage Exposure */
             demurrage_exposure: number;
             /** Weekly */
@@ -5943,7 +6450,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "thread" | "quote" | "shipment" | "partner" | "customer" | "invoice";
+            type: "thread" | "quote" | "shipment" | "partner" | "customer" | "invoice" | "customer_invoice";
             /** Id */
             id: number;
             /** Title */
@@ -6194,6 +6701,9 @@ export interface components {
             files: components["schemas"]["FileOut"][];
             /** Invoices */
             invoices: components["schemas"]["InvoiceRow"][];
+            /** Customer Invoices */
+            customer_invoices: components["schemas"]["CustomerInvoiceRow"][];
+            profit: components["schemas"]["JobProfit"] | null;
             /** Tracking Url */
             tracking_url: string;
             tracking: components["schemas"]["TrackingOut"] | null;
@@ -6408,6 +6918,48 @@ export interface components {
             /** Workspace Id */
             workspace_id: number;
         };
+        /** SystemCustomerInvoice */
+        SystemCustomerInvoice: {
+            /** Number */
+            number: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paid" | "void";
+            /** Customer */
+            customer: string | null;
+            /** Customer Tax Number */
+            customer_tax_number: string | null;
+            /** Shipment Ref */
+            shipment_ref: string | null;
+            /** Shipment External Ref */
+            shipment_external_ref: string | null;
+            /** Reference */
+            reference: string | null;
+            /** Currency */
+            currency: string;
+            /** Lines */
+            lines: components["schemas"]["ChargeLine"][];
+            /** Subtotal */
+            subtotal: number;
+            /** Tax Pct */
+            tax_pct: number;
+            /** Tax Amount */
+            tax_amount: number;
+            /** Total */
+            total: number;
+            /** Issued On */
+            issued_on: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Paid On */
+            paid_on: string | null;
+            /** Updated At */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
         /** SystemEdiResult */
         SystemEdiResult: {
             /** Invoices */
@@ -6477,6 +7029,13 @@ export interface components {
             done_at?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /** SystemPage[SystemCustomerInvoice] */
+        SystemPage_SystemCustomerInvoice_: {
+            /** Items */
+            items: components["schemas"]["SystemCustomerInvoice"][];
+            /** Next */
+            next: string | null;
         };
         /** SystemPage[SystemInvoice] */
         SystemPage_SystemInvoice_: {
@@ -6873,7 +7432,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid";
+            key: "shipment.problem" | "shipment.solved" | "shipment.delay" | "shipment.free_time" | "invoice.difference" | "shipment.created" | "shipment.milestone" | "shipment.status" | "shipment.dates" | "shipment.updated" | "shipment.document" | "quote.won" | "quote.lost" | "invoice.added" | "invoice.approved" | "invoice.paid" | "customer_invoice.issued" | "customer_invoice.paid" | "customer_invoice.void";
             /** Label */
             label: string;
             /** Alert */
@@ -9151,7 +9710,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
+                key: "triage" | "intake" | "rate_finder" | "rate_buyer" | "price_builder" | "rate_chaser" | "status_responder" | "document_chaser" | "customer_updates" | "cutoff_watch" | "quote_followup" | "free_time_watch" | "invoice_auditor" | "biller" | "payment_chaser" | "carrier_tracking" | "disruption_watch" | "vendor_chaser";
             };
             cookie?: never;
         };
@@ -11339,6 +11898,358 @@ export interface operations {
             };
         };
     };
+    list_customer_invoices_api_v1_customer_invoices_get: {
+        parameters: {
+            query?: {
+                view?: "draft" | "open" | "overdue" | "paid" | "void" | "all";
+                customer_id?: number | null;
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CustomerInvoiceRow_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_customer_invoice_api_v1_customer_invoices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    what_is_owed_api_v1_customer_invoices_owed_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receivables"];
+                };
+            };
+        };
+    };
+    get_customer_invoice_api_v1_customer_invoices__bill_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_customer_invoice_api_v1_customer_invoices__bill_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_customer_invoice_api_v1_customer_invoices__bill_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInvoicePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_customer_invoice_api_v1_customer_invoices__bill_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendQuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remind_customer_api_v1_customer_invoices__bill_id__remind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboxOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_paid_api_v1_customer_invoices__bill_id__paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_did_not_pay_api_v1_customer_invoices__bill_id__unpaid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_customer_invoice_api_v1_customer_invoices__bill_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bill_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     desk_api_v1_desk_get: {
         parameters: {
             query?: never;
@@ -11926,6 +12837,75 @@ export interface operations {
             };
         };
     };
+    read_customer_invoices_api_v1_system_customer_invoices_get: {
+        parameters: {
+            query?: {
+                status?: ("open" | "paid" | "void") | null;
+                updated_since?: string | null;
+                after?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemPage_SystemCustomerInvoice_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    customer_has_paid_api_v1_system_customer_invoices__ref__paid_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemCustomerInvoice"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     hand_in_edi_api_v1_system_invoices_edi_post: {
         parameters: {
             query?: never;
@@ -12302,6 +13282,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicQuote"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_invoice_api_v1_public_invoice__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInvoice"];
                 };
             };
             /** @description Validation Error */

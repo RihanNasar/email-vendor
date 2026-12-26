@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Paperclip } from "lucide-react";
-import { fileUrl, type S } from "@/api/client";
+import type { S } from "@/api/client";
 import { showAddress, showAddresses } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { fmtAgo, fmtDateTime, fmtWhen } from "@/lib/format";
@@ -56,7 +56,6 @@ export function Message({ message, startOpen, evidence }: { message: S["MessageO
             {attached.map((f) => (
               <li key={f.id} className="flex max-w-full flex-wrap items-center gap-1.5">
                 <FileChip file={f} />
-                {f.content_type.startsWith("audio/") && <audio controls preload="none" src={fileUrl(f)} className="h-9 max-w-full" aria-label={`Listen to ${f.filename}`} />}
                 {f.doc_type && f.doc_type !== "other" && <TrustBox trust="unverified" className="text-xs" title="AI thinks this is what the file is">{DOC_TYPE[f.doc_type]}</TrustBox>}
               </li>
             ))}

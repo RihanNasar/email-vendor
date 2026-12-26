@@ -58,7 +58,7 @@ def test_the_rival_finds_nothing_through_any_route(two, db):
         "thread_id": m.Thread, "item_id": m.OutboxItem, "quote_id": m.Quote, "partner_id": m.Partner, "customer_id": m.Customer,
         "shipment_id": m.Shipment, "invoice_id": m.Invoice, "label_id": m.Label, "template_id": m.Template, "offer_id": m.Offer,
         "request_id": m.RateRequest, "milestone_id": m.Milestone, "slot_id": m.DocumentSlot, "document_id": m.DocumentSlot,
-        "sheet_id": m.RateSheet, "connection_id": m.Connection, "key_id": m.ApiKey, "file_id": m.File,
+        "sheet_id": m.RateSheet, "connection_id": m.Connection, "key_id": m.ApiKey, "file_id": m.File, "bill_id": m.CustomerInvoice,
     }.items():  # fmt: skip
         # Someone else's id that the rival cannot own by accident: it has no rows at all.
         ids[param] = db.scalar(select(func.max(model.id)))

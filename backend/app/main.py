@@ -20,6 +20,7 @@ from app.api import (
     public,
     quotes,
     rates,
+    receivables,
     shipments,
     system,
     whatsapp,
@@ -77,6 +78,7 @@ for module, permission in (
     (customers, "contacts"),
     (shipments, "shipments"),
     (invoices, "invoices"),
+    (receivables, "invoices"),
     (insights, None),
 ):
     app.include_router(

@@ -2,7 +2,7 @@
 import type { S } from "@/api/client";
 import { showAddress } from "@/lib/address";
 
-export type Kind = "thread" | "draft" | "invoice" | "quote" | "shipment" | "vendor" | "rates";
+export type Kind = "thread" | "draft" | "invoice" | "quote" | "shipment" | "vendor" | "rates" | "customer-invoice";
 export interface Job {
   key: string;
   kind: Kind;
@@ -24,7 +24,7 @@ export const countJobs = (desk: Pick<S["DeskOut"], "items" | "pending_approvals"
 
 /** "thread-6" is conversation 6. Null for anything this screen cannot open. */
 export function parseKey(key: string | null): { kind: Kind; id: number } | null {
-  const found = /^(thread|draft|invoice|quote|shipment|vendor|rates)-(\d+)$/.exec(key ?? "");
+  const found = /^(thread|draft|customer-invoice|invoice|quote|shipment|vendor|rates)-(\d+)$/.exec(key ?? "");
   return found && { kind: found[1] as Kind, id: Number(found[2]) };
 }
 

@@ -18,6 +18,7 @@ const ALWAYS_WAITS: Partial<Record<Item["kind"], string>> = {
   quote: "Prices always wait for a person.",
   rate_request: "Rate requests always wait for a person.",
   invoice_dispute: "Money disputes always wait for a person.",
+  payment_reminder: "Payment reminders always wait for a person: they may have paid already.",
 };
 
 export function DraftDetail({ item, actions, editing, onEdit, onBack, onReuse, left, embedded }: Props) {
@@ -129,7 +130,7 @@ function Actions({ item, actions, onEdit, onReuse, left }: Pick<Props, "item" | 
   const canMail = useCan("mail");
   const seconds = useCountdown(item.status === "scheduled" ? item.send_at : null);
   if (canMail && !mayDecide && item.status === "pending")
-    return <p className="shrink-0 border-t border-line bg-ground px-4 py-3 text-sm text-muted md:px-6">{item.kind === "invoice_dispute" ? "Someone who handles invoices decides about this one." : "Someone who handles quotes decides about this one."}</p>;
+    return <p className="shrink-0 border-t border-line bg-ground px-4 py-3 text-sm text-muted md:px-6">{["invoice_dispute", "customer_invoice", "payment_reminder"].includes(item.kind) ? "Someone who handles invoices decides about this one." : "Someone who handles quotes decides about this one."}</p>;
   if (!mayDecide || item.status === "sending" || item.status === "sent" || (item.status === "scheduled" && !seconds)) return null;
   const big = "h-11 md:h-10";
   return (

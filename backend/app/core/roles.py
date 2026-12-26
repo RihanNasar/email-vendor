@@ -9,7 +9,7 @@ PERMISSIONS = {
     "quotes": "Ask vendors for rates, set prices and send quotes",
     "contacts": "Add and change vendors and customers",
     "shipments": "Update shipments and check documents",
-    "invoices": "Approve, query and pay vendor invoices",
+    "invoices": "Approve and pay vendor bills, and invoice customers",
 }
 
 
@@ -32,7 +32,9 @@ ROLES: dict[str, Role] = {
     "operations": Role(
         "Operations", "Mail, shipments, documents and vendors", frozenset({"mail", "shipments", "contacts"})
     ),
-    "accounts": Role("Accounts", "Vendor invoices and the mail about them", frozenset({"mail", "invoices"})),
+    "accounts": Role(
+        "Accounts", "Vendor bills, invoices to customers, and the mail about them", frozenset({"mail", "invoices"})
+    ),
     "viewer": Role("View only", "Sees everything, changes nothing", frozenset()),
 }
 
@@ -44,6 +46,8 @@ MAIL_KIND_NEEDS = {
     "quote_followup": "quotes",
     "outcome_notice": "quotes",
     "invoice_dispute": "invoices",
+    "customer_invoice": "invoices",
+    "payment_reminder": "invoices",
     "vendor_request": "shipments",
     "replacement_request": "shipments",
 }

@@ -1,7 +1,7 @@
 # Architecture
 
 Purser turns a freight mailbox into a work queue: requests become quotes, vendors are asked for
-rates, a won quote becomes a shipment, and vendor bills are checked against what was agreed.
+rates, a won quote becomes a shipment, vendor bills are checked against what was agreed, and the customer is invoiced.
 
 FastAPI serves the API from a few processes. One of them, whoever holds a lease in the database, also runs the background
 worker. React talks to it over JSON.
@@ -74,6 +74,10 @@ knows the difference. What Meta tells us is kept in `Incoming` first and handled
 `services/job_sheets.py` reads the Excel sheet a team keeps its jobs in, and makes one that can be read back. A cell counts only
 when a person changed it since last time (`Shipment.sheet_said`, or the hidden tab in our own download), so an old file never
 undoes what a shipping line said since. A job that is not certain is left out and named.
+
+`services/receivables.py` makes our invoices to customers (`CustomerInvoice`; bills from vendors are `Invoice`). A number is given
+only when one goes out, and from then on it is not changed, only cancelled. Who we are and where to pay is copied into it that day.
+Nothing an agent does here leaves without a person.
 
 `services/disruptions.py` finds trouble in mail with fixed rules. It marks the shipment and quotes the sentence; writing to
 anybody is a draft for a person. `services/pdf_tables.py` rebuilds tables by position. When two figures could belong to one

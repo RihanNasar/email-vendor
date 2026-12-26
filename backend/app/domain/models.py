@@ -125,6 +125,10 @@ class Customer(Owned, Timestamps, Base):
     domain: Mapped[Optional[str]] = mapped_column(String(255), index=True)
     phone: Mapped[Optional[str]] = mapped_column(String(50))
     default_markup_pct: Mapped[Optional[float]] = mapped_column(Float)
+    # For our invoices to them. Null terms: the company's own.
+    payment_terms_days: Mapped[Optional[int]] = mapped_column(Integer)
+    billing_address: Mapped[Optional[str]] = mapped_column(Text)
+    tax_number: Mapped[Optional[str]] = mapped_column(String(50))
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
 
@@ -536,6 +540,42 @@ class Invoice(Owned, Timestamps, Base):
     file: Mapped[Optional[File]] = relationship()
 
 
+class CustomerInvoice(Owned, Timestamps, Base):
+    """Our own invoice to a customer. See services/receivables.py. Bills from vendors are in Invoice."""
+
+    __tablename__ = "customer_invoices"
+    __table_args__ = (UniqueConstraint("workspace_id", "number"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[Optional[str]] = mapped_column(String(40))  # only once it goes out, so there are no gaps
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)  # draft|open|paid|void
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    lines: Mapped[list[dict]] = mapped_column(JSON, default=list)
+    subtotal: Mapped[float] = mapped_column(Float, default=0)
+    tax_pct: Mapped[float] = mapped_column(Float, default=0)
+    tax_amount: Mapped[float] = mapped_column(Float, default=0)
+    total: Mapped[float] = mapped_column(Float, default=0)
+    bill_to: Mapped[Optional[str]] = mapped_column(Text)  # name, address and tax number, as printed
+    contact_name: Mapped[Optional[str]] = mapped_column(String(255))
+    contact_email: Mapped[Optional[str]] = mapped_column(String(255))
+    reference: Mapped[Optional[str]] = mapped_column(String(100))  # theirs
+    note: Mapped[Optional[str]] = mapped_column(Text)  # printed at the end
+    # Who we were on the day it went out: name, address, tax number, bank details.
+    sender: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    issued_on: Mapped[Optional[date]] = mapped_column(Date)
+    due_on: Mapped[Optional[date]] = mapped_column(Date, index=True)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    viewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    paid_on: Mapped[Optional[date]] = mapped_column(Date)
+    void_reason: Mapped[Optional[str]] = mapped_column(String(255))
+    public_token: Mapped[str] = mapped_column(String(64), unique=True, default=new_token)
+    customer_id: Mapped[Optional[int]] = fk("customers.id")
+    shipment_id: Mapped[Optional[int]] = fk("shipments.id")
+    file_id: Mapped[Optional[int]] = fk("files.id")
+    customer: Mapped[Optional[Customer]] = relationship()
+    shipment: Mapped[Optional[Shipment]] = relationship()
+    file: Mapped[Optional[File]] = relationship()
+
+
 class RateSheet(Owned, Timestamps, Base):
     """A carrier's contracted rates, read from their spreadsheet. Counts for nothing until a person activates it.
 
@@ -672,7 +712,8 @@ class OutboxItem(Owned, Timestamps, Base):
     # "user", or the key of the agent that wrote it.
     author: Mapped[str] = mapped_column(String(40), default="user", index=True)
     # reply|missing_info|rate_request|rate_reminder|quote|quote_followup|status_update|
-    # document_request|cutoff_reminder|vendor_request|replacement_request|invoice_dispute|outcome_notice
+    # document_request|cutoff_reminder|vendor_request|replacement_request|invoice_dispute|outcome_notice|
+    # customer_invoice|payment_reminder
     kind: Mapped[str] = mapped_column(String(30), default="reply")
     title: Mapped[str] = mapped_column(String(255))
     reason: Mapped[Optional[str]] = mapped_column(Text)  # why the agent wants to send this
@@ -693,6 +734,9 @@ class OutboxItem(Owned, Timestamps, Base):
     shipment_id: Mapped[Optional[int]] = fk("shipments.id")
     partner_id: Mapped[Optional[int]] = fk("partners.id")
     invoice_id: Mapped[Optional[int]] = fk("invoices.id")
+    customer_invoice_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("customer_invoices.id", ondelete="SET NULL", name="fk_outbox_customer_invoice"), index=True
+    )
     rate_request_id: Mapped[Optional[int]] = fk("rate_requests.id")
     decided_by_id: Mapped[Optional[int]] = fk("users.id")
 
@@ -718,7 +762,9 @@ class Event(Owned, Base):
     __tablename__ = "events"
     __table_args__ = (Index("ix_events_entity", "entity_type", "entity_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    entity_type: Mapped[str] = mapped_column(String(20))  # thread|quote|shipment|partner|customer|invoice|workspace
+    entity_type: Mapped[str] = mapped_column(
+        String(20)
+    )  # thread|quote|shipment|partner|customer|invoice|customer_invoice|workspace
     entity_id: Mapped[int] = mapped_column(Integer)
     actor_type: Mapped[str] = mapped_column(String(10))  # user|agent|partner|customer|system
     actor_name: Mapped[str] = mapped_column(String(255))

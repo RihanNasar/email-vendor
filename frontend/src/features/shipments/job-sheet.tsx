@@ -6,7 +6,7 @@ import { ApiError, call, client, form, type S } from "@/api/client";
 import { keys, useAction } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
-import { Button, Dialog, Fold, Segmented, Select, Tag } from "@/ui";
+import { Button, Dialog, Fold, Select, Tag } from "@/ui";
 
 type Sheet = S["JobSheetOut"];
 type Choice = S["JobSheetChoice"];
@@ -85,7 +85,7 @@ function Reader({ close }: { close: () => void }) {
       {sheet.problem && <p role="alert" className="rounded bg-flag-soft px-4 py-3 text-flag-text">{sheet.problem}</p>}
       {!sheet.dates_sure && (
         <div className="flex flex-wrap items-center gap-3 rounded bg-flag-soft px-4 py-3 text-flag-text"><p className="min-w-0 flex-1 basis-60">Dates like 05/02 can be read two ways. Which one is it here?</p>
-          <Segmented label="How dates are written" value={sheet.day_first ? "day" : "month"} onChange={(v) => again.mutate({ ...now, day_first: v === "day" })} options={[{ value: "day", label: "5 February" }, { value: "month", label: "2 May" }]} /></div>
+          <div className="flex gap-2"><Button size="sm" onClick={() => again.mutate({ ...now, day_first: true })}>5 February</Button><Button size="sm" onClick={() => again.mutate({ ...now, day_first: false })}>2 May</Button></div></div>
       )}
       <div className="border-t border-line">
         <Fold title="What each column is" note={`${used.length} of ${sheet.columns.length} used`} open={sheet.problem ? true : undefined}>

@@ -13,8 +13,8 @@ type Connection = S["ConnectionOut"];
 export const CONNECTIONS = ["settings", "connections"];
 
 const GROUPS: { title: string; intro: string; icon: LucideIcon; kinds: Kind[]; add: { kind: Kind; label: string }[] }[] = [
-  { title: "Shipping lines", intro: "They tell us when cargo leaves and arrives, so nobody has to look it up. You need a key from the line's developer site.", icon: Ship, kinds: ["carrier"], add: [{ kind: "carrier", label: "Add a line" }] },
   { title: "WhatsApp inbox", intro: "Messages to your business number become conversations next to your email. Voice messages are written out, requests become quotes, and you answer from here.", icon: MessageCircle, kinds: ["whatsapp_inbox"], add: [{ kind: "whatsapp_inbox", label: "Connect a number" }] },
+  { title: "Shipping lines", intro: "They tell us when cargo leaves and arrives, so nobody has to look it up. You need a key from the line's developer site.", icon: Ship, kinds: ["carrier"], add: [{ kind: "carrier", label: "Add a line" }] },
   { title: "Alerts", intro: "Only what needs a person: a problem, a delay, free time running out, a bill that is wrong.", icon: Bell, kinds: ["slack", "whatsapp"], add: [{ kind: "slack", label: "Slack" }, { kind: "whatsapp", label: "WhatsApp alerts" }] },
   { title: "Your TMS or ERP", intro: "CargoWise and SAP are connected directly. Any other system can be sent every change. When yours is down we try again for two days.", icon: Server, kinds: ["cargowise", "sap", "webhook"], add: [{ kind: "cargowise", label: "CargoWise" }, { kind: "sap", label: "SAP" }, { kind: "webhook", label: "Other" }] },
 ];
