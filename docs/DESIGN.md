@@ -24,7 +24,8 @@ when it is one click away, and never for fraud warnings, holds, lateness or mone
 **Maps** (`src/map`) are white relief with one thin line, shown only where something moves: a shipment, the shipments
 map, the customer's tracking page, sign-in. Positions are worked out from dates, so say so where it could read as live.
 
-**The website** has three live scenes of white clay (`docs/scenes`), one to a part of the page, and nothing else for show.
+**The website** has three live scenes of white clay (`docs/scenes`), and examples made of the app's own pieces. Every line on it is
+something the app does today: change `website/everything.tsx`, `crew.tsx` and `connects.tsx` when the app changes.
 The single red box is the one bill line that is wrong; red is not used as decoration. They fade into the ground.
 
 **Trust.** Values AI read and nobody confirmed sit in a **dashed box**. Checked values stand plain, or in a solid box

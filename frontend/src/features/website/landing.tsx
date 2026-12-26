@@ -7,18 +7,14 @@ import { NAME } from "@/lib/brand";
 import { plural } from "@/lib/format";
 import { Button, buttonClass, Fold } from "@/ui";
 import { freeMonths, IntervalPick, PlanCard, usePlans, type Interval } from "./plans";
+import { Connects } from "./connects";
+import { Crew, CREW_SIZE } from "./crew";
+import { Everything } from "./everything";
 import { Scene } from "./scene";
+import { Sheets } from "./sheets";
 import { Story } from "./story";
 
-const INSIDE: [string, string][] = [
-  ["An inbox that knows freight", "Mail is sorted by what it is about, with a deadline for each reply and a warning when a message looks like payment fraud, such as a carrier's address with one letter changed."],
-  ["Contract rates from the carrier's own file", "Upload the Excel or CSV as it is. Merged cells, box sizes across, weight breaks: it is read by rules, and whatever was not understood is listed. You approve a sheet before it counts."],
-  ["Vendors who answer without an account", "Each one gets a private link to send a price, follow their jobs and send an invoice. Those who only write email are read too."],
-  ["Cut-offs that do not slip", "Shipping instructions, verified weight and the gate-in date are read from the booking email and show up before they pass."],
-  ["Demurrage you see coming", "A clock counts the free days on every container and warns you before the charges start."],
-  ["Customers who stop asking where it is", "They hear when cargo leaves, arrives or is delayed, and have a page to follow it. Positions there are worked out from dates, not tracked live."],
-  ["Reports in plain numbers", "How fast you quote, how much you win and why you lose, and which vendors answer, deliver and bill correctly."],
-];
+const WORDS: Record<number, string> = { 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen" };
 const NEVER: [string, string][] = [
   ["Send a price by itself", "Quotes, rate requests and disputes always wait for a person, whatever you set."],
   ["Let AI do the sums", "AI may read an email. Rates, margins and bill checks are worked out by plain code, and show where each figure came from."],
@@ -45,7 +41,7 @@ export function Landing() {
       <header className="sticky top-0 z-40 bg-ground/95">
         <div className={`${wrap} flex h-[72px] items-center gap-2 md:gap-6`}>
           <Logo className="mr-auto" />
-          <nav aria-label="Page" className="hidden gap-6 text-muted md:flex"><a href="#how" className="rounded-sm hover:text-ink">How it works</a><a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a></nav>
+          <nav aria-label="Page" className="hidden gap-6 text-muted lg:flex"><a href="#how" className="rounded-sm hover:text-ink">How it works</a><a href="#connects" className="rounded-sm hover:text-ink">Connections</a><a href="#everything" className="rounded-sm hover:text-ink">Features</a><a href="#pricing" className="rounded-sm hover:text-ink">Pricing</a></nav>
           <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>
           {start({ size: "md", className: "max-sm:hidden" })}
         </div>
@@ -55,7 +51,7 @@ export function Landing() {
         <section className="overflow-x-clip">
           <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-12 md:pt-20`}>
             <h1 className="text-[44px] leading-[1.02] md:text-[clamp(46px,5.9vw,84px)]">Your inbox does <br className="max-md:hidden" />the freight work. <span className="text-muted">You say yes.</span></h1>
-            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the check of the carrier's bill.</p>
+            <p className="mt-6 max-w-[46ch] text-lg text-muted md:mt-8 md:text-xl md:leading-8">{NAME} reads the mail your forwarding desk gets and prepares what comes next: the quote, the shipment, the plan B, the check of the carrier's bill.</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">{start()}{p.signup_open && <p className="text-muted">{p.trial_days} days, no card</p>}</div>
           </div>
           <Scene name="port" alt="A container ship at the quay under two cranes, made of white clay" sizes="(min-width: 768px) 100vw, 800px" focus={[0.46, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[400px] md:-mt-[11vw] md:aspect-[2400/1240] md:h-auto" />
@@ -78,6 +74,18 @@ export function Landing() {
           </div>
         </section>
 
+        <section aria-labelledby="sheets-title" className={`${wrap} pb-24 md:pb-40`}>
+          <h2 id="sheets-title" className="max-w-[18ch] text-[34px] leading-[1.1] md:text-[52px]">Send it whatever the carrier sent you</h2>
+          <p className="mb-8 mt-4 max-w-[52ch] text-lg text-muted">Every carrier has its own idea of a rate sheet. None of them has to change it.</p>
+          <Sheets />
+        </section>
+
+        <section id="crew" aria-labelledby="crew-title" className={`${wrap} scroll-mt-20 pb-24 md:pb-40`}>
+          <h2 id="crew-title" className="max-w-[18ch] text-[34px] leading-[1.1] md:text-[52px]">A crew of {WORDS[CREW_SIZE] ?? CREW_SIZE}, and you are the captain</h2>
+          <p className="mb-12 mt-4 max-w-[52ch] text-lg text-muted md:mb-16">Each does one job and shows why it did it. You decide how far each may go, or switch it off.</p>
+          <Crew />
+        </section>
+
         <section className="bg-ink text-ground">
           <div className={`${wrap} py-20 md:py-32`}>
             <h2 className="max-w-[14ch] text-[34px] leading-[1.1] md:text-[52px]">Three things it will never do</h2>
@@ -85,9 +93,16 @@ export function Landing() {
           </div>
         </section>
 
-        <section className={`${wrap} grid gap-x-16 gap-y-8 py-24 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] md:py-36`}>
-          <h2 className="max-w-[12ch] text-[34px] leading-[1.1] md:text-[52px]">What is inside</h2>
-          <div className="border-t border-line">{INSIDE.map(([title, text]) => <Fold key={title} title={title}><p className="max-w-[60ch] text-muted">{text}</p></Fold>)}</div>
+        <section id="connects" aria-labelledby="connects-title" className={`${wrap} scroll-mt-20 py-24 md:py-36`}>
+          <h2 id="connects-title" className="max-w-[16ch] text-[34px] leading-[1.1] md:text-[52px]">It talks to what you already have</h2>
+          <p className="mt-4 max-w-[52ch] text-lg text-muted">Built in, set up under Settings with your own keys. Nothing else to buy or run in between.</p>
+          <div className="mt-12 md:mt-16"><Connects /></div>
+          <p className="mt-8 text-sm text-muted">Names belong to their owners, who are not partners of ours. The CargoWise and SAP connections are new: try them against your test system first.</p>
+        </section>
+
+        <section id="everything" aria-labelledby="everything-title" className={`${wrap} scroll-mt-20 pb-12 md:pb-24`}>
+          <h2 id="everything-title" className="mb-10 max-w-[14ch] md:mb-16 text-[34px] leading-[1.1] md:text-[52px]">Everything in it</h2>
+          <Everything />
         </section>
 
         <section id="pricing" className={`${wrap} scroll-mt-20 pb-24 md:pb-36`}>
@@ -106,7 +121,10 @@ export function Landing() {
           <div className="border-t border-line">
             <Fold title="Do we have to change how we work?"><p className="max-w-[64ch] text-muted">No. You connect the mailbox you use now. Customers and vendors keep writing to the same address and never need an account.</p></Fold>
             <Fold title="Which mailboxes work?"><p className="max-w-[64ch] text-muted">Any that allow IMAP and SMTP with a password or app password, such as Gmail. Signing in with Microsoft 365 is not there yet.</p></Fold>
-            <Fold title="Does it replace our transport system?"><p className="max-w-[64ch] text-muted">No, and it does not write into other systems by itself yet. You can copy all details of a shipment in one go and paste them where you need them.</p></Fold>
+            <Fold title="Does it replace our transport system?"><p className="max-w-[64ch] text-muted">No, it works beside it. CargoWise can send shipments here and gets steps and dates back. SAP S/4HANA gets the vendor bills you approved. Any other system can use the API, and every change can be sent to it.</p></Fold>
+            <Fold title="How sure is it about a scanned rate sheet?"><p className="max-w-[64ch] text-muted">As sure as it says. A clean office scan usually reads in full. On a bad one, more rows wait for you to check, and until you do they are not used for a quote or a bill.</p></Fold>
+            <Fold title="Is the tracking live?"><p className="max-w-[64ch] text-muted">The shipping lines you connect are asked every few hours, and report departures, arrivals and new dates. The position on a map is worked out from those dates. It is not a satellite signal.</p></Fold>
+            <Fold title="Can an agent do something expensive?"><p className="max-w-[64ch] text-muted">No agent can send a price, a rate request or a dispute without a person. None can book or pay. In SAP a bill arrives parked unless you choose otherwise.</p></Fold>
             <Fold title="What happens to our data?"><p className="max-w-[64ch] text-muted">Every company's data is kept apart, and your mailbox password is stored encrypted. Text from your mail is sent to an AI service to be read when AI is switched on. Card details are typed on Stripe's page and never reach us.</p></Fold>
             <Fold title="How do we stop?"><p className="max-w-[64ch] text-muted">Under Settings, Plan, with one button. It runs until the end of what you paid for, and after that you can still look things up.</p></Fold>
           </div>
@@ -115,7 +133,7 @@ export function Landing() {
         <section className="overflow-x-clip">
           <div className={`${wrap} pointer-events-none relative z-10 [&_a]:pointer-events-auto pt-6 md:pt-16`}>
             <h2 className="max-w-[16ch] text-[38px] leading-[1.06] md:text-[clamp(52px,5.6vw,80px)]">Start with last month's carrier bills</h2>
-            <p className="mt-5 max-w-[46ch] text-lg text-muted">Add a rate sheet and a few invoices, and see whether they match what you agreed.</p>
+            <p className="mt-5 max-w-[46ch] text-lg text-muted">Add a rate sheet, a scan will do, and a few invoices. See whether they match what you agreed.</p>
             <div className="mt-8">{start()}</div>
           </div>
           <Scene name="away" alt="A loaded container ship leaving, with its wake behind it" sizes="(min-width: 768px) 100vw, 800px" focus={[0.62, 0.5]} controls="bottom-2 right-5 md:bottom-[9%] md:right-10" className="scene-top h-[320px] md:-mt-[13vw] md:aspect-[2400/1000] md:h-auto" />

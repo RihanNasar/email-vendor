@@ -224,3 +224,17 @@ def test_overcharged_invoices_get_a_draft_that_always_waits(db):
     (draft,) = drafts(db, "invoice_auditor")
     assert (draft.invoice_id, draft.kind, draft.status) == (invoice.id, "invoice_dispute", "pending")
     assert "150" in draft.reason
+
+
+def test_the_website_names_the_agents_there_are():
+    """The website sorts them by how far they may go, and has to stay true when that changes."""
+    from pathlib import Path
+
+    from app.automation.registry import AGENTS, ALWAYS_ASK_KINDS
+
+    text = (Path(__file__).parents[2] / "frontend/src/features/website/crew.tsx").read_text()
+    quiet, ask, trust = text.split("title: ")[2:5] if text.count("title: ") > 3 else text.split("title: ")[1:4]
+    for part, modes in ((quiet, ("off", "auto")), (ask, ("off", "ask")), (trust, ("off", "ask", "auto"))):
+        named = {a.name for a in AGENTS.values() if a.allowed_modes == modes}
+        assert all(f'["{name}"' in part for name in named), named
+    assert text.count('["') == len(AGENTS) and {"quote", "invoice_dispute", "rate_request"} <= ALWAYS_ASK_KINDS

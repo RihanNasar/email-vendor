@@ -57,6 +57,8 @@ PLANS = {
                 "Shipments, cut-offs, documents and free time",
                 "Vendor bills checked against the price agreed for the job",
                 "Links for customers and vendors, no login needed",
+                "Tracking from shipping lines, alerts in Slack and WhatsApp",
+                "CargoWise, SAP and API connections, EDI invoices",
             ),
         ),
         Plan(
@@ -70,7 +72,7 @@ PLANS = {
             ALL,
             (
                 "Everything in Starter",
-                "Import carrier rate sheets and quote straight from them",
+                "Import rate sheets, scans too, and quote straight from them",
                 "Bills checked against your contracts, down to the cell",
                 "Agents may send routine mail on their own, if you let them",
                 "Four times the AI reading",

@@ -72,10 +72,28 @@ function Bill() {
   );
 }
 
+function Trouble() {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="rounded-lg bg-over-soft p-6 md:p-8">
+        <p className="text-sm">From their email, 06:40</p>
+        <p className="mt-1 font-head text-2xl text-over">“The truck broke down before the border.”</p>
+        <p className="mt-2">S-1028, Jebel Ali to Riyadh, is on hold and first on your list. The customer sees that, not why.</p>
+      </div>
+      <Sheet className="mt-4">
+        <p className="font-head text-xl">Who could take over</p>
+        <div className="mt-2">{[["Oasis Trucks", "Runs Jebel Ali to Riyadh"], ["Harbour Gate", "Answered 19 of 22 requests, usually in 3 hours"]].map(([who, why]) => <Line key={who} label={<><span className="font-medium">{who}</span><span className="block text-sm text-muted">{why}</span></>} value={<span className="rounded-full border border-line px-4 py-1.5 text-sm">Ask</span>} />)}</div>
+        <p className="mt-4 text-muted">They get the route, the cargo and the date. Not your customer, not your price.</p>
+      </Sheet>
+    </div>
+  );
+}
+
 const STEPS = [
   { title: "A request comes in", text: "Read, sorted and turned into a quote you only have to check.", view: <Email /> },
   { title: "You choose the price", text: "Your contract rates and your vendors' answers, side by side.", view: <Quote /> },
-  { title: "The cargo moves", text: "Cut-offs, documents and free time are watched, and the customer is told.", view: <Move /> },
+  { title: "The cargo moves", text: "Cut-offs, documents and free time are watched. The shipping line itself reports departure and arrival.", view: <Move /> },
+  { title: "Something breaks", text: "It is noticed in the mail, and there is a plan B to approve.", view: <Trouble /> },
   { title: "The bill is checked", text: "Line by line against what was agreed, before anyone pays.", view: <Bill /> },
 ];
 
@@ -83,7 +101,7 @@ export function Story() {
   const [at, setAt] = useState(0);
   return (
     <div>
-      <div role="tablist" aria-label="One request, start to finish" className="grid gap-x-6 gap-y-0 md:grid-cols-4">
+      <div role="tablist" aria-label="One request, start to finish" className="grid gap-x-6 gap-y-0 md:grid-cols-5">
         {STEPS.map((s, i) => (
           <button key={s.title} type="button" role="tab" id={`step-${i}`} aria-selected={i === at} aria-controls="step-view" tabIndex={i === at ? 0 : -1} onClick={() => setAt(i)}
             onKeyDown={(e) => { const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : null; if (to == null || !STEPS[to]) return; setAt(to); document.getElementById(`step-${to}`)?.focus(); }}
@@ -93,7 +111,7 @@ export function Story() {
           </button>
         ))}
       </div>
-      <div id="step-view" role="tabpanel" aria-labelledby={`step-${at}`} className="mt-8 md:mt-10 md:min-h-[440px]">{STEPS[at].view}</div>
+      <div id="step-view" role="tabpanel" aria-labelledby={`step-${at}`} className="mt-8 md:mt-10 md:min-h-[480px]">{STEPS[at].view}</div>
       <p className="mt-6 text-sm text-muted">An example. The companies and prices are made up.</p>
     </div>
   );
