@@ -40,7 +40,7 @@ function planText(c: Client): string {
   if (c.plan === "managed") return "Managed by us";
   if (c.plan === "trial") return c.trial_ends_at && new Date(c.trial_ends_at) < new Date() ? "Trial ended" : `Trial until ${fmtDate(c.trial_ends_at)}`;
   const how = c.subscription_status === "past_due" || c.subscription_status === "unpaid" ? ", payment failed" : c.subscription_status === "canceled" ? ", ended" : "";
-  return `${c.plan === "team" ? "Team" : "Starter"} plan${how}`;
+  return `${{ starter: "Desk", team: "Autopilot", fleet: "Fleet" }[c.plan]} plan${how}`;
 }
 
 function ClientRow({ item: c, here }: { item: Client; here: boolean }) {

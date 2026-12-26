@@ -2,7 +2,7 @@
 
 managed   set up by whoever runs the platform, paid some other way. No limits.
 trial     everything, for TRIAL_DAYS. No card.
-starter, team   paid by card, by the month or the year.
+starter, team, fleet   Desk, Autopilot and Fleet: paid by card, by the month or the year.
 """
 
 from dataclasses import dataclass
@@ -20,6 +20,8 @@ PAYING = ("active", "trialing", "past_due")
 FEATURES = {
     "contract_rates": "Contract rate sheets",
     "auto_send": "Agents that send on their own",
+    # Slack and WhatsApp alerts are in every plan.
+    "integrations": "Integrations with shipping lines and other systems",
 }
 
 
@@ -41,14 +43,14 @@ PLANS = {
     p.key: p
     for p in (
         Plan("managed", "Managed", "Set up by us", None, None, None, None, ALL),
-        Plan("trial", "Free trial", f"Everything, for {TRIAL_DAYS} days", 0, 0, 10, 5, ALL),
+        Plan("trial", "Free trial", f"Everything, for {TRIAL_DAYS} days", 0, 0, None, 5, ALL),
         Plan(
             "starter",
-            "Starter",
-            "For a small desk that lives in its inbox",
+            "Desk",
+            "For a desk that lives in its inbox",
             79,
             790,
-            3,
+            None,
             15,
             frozenset(),
             (
@@ -57,30 +59,46 @@ PLANS = {
                 "Shipments, cut-offs, documents and free time",
                 "Vendor bills checked against the price agreed for the job",
                 "Links for customers and vendors, no login needed",
-                "Tracking from shipping lines, alerts in Slack and WhatsApp",
-                "CargoWise, SAP and API connections, EDI invoices",
+                "Alerts in Slack and WhatsApp",
             ),
         ),
         Plan(
             "team",
-            "Team",
-            "For forwarders with contract rates and several desks",
+            "Autopilot",
+            "For a desk that wants the routine to run itself",
             199,
             1990,
-            10,
+            None,
             60,
             ALL,
             (
-                "Everything in Starter",
+                "Everything in Desk",
+                "All integrations: shipping lines, CargoWise, SAP and the API",
+                "Agents may send routine mail on their own, if you let them",
                 "Import rate sheets, scans too, and quote straight from them",
                 "Bills checked against your contracts, down to the cell",
-                "Agents may send routine mail on their own, if you let them",
-                "Four times the AI reading",
+                "Four times the AI reading of Desk",
+            ),
+        ),
+        Plan(
+            "fleet",
+            "Fleet",
+            "For several branches or companies",
+            399,
+            3990,
+            None,
+            120,
+            ALL,
+            (
+                "Everything in Autopilot",
+                "Several branches or companies, each kept apart",
+                "One login to switch between them. We set them up with you",
+                "Twice the AI reading of Autopilot",
             ),
         ),
     )
 }
-FOR_SALE = ("starter", "team")
+FOR_SALE = ("starter", "team", "fleet")
 
 
 def of(workspace: Workspace) -> Plan:

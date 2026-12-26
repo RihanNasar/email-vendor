@@ -26,7 +26,7 @@ export function SignUp() {
     name: form.name.trim() ? undefined : "Enter your name",
     email: isEmail(form.email) ? undefined : "Enter a full email address",
   };
-  const plan: S["SignupIn"]["plan"] = params.get("plan") === "starter" ? "starter" : "team";
+  const plan: S["SignupIn"]["plan"] = params.get("plan") === "starter" ? "starter" : params.get("plan") === "fleet" ? "fleet" : "team";
   const send = useMutation({ mutationFn: () => call(client.POST("/api/v1/public/signup", { body: { company: form.company.trim(), name: form.name.trim(), email: form.email.trim(), plan, interval: params.get("pay") === "year" ? "year" : "month" } })) });
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (!Object.values(errors).some(Boolean)) send.mutate(); else focusFirstError(e.currentTarget as HTMLElement); };
   const show = (key: keyof typeof errors) => (tried ? errors[key] : undefined);

@@ -2650,7 +2650,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "managed" | "trial" | "starter" | "team";
+            key: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** Ended */
@@ -4459,7 +4459,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @enum {string}
@@ -4472,7 +4472,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "starter" | "team";
+            key: "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** About */
@@ -4481,8 +4481,6 @@ export interface components {
             month: number;
             /** Year */
             year: number;
-            /** People */
-            people: number | null;
             /** Points */
             points: string[];
         };
@@ -4492,7 +4490,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "managed" | "trial" | "starter" | "team";
+            key: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Name */
             name: string;
             /** Ended */
@@ -6078,7 +6076,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @enum {string}
@@ -6098,7 +6096,7 @@ export interface components {
              * @default team
              * @enum {string}
              */
-            plan: "starter" | "team";
+            plan: "starter" | "team" | "fleet";
             /**
              * Interval
              * @default month
@@ -6742,7 +6740,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "managed" | "trial" | "starter" | "team";
+            plan: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Trial Ends At */
             trial_ends_at: string | null;
             /** Subscription Status */
@@ -6801,7 +6799,7 @@ export interface components {
              * Plan
              * @enum {string}
              */
-            plan: "managed" | "trial" | "starter" | "team";
+            plan: "managed" | "trial" | "starter" | "team" | "fleet";
             /** Trial Ends At */
             trial_ends_at: string | null;
             /** Subscription Status */

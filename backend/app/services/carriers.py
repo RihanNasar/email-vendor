@@ -18,11 +18,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.automation import config as agent_config
-from app.core import outbound
+from app.core import outbound, tenancy
 from app.core.db import to_naive_utc, utcnow
+from app.domain import plans
 from app.domain import schemas as s
 from app.domain.events import Actor
-from app.domain.models import Connection, Shipment, Tracking
+from app.domain.models import Connection, Shipment, Tracking, Workspace
 from app.services import rate_reader, shipments
 from app.services.partners import _same_place
 
@@ -404,6 +405,8 @@ def desk_for(shipment: Shipment, connections: list[Connection]) -> Optional[Conn
 
 
 def lines(db: Session) -> list[Connection]:
+    if not plans.has(db.get(Workspace, tenancy.required(db)), "integrations"):
+        return []
     query = select(Connection).where(Connection.kind == "carrier", Connection.active.is_(True)).order_by(Connection.id)
     return list(db.scalars(query))
 
