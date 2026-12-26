@@ -55,9 +55,9 @@ export function Landing() {
     <div id="top" className="min-h-dvh overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
       <Head places={places} phone={<div className="flex flex-wrap items-center gap-3">{start()}{call && <a href={call} className="num rounded-sm px-2 py-2 text-lg">{p.contact_phone}</a>}</div>}>
-        {call && <a href={call} className="num hidden h-10 items-center gap-2 rounded-sm whitespace-nowrap px-2 text-muted hover:text-ink min-[1360px]:flex"><Phone className="size-4" aria-hidden />{p.contact_phone}</a>}
+        {call && <a href={call} title={p.contact_phone ?? undefined} className="ring-up num hidden h-10 items-center whitespace-nowrap rounded-full px-3 text-muted hover:text-ink sm:flex"><Phone className="size-4 shrink-0" aria-hidden /><span><span>{p.contact_phone}</span></span></a>}
         {door && <Link to="/sign-in" className={buttonClass("ghost", "md")}>Sign in</Link>}
-        {(p.signup_open || call || mail) && start({ size: "md", className: "max-sm:hidden" })}
+        {(p.signup_open || call || mail) && <span data-port="talk" className="max-sm:hidden">{start({ size: "md" })}</span>}
       </Head>
 
       <main id="main">

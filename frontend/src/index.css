@@ -133,6 +133,31 @@
   @keyframes unbox { from { opacity: 0; transform: translateY(18px); } }
 }
 
+/* The water under the website's head, its ports and the ship. See website/voyage.tsx. */
+@layer components {
+  .ship, .wake { transition: transform 0.7s cubic-bezier(0.25, 0.7, 0.3, 1); }
+  .ship-body { left: 0; margin-left: -19.5px; transform-origin: 50% 100%; transition: scale 0.35s; animation: swell 5s ease-in-out infinite; }
+  @media (min-width: 1280px) { .ship-body { margin-left: -32px; } }
+  .ship[data-back="true"] .ship-body { scale: -1 1; }
+  .ship-box { opacity: 0; transform: translateY(-9px); transition: transform 0.45s cubic-bezier(0.4, 0, 0.6, 1.3), opacity 0.2s; }
+  .ship-box.is-loaded { opacity: 1; transform: none; }
+  @keyframes swell { 0%, 100% { rotate: -0.8deg; } 50% { rotate: 1deg; } }
+  @media (prefers-reduced-motion: reduce) { .ship-body { animation: none; } }
+  .port { @apply relative flex items-center rounded-sm px-2.5 pb-4 text-muted transition-colors hover:text-ink; }
+  /* A buoy on the line. */
+  .port::after { content: ""; @apply absolute -bottom-[4px] left-1/2 size-[7px] -translate-x-1/2 rounded-full border border-edge bg-ground; transition: translate 0.3s cubic-bezier(0.3, 1.8, 0.5, 1), background-color 0.2s; }
+  .port:hover::after, .port[data-state="open"]::after { @apply border-ink; translate: 0 -5px; }
+  .port.is-past::after { @apply border-ink bg-ink; }
+  .port.is-here { @apply text-ink; } .port.is-here::after { @apply opacity-0; }
+  @media (min-width: 1400px) { .port { @apply px-3; } }
+  .port:focus-visible { box-shadow: none; }
+  .port:focus-visible::before { content: ""; @apply absolute inset-x-0.5 bottom-[34px] top-[18px] rounded-sm ring-2 ring-edge; }
+  /* The number comes out when asked for. */
+  .ring-up > span { display: grid; grid-template-columns: 0fr; transition: grid-template-columns 0.3s, margin 0.3s; }
+  .ring-up > span > span { @apply min-w-0 overflow-hidden; }
+  .ring-up:hover > span, .ring-up:focus-visible > span { grid-template-columns: 1fr; margin-left: 0.5rem; }
+}
+
 /* The menu on a phone: three containers on a stack. See website/halyard.tsx. */
 @layer components {
   .stack-button { @apply relative -mr-1.5 size-12 shrink-0 rounded; }
